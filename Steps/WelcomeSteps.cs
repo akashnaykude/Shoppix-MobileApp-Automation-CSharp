@@ -12,9 +12,9 @@ namespace Shoppix.MobileApp.Automation.Steps;
 [Scope(Feature = "Welcome screen")]
 public sealed class WelcomeSteps
 {
-    private WelcomePage Welcome => new(Driver);
-    private LoginPage Login => new(Driver);
-    private HomePage Home => new(Driver);
+    private WelcomePage Welcome => PageFactory.Welcome();
+    private LoginPage Login => PageFactory.Login();
+    private HomePage Home => PageFactory.Home();
 
     private string QuickScreenState()
     {
@@ -150,47 +150,22 @@ public sealed class WelcomeSteps
         Assert.That(Welcome.IsWelcomeVisible(10), Is.True, "Welcome screen was not visible");
     }
 
-    [Then("Facebook registration button should be visible")]
-    public void ThenFacebookRegistrationButtonVisible() =>
-        Assert.That(Welcome.IsFacebookIconVisible(), Is.True, "Facebook registration button should be visible");
-
-    [Then("Email registration button should be visible")]
-    public void ThenEmailRegistrationButtonVisible() =>
-        Assert.That(Welcome.IsEmailIconVisible(), Is.True, "Email registration button should be visible");
-
-    [Then("app logo should be visible")]
-    public void ThenAppLogoVisible() =>
-        Assert.That(Welcome.IsLogoVisible(), Is.True, "App logo should be visible");
-
-    [Then("welcome heading should be visible")]
-    public void ThenWelcomeHeadingVisible() =>
-        Assert.That(Welcome.IsHeadingVisible(), Is.True, "Welcome heading should be visible");
-
-    [Then("welcome screen subtitle should be visible")]
-    public void ThenWelcomeSubtitleVisible() =>
-        Assert.That(Welcome.IsSubtitleVisible(), Is.True, "Welcome subtitle should be visible");
-
-    [Then("register with text should be visible")]
-    public void ThenRegisterWithTextVisible() =>
-        Assert.That(Welcome.IsOrRegisterTextVisible(), Is.True, "Register with text should be visible");
-
-    [Then("footer version text should be visible")]
-    public void ThenFooterVersionVisible() =>
-        Assert.That(Welcome.IsFooterVersionVisible(), Is.True, "Footer version text should be visible");
-
     [Then("welcome screen loads with expected UI content")]
     public void ThenWelcomeLoadsWithExpectedContent()
     {
         var page = Welcome;
-        Assert.That(page.IsLogoVisible(), Is.True, "Kantar logo should be visible");
-        Assert.That(page.IsHeadingVisible(), Is.True, "Welcome heading should be visible");
-        Assert.That(page.IsSubtitleVisible(), Is.True, "Welcome subtitle should be visible");
-        Assert.That(page.IsLoginCtaVisible(), Is.True, "Login as existing User should be visible");
-        Assert.That(page.IsOrRegisterTextVisible(), Is.True, "Register helper text should be visible");
-        Assert.That(page.IsFacebookIconVisible(), Is.True, "facebook icon button should be visible");
-        Assert.That(page.IsEmailIconVisible(), Is.True, "email icon button should be visible");
-        Assert.That(page.IsFooterVersionVisible(), Is.True, "version text should be visible");
-        Assert.That(page.IsFooterStageVisible(), Is.True, "environment label should be visible");
+        Assert.Multiple(() =>
+        {
+            Assert.That(page.IsLogoVisible(), Is.True, "Kantar logo should be visible");
+            Assert.That(page.IsHeadingVisible(), Is.True, "Welcome heading should be visible");
+            Assert.That(page.IsSubtitleVisible(), Is.True, "Welcome subtitle should be visible");
+            Assert.That(page.IsLoginCtaVisible(), Is.True, "Login as existing User should be visible");
+            Assert.That(page.IsOrRegisterTextVisible(), Is.True, "Register helper text should be visible");
+            Assert.That(page.IsFacebookIconVisible(), Is.True, "facebook icon button should be visible");
+            Assert.That(page.IsEmailIconVisible(), Is.True, "email icon button should be visible");
+            Assert.That(page.IsFooterVersionVisible(), Is.True, "version text should be visible");
+            Assert.That(page.IsFooterStageVisible(), Is.True, "environment label should be visible");
+        });
     }
 
     [When("user taps Login as existing User")]
@@ -240,10 +215,24 @@ public sealed class WelcomeSteps
     }
 
     [When("user cancels Facebook login")]
-    public void WhenCancelFacebookLogin() => SafeBack();
+    public void WhenCancelFacebookLogin() => AbortToWelcome();
 
     [When("user cancels email registration")]
-    public void WhenCancelEmailRegistration() => SafeBack();
+    public void WhenCancelEmailRegistration() => AbortToWelcome();
+
+    private void AbortToWelcome()
+    {
+        // iOS has no hardware/OS back, so SafeBack is a no-op there. A clean app
+        // relaunch reliably aborts any in-app or external (OAuth) flow back to Welcome.
+        if (TestHost.Platform == MobilePlatform.Ios)
+        {
+            SoftRelaunchApp();
+            Welcome.IsWelcomeVisible(15);
+            return;
+        }
+
+        SafeBack();
+    }
 
     [Then("user should return to welcome screen")]
     public void ThenUserReturnsToWelcome()

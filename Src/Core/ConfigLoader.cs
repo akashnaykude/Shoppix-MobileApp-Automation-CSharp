@@ -9,6 +9,12 @@ public sealed class ApkConfig
     public string FixedApkName { get; set; } = "";
 }
 
+public sealed class BrowserStackConfig
+{
+    public string BuildName { get; set; } = "";
+    public string ProjectName { get; set; } = "";
+}
+
 /// <summary>
 /// Strongly typed view over a run profile JSON file
 /// (configs/profiles/stage.android.local.json etc.).
@@ -16,7 +22,12 @@ public sealed class ApkConfig
 public sealed class RunProfile
 {
     public string AppiumServer { get; set; } = "";
+    public string Platform { get; set; } = "android";
+    public string Execution { get; set; } = "local";
+    public string? App { get; set; }
+    public string? BundleId { get; set; }
     public ApkConfig? Apk { get; set; }
+    public BrowserStackConfig? BrowserStack { get; set; }
     public Dictionary<string, object?> Capabilities { get; set; } = new();
 }
 
@@ -43,7 +54,24 @@ public static class ConfigLoader
             AppiumServer = root.TryGetProperty("appium_server", out var server)
                 ? server.GetString() ?? ""
                 : "",
+            Platform = root.TryGetProperty("platform", out var platform)
+                ? platform.GetString() ?? "android"
+                : "android",
+            Execution = root.TryGetProperty("execution", out var execution)
+                ? execution.GetString() ?? "local"
+                : "local",
+            App = root.TryGetProperty("app", out var app) ? app.GetString() : null,
+            BundleId = root.TryGetProperty("bundle_id", out var bundleId) ? bundleId.GetString() : null,
         };
+
+        if (root.TryGetProperty("browserstack", out var bstack))
+        {
+            profile.BrowserStack = new BrowserStackConfig
+            {
+                BuildName = bstack.TryGetProperty("buildName", out var bn) ? bn.GetString() ?? "" : "",
+                ProjectName = bstack.TryGetProperty("projectName", out var pn) ? pn.GetString() ?? "" : "",
+            };
+        }
 
         if (root.TryGetProperty("apk", out var apk))
         {

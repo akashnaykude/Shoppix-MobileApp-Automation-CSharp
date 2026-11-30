@@ -1,14 +1,41 @@
 using OpenQA.Selenium;
-using OpenQA.Selenium.Appium.Android;
+using OpenQA.Selenium.Appium;
 
 namespace Shoppix.MobileApp.Automation.Support;
 
 /// <summary>Shared helpers used across the step binding classes.</summary>
 public static class StepHelpers
 {
-    public static AndroidDriver Driver => TestHost.Driver;
+    public static AppiumDriver Driver => TestHost.Driver;
 
     public static string AppPackage => TestHost.AppPackage;
+
+    /// <summary>
+    /// Accepts iOS system permission dialogs (e.g. the notification prompt shown
+    /// right after login) that would otherwise block reaching the app's own UI.
+    /// No-op on Android. Only affects native system alerts, not app alerts.
+    /// </summary>
+    public static void AcceptSystemAlertsIfPresent(int rounds = 3)
+    {
+        if (TestHost.Platform != MobilePlatform.Ios)
+        {
+            return;
+        }
+
+        for (var i = 0; i < rounds; i++)
+        {
+            try
+            {
+                Driver.ExecuteScript("mobile: alert", new Dictionary<string, object> { ["action"] = "accept" });
+            }
+            catch
+            {
+                break; // no system alert present
+            }
+
+            System.Threading.Thread.Sleep(500);
+        }
+    }
 
     public static bool SafeBack()
     {

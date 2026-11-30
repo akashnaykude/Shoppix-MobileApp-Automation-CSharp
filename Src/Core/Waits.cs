@@ -1,6 +1,5 @@
 using OpenQA.Selenium;
 using OpenQA.Selenium.Appium;
-using OpenQA.Selenium.Appium.Android;
 using OpenQA.Selenium.Support.UI;
 
 namespace Shoppix.MobileApp.Automation.Core;
@@ -11,13 +10,13 @@ namespace Shoppix.MobileApp.Automation.Core;
 /// </summary>
 public static class Waits
 {
-    private static WebDriverWait NewWait(AndroidDriver driver, double timeoutSeconds)
+    private static WebDriverWait NewWait(AppiumDriver driver, double timeoutSeconds)
     {
         return new WebDriverWait(driver, TimeSpan.FromSeconds(timeoutSeconds));
     }
 
     /// <summary>presence_of_element_located</summary>
-    public static AppiumElement Find(AndroidDriver driver, By locator, double timeout = 20)
+    public static AppiumElement Find(AppiumDriver driver, By locator, double timeout = 20)
     {
         return NewWait(driver, timeout).Until(d =>
         {
@@ -27,7 +26,7 @@ public static class Waits
     }
 
     /// <summary>element_to_be_clickable</summary>
-    public static AppiumElement FindClickable(AndroidDriver driver, By locator, double timeout = 20)
+    public static AppiumElement FindClickable(AppiumDriver driver, By locator, double timeout = 20)
     {
         return NewWait(driver, timeout).Until(d =>
         {
@@ -50,7 +49,7 @@ public static class Waits
     }
 
     /// <summary>visibility_of_element_located wrapped to return a boolean.</summary>
-    public static bool IsVisible(AndroidDriver driver, By locator, double timeout = 10)
+    public static bool IsVisible(AppiumDriver driver, By locator, double timeout = 10)
     {
         try
         {

@@ -1,0 +1,42 @@
+using OpenQA.Selenium;
+using OpenQA.Selenium.Appium;
+
+namespace Shoppix.MobileApp.Automation.Pages;
+
+/// <summary>Android locators for the Welcome screen.</summary>
+public sealed class WelcomePageAndroid : WelcomePage
+{
+    public WelcomePageAndroid(AppiumDriver driver) : base(driver)
+    {
+    }
+
+    protected override By Heading => AppiumBy.XPath(
+        "//android.widget.TextView[@text=\"Let's get started\" or @text=\"Lets get started\" or @text=\"Let\u2019s get started\"]");
+
+    protected override By Subtitle => AppiumBy.XPath(
+        "//android.widget.TextView[contains(@text, 'Submit receipts') and contains(@text, 'earn rewards')]");
+
+    protected override By LoginExistingUserText => AppiumBy.XPath("//android.widget.TextView[@text='Login as existing User']");
+
+    protected override By LoginExistingUserCta => AppiumBy.XPath(
+        "//android.widget.TextView[@text='Login as existing User']/ancestor::android.view.View[@clickable='true'][1]");
+
+    protected override By OrRegisterText => AppiumBy.XPath("//android.widget.TextView[@text='or register with:']");
+
+    protected override By FacebookIcon => AppiumBy.XPath("//android.widget.ImageView[@content-desc='Register with Facebook']");
+
+    protected override By EmailIcon => AppiumBy.XPath("//android.widget.ImageView[@content-desc='Register with Email']");
+
+    protected override By FooterVersion => AppiumBy.XPath("//android.widget.TextView[contains(@text, 'Shoppix:')]");
+
+    protected override By FooterStage => AppiumBy.XPath("//android.widget.TextView[contains(@text, 'Stage')]");
+
+    protected override By KantarLogo => AppiumBy.XPath("//android.widget.ImageView[@content-desc='Kantar Logo']");
+
+    protected override By OopsTitle => AppiumBy.XPath("//android.widget.TextView[@text='Oops']");
+
+    protected override By OopsOkCta => AppiumBy.XPath(
+        "//android.widget.TextView[@text='OK']/ancestor::android.view.View[@clickable='true'][1]");
+
+    protected override By OopsOkButton => AppiumBy.XPath("//android.widget.Button[ancestor::*[@pane-title='Dialogue']]");
+}

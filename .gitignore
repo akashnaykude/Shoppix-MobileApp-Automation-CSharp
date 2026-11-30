@@ -8,6 +8,9 @@ obj/
 ## Test reports / artifacts
 allure-results/*
 !allure-results/.gitkeep
+TestResults/
+artifacts/*
+!artifacts/screenshots/
 artifacts/screenshots/*
 !artifacts/screenshots/.gitkeep
 

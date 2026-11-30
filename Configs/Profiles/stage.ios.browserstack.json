@@ -1,0 +1,21 @@
+{
+  "run_profile": "stage.ios.browserstack",
+  "platform": "ios",
+  "execution": "browserstack",
+  "app": "bs://cf5a4bdaf2792ae1f627dcd3c50f74ff198c19ff",
+  "capabilities": {
+    "platformName": "iOS",
+    "appium:automationName": "XCUITest",
+    "appium:deviceName": "iPhone 17",
+    "appium:platformVersion": "26",
+    "appium:bundleId": "com.kantarworldpanel.shoppix",
+    "appium:waitForIdleTimeout": 0,
+    "appium:reduceMotion": true,
+    "appium:shouldUseCompactResponses": true,
+    "appium:settings[snapshotMaxDepth]": 30
+  },
+  "browserstack": {
+    "buildName": "Shoppix iOS - Automation Suite",
+    "projectName": "Shoppix Mobile Automation"
+  }
+}

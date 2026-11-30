@@ -6,49 +6,39 @@ using OpenQA.Selenium.Appium.Android;
 namespace Shoppix.MobileApp.Automation.Pages;
 
 /// <summary>Port of src/pages/login_page.py.</summary>
-public sealed class LoginPage : BasePage
+public abstract class LoginPage : BasePage
 {
-    private static readonly By AppLogo = AppiumBy.XPath("//android.widget.ImageView[@content-desc='Kantar Logo']");
-    private static readonly By WelcomeTitle = AppiumBy.XPath("//android.widget.TextView[@text='Welcome Back!']");
-    private static readonly By Subtitle = AppiumBy.XPath(
-        "//android.widget.TextView[contains(@text, 'Submit receipts') and contains(@text, 'earn rewards')]");
-    private static readonly By EmailInput = AppiumBy.XPath("//android.widget.EditText[1]");
-    private static readonly By PasswordInput = AppiumBy.XPath("//android.widget.EditText[2]");
-    private static readonly By PasswordToggle = AppiumBy.XPath("//android.widget.EditText[2]//android.widget.Button");
-    private static readonly By LoginText = AppiumBy.XPath("//android.widget.TextView[@text='Login']");
-    private static readonly By LoginContainer = AppiumBy.XPath(
-        "//android.widget.TextView[@text='Login']/ancestor::android.view.View[@clickable='true'][1]");
-
-    private static readonly By WelcomeLoginCta = AppiumBy.XPath(
-        "//android.widget.TextView[@text='Login as existing User']/ancestor::android.view.View[@clickable='true'][1]");
-
-    private static readonly By AlertTitle = AppiumBy.XPath("//android.widget.TextView[@text='Sorry']");
-    private static readonly By AlertOk = AppiumBy.XPath("//android.widget.TextView[@text='OK']");
-
-    private static readonly By EmailPlaceholder = AppiumBy.XPath("//android.widget.TextView[@text='Enter your email']");
-    private static readonly By PasswordPlaceholder = AppiumBy.XPath("//android.widget.TextView[@text='Enter your password']");
-    private static readonly By EmailLabel = AppiumBy.XPath("//android.widget.TextView[@text='Email']");
-    private static readonly By PasswordLabel = AppiumBy.XPath("//android.widget.TextView[@text='Password']");
-    private static readonly By ForgotPassword = AppiumBy.XPath("//android.widget.TextView[contains(@text, 'Forgot Password')]");
-    private static readonly By ForgotPasswordHeading = AppiumBy.XPath("//android.widget.TextView[contains(@text, 'Forgot your password')]");
-    private static readonly By ForgotPasswordDescription = AppiumBy.XPath(
-        "//android.widget.TextView[contains(@text, 'send you a link to reset your password')]");
-    private static readonly By BackButton = AppiumBy.XPath("//android.widget.ImageView[@content-desc='Back']");
-    private static readonly By SocialLoginText = AppiumBy.XPath("//android.widget.TextView[contains(@text, 'or login with')]");
-    private static readonly By FacebookLogin = AppiumBy.XPath(
-        "//android.widget.ImageView[@content-desc='Connect with Facebook' or @content-desc='Register with Facebook']");
-    private static readonly By SignUpLink = AppiumBy.XPath("//android.widget.TextView[contains(@text, 'Sign up')]");
-    private static readonly By SignUpCta = AppiumBy.XPath(
-        "//android.widget.TextView[contains(@text, 'Sign up')]/ancestor::android.view.View[@clickable='true'][1]");
-    private static readonly By EmailRequiredError = AppiumBy.XPath("//android.widget.TextView[contains(@text, 'Please enter an email')]");
-    private static readonly By PasswordRequiredError = AppiumBy.XPath("//android.widget.TextView[contains(@text, 'Please enter a password')]");
-    private static readonly By InvalidEmailError = AppiumBy.XPath(
-        "//android.widget.TextView[contains(@text, 'valid email') or contains(@text, 'Invalid')]");
-    private static readonly By OopsOk = AppiumBy.XPath("//android.widget.TextView[@text='OK']");
-
-    public LoginPage(AndroidDriver driver) : base(driver)
+    protected LoginPage(AppiumDriver driver) : base(driver)
     {
     }
+
+    protected virtual By AppLogo => Pending(nameof(AppLogo));
+    protected virtual By WelcomeTitle => Pending(nameof(WelcomeTitle));
+    protected virtual By Subtitle => Pending(nameof(Subtitle));
+    protected virtual By EmailInput => Pending(nameof(EmailInput));
+    protected virtual By PasswordInput => Pending(nameof(PasswordInput));
+    protected virtual By PasswordToggle => Pending(nameof(PasswordToggle));
+    protected virtual By LoginText => Pending(nameof(LoginText));
+    protected virtual By LoginContainer => Pending(nameof(LoginContainer));
+    protected virtual By WelcomeLoginCta => Pending(nameof(WelcomeLoginCta));
+    protected virtual By AlertTitle => Pending(nameof(AlertTitle));
+    protected virtual By AlertOk => Pending(nameof(AlertOk));
+    protected virtual By EmailPlaceholder => Pending(nameof(EmailPlaceholder));
+    protected virtual By PasswordPlaceholder => Pending(nameof(PasswordPlaceholder));
+    protected virtual By EmailLabel => Pending(nameof(EmailLabel));
+    protected virtual By PasswordLabel => Pending(nameof(PasswordLabel));
+    protected virtual By ForgotPassword => Pending(nameof(ForgotPassword));
+    protected virtual By ForgotPasswordHeading => Pending(nameof(ForgotPasswordHeading));
+    protected virtual By ForgotPasswordDescription => Pending(nameof(ForgotPasswordDescription));
+    protected virtual By BackButton => Pending(nameof(BackButton));
+    protected virtual By SocialLoginText => Pending(nameof(SocialLoginText));
+    protected virtual By FacebookLogin => Pending(nameof(FacebookLogin));
+    protected virtual By SignUpLink => Pending(nameof(SignUpLink));
+    protected virtual By SignUpCta => Pending(nameof(SignUpCta));
+    protected virtual By EmailRequiredError => Pending(nameof(EmailRequiredError));
+    protected virtual By PasswordRequiredError => Pending(nameof(PasswordRequiredError));
+    protected virtual By InvalidEmailError => Pending(nameof(InvalidEmailError));
+    protected virtual By OopsOk => Pending(nameof(OopsOk));
 
     private AppiumElement FindPresence(By locator, double timeout = 20) => Find(locator, timeout);
 
@@ -207,7 +197,7 @@ public sealed class LoginPage : BasePage
         TapLogin();
     }
 
-    public (string Title, string Message) GetInvalidAlert(IReadOnlyList<string> allowedMessages, double timeout = 15)
+    public virtual (string Title, string Message) GetInvalidAlert(IReadOnlyList<string> allowedMessages, double timeout = 15)
     {
         FindPresence(AlertTitle, timeout);
         foreach (var message in allowedMessages)
@@ -242,15 +232,15 @@ public sealed class LoginPage : BasePage
 
     public bool IsForgotPasswordVisible(double timeout = 6) => IsVisible(ForgotPassword, timeout);
 
-    public bool IsLoginButtonVisible(double timeout = 6) => IsVisible(LoginText, timeout);
+    public virtual bool IsLoginButtonVisible(double timeout = 6) => IsVisible(LoginText, timeout);
 
-    public bool IsSocialLoginTextVisible(double timeout = 6) => IsVisible(SocialLoginText, timeout);
+    public virtual bool IsSocialLoginTextVisible(double timeout = 6) => IsVisible(SocialLoginText, timeout);
 
-    public bool IsFacebookLoginButtonVisible(double timeout = 6) => IsVisible(FacebookLogin, timeout);
+    public virtual bool IsFacebookLoginButtonVisible(double timeout = 6) => IsVisible(FacebookLogin, timeout);
 
-    public bool IsSignUpLinkVisible(double timeout = 6) => IsVisible(SignUpLink, timeout);
+    public virtual bool IsSignUpLinkVisible(double timeout = 6) => IsVisible(SignUpLink, timeout);
 
-    public string GetEmailValue()
+    public virtual string GetEmailValue()
     {
         try
         {
@@ -262,7 +252,7 @@ public sealed class LoginPage : BasePage
         }
     }
 
-    public bool IsPasswordMasked()
+    public virtual bool IsPasswordMasked()
     {
         try
         {
@@ -302,7 +292,7 @@ public sealed class LoginPage : BasePage
         }
     }
 
-    public bool IsPasswordVisibleNow()
+    public virtual bool IsPasswordVisibleNow()
     {
         try
         {
@@ -326,7 +316,7 @@ public sealed class LoginPage : BasePage
         }
     }
 
-    public bool IsPasswordVisibleAs(string expectedPassword)
+    public virtual bool IsPasswordVisibleAs(string expectedPassword)
     {
         try
         {
@@ -341,7 +331,7 @@ public sealed class LoginPage : BasePage
         }
     }
 
-    public bool IsPasswordHiddenFrom(string plainPassword)
+    public virtual bool IsPasswordHiddenFrom(string plainPassword)
     {
         try
         {
@@ -390,60 +380,63 @@ public sealed class LoginPage : BasePage
 
     public void TapForgotPassword() => FindClickable(ForgotPassword, 8).Click();
 
-    public void TapFacebookLogin() => FindClickable(FacebookLogin, 8).Click();
+    public virtual void TapFacebookLogin() => FindClickable(FacebookLogin, 8).Click();
 
     public void TapSignUp()
     {
         DismissKeyboardIfNeeded();
 
+        // The sign-up link is the last element on the login screen and renders below the
+        // viewport on shorter devices (e.g. BrowserStack handsets). Appium element click
+        // and UiScrollable.scrollIntoView do not physically scroll here (the off-screen
+        // node is already in the accessibility tree, so UiScrollable treats it as found),
+        // and tapping an off-screen element silently hits nothing. So scroll the link into
+        // the viewport with a coordinate gesture and verify its position before tapping.
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            var links = FindAll(SignUpLink);
+            if (links.Count > 0 && IsWithinViewport(links[0]))
+            {
+                break;
+            }
+
+            ScrollDown();
+        }
+
         try
         {
-            FindPresence(SignUpLink, 1).Click();
+            FindClickable(SignUpLink, 3).Click();
             return;
         }
         catch
         {
             // fall through
-        }
-
-        try
-        {
-            FindClickable(SignUpCta, 1).Click();
-            return;
-        }
-        catch
-        {
-            // fall through
-        }
-
-        try
-        {
-            FindClickable(SignUpLink, 1).Click();
-            return;
-        }
-        catch
-        {
-            // fall through
-        }
-
-        try
-        {
-            Driver.FindElement(AppiumBy.AndroidUIAutomator(
-                "new UiScrollable(new UiSelector().scrollable(true)).scrollIntoView(new UiSelector().textContains(\"Sign up\"))"));
-        }
-        catch
-        {
-            // best-effort scroll
         }
 
         try
         {
             FindClickable(SignUpCta, 2).Click();
+            return;
         }
         catch
         {
-            FindClickable(SignUpLink, 2).Click();
+            // fall through
         }
+
+        FindPresence(SignUpLink, 2).Click();
+    }
+
+    private bool IsWithinViewport(AppiumElement element)
+    {
+        var bounds = ParseBounds(Attr(element, "bounds"));
+        if (bounds is null)
+        {
+            return false;
+        }
+
+        var (_, _, _, height) = WindowRect(Driver);
+        var centerY = (bounds.Value.Y1 + bounds.Value.Y2) / 2;
+        return centerY > 0 && centerY <= height;
     }
 
     public bool IsForgotPasswordScreenVisible()
@@ -550,7 +543,7 @@ public sealed class LoginPage : BasePage
         }
     }
 
-    public bool HasBasicAccessibilityLabels()
+    public virtual bool HasBasicAccessibilityLabels()
     {
         var src = PageSource();
         string[] checks = { "Kantar Logo", "Connect with Facebook", "Email", "Password", "Login" };

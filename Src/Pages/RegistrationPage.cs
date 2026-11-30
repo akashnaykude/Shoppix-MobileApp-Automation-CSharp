@@ -2,73 +2,54 @@ using System.Diagnostics;
 using OpenQA.Selenium;
 using OpenQA.Selenium.Appium;
 using OpenQA.Selenium.Appium.Android;
+using Shoppix.MobileApp.Automation.Support;
 
 namespace Shoppix.MobileApp.Automation.Pages;
 
 /// <summary>Port of src/pages/registration_page.py.</summary>
-public sealed class RegistrationPage : BasePage
+public abstract class RegistrationPage : BasePage
 {
-    private static readonly By Logo = AppiumBy.XPath("//android.widget.ImageView[@content-desc='Kantar Logo']");
-    private static readonly By Heading = AppiumBy.XPath("//android.widget.TextView[@text='Welcome to Shoppix!']");
-    private static readonly By Subtitle = AppiumBy.XPath(
-        "//android.widget.TextView[contains(@text, 'Start snapping receipts') and contains(@text, 'earning rewards')]");
-    private static readonly By BackButton = AppiumBy.XPath("//android.widget.ImageView[@content-desc='Back']");
-
-    private static readonly By EmailLabel = AppiumBy.XPath("//android.widget.TextView[@text='Email']");
-    private static readonly By CreatePasswordLabel = AppiumBy.XPath("//android.widget.TextView[@text='Create password']");
-    private static readonly By ConfirmPasswordLabel = AppiumBy.XPath("//android.widget.TextView[@text='Confirm Password']");
-    private static readonly By ReferralLabel = AppiumBy.XPath("//android.widget.TextView[@text='Have a referral code?']");
-
-    private static readonly By EmailInput = AppiumBy.XPath("(//android.widget.EditText)[1]");
-    private static readonly By CreatePasswordInput = AppiumBy.XPath("(//android.widget.EditText)[2]");
-    private static readonly By ConfirmPasswordInput = AppiumBy.XPath("(//android.widget.EditText)[3]");
-    private static readonly By ReferralInput = AppiumBy.XPath("(//android.widget.EditText)[4]");
-
-    private static readonly By EmailPlaceholder = AppiumBy.XPath("//android.widget.TextView[@text='Enter your email']");
-    private static readonly By CreatePasswordPlaceholder = AppiumBy.XPath("//android.widget.TextView[@text='Create your password']");
-    private static readonly By ConfirmPasswordPlaceholder = AppiumBy.XPath("//android.widget.TextView[@text='Confirm your password']");
-    private static readonly By ReferralPlaceholder = AppiumBy.XPath("//android.widget.TextView[@text='Enter referral code']");
-
-    private static readonly By CreatePasswordToggle = AppiumBy.XPath("(//android.widget.EditText)[2]//android.widget.Button");
-    private static readonly By ConfirmPasswordToggle = AppiumBy.XPath("(//android.widget.EditText)[3]//android.widget.Button");
-
-    private static readonly By AgeCheckbox = AppiumBy.XPath("//android.widget.CheckBox");
-    private static readonly By ConsentText = AppiumBy.XPath(
-        "//android.widget.TextView[contains(@text, 'Terms') and contains(@text, 'Privacy Policy')]");
-
-    private static readonly By ContinueText = AppiumBy.XPath("//android.widget.TextView[@text='Continue']");
-    private static readonly By ContinueCta = AppiumBy.XPath(
-        "//android.widget.TextView[@text='Continue']/ancestor::android.view.View[@clickable='true'][1]");
-    private static readonly By ContinueButton = AppiumBy.XPath(
-        "//android.widget.Button[ancestor::*[.//android.widget.TextView[@text='Continue']]]");
-
-    private static readonly By SocialRegText = AppiumBy.XPath("//android.widget.TextView[contains(@text, 'or register with')]");
-    private static readonly By FacebookButton = AppiumBy.XPath(
-        "//android.widget.ImageView[@content-desc='Connect with Facebook' or @content-desc='Register with Facebook']");
-
-    private static readonly By TermsScreenTitle = AppiumBy.XPath("//android.widget.TextView[@text='Terms and Conditions']");
-    private static readonly By PrivacyScreenTitle = AppiumBy.XPath("//android.widget.TextView[@text='Privacy Policy']");
-    private static readonly By LegalWebview = AppiumBy.XPath("//android.webkit.WebView");
-
-    private static readonly By PasswordWeakError = AppiumBy.XPath("//android.widget.TextView[contains(@text, 'Please check your password')]");
-    private static readonly By PasswordPolicyError = AppiumBy.XPath(
-        "//android.widget.TextView[contains(@text, 'at least 8 characters') or contains(@text, 'upper case')]");
-    private static readonly By PasswordMismatchError = AppiumBy.XPath(
-        "//android.widget.TextView[contains(@text, 'confirm password are different')]");
-    private static readonly By EmailRequiredError = AppiumBy.XPath("//android.widget.TextView[contains(@text, 'Please enter an email')]");
-    private static readonly By EmailInvalidError = AppiumBy.XPath(
-        "//android.widget.TextView[contains(@text, 'valid email') or contains(@text, 'Invalid')]");
-
-    private static readonly By ConsentRequiredError = AppiumBy.XPath(
-        "//android.widget.TextView[contains(@text, 'Please confirm you are aged 18 or older')]");
-
-    private static readonly By OopsTitle = AppiumBy.XPath("//android.widget.TextView[@text='Oops']");
-    private static readonly By AlreadyRegisteredMessage = AppiumBy.XPath("//android.widget.TextView[contains(@text, 'already registered')]");
-    private static readonly By OopsOkText = AppiumBy.XPath("//android.widget.TextView[@text='OK']");
+    protected virtual By Logo => Pending(nameof(Logo));
+    protected virtual By Heading => Pending(nameof(Heading));
+    protected virtual By Subtitle => Pending(nameof(Subtitle));
+    protected virtual By BackButton => Pending(nameof(BackButton));
+    protected virtual By EmailLabel => Pending(nameof(EmailLabel));
+    protected virtual By CreatePasswordLabel => Pending(nameof(CreatePasswordLabel));
+    protected virtual By ConfirmPasswordLabel => Pending(nameof(ConfirmPasswordLabel));
+    protected virtual By ReferralLabel => Pending(nameof(ReferralLabel));
+    protected virtual By EmailInput => Pending(nameof(EmailInput));
+    protected virtual By CreatePasswordInput => Pending(nameof(CreatePasswordInput));
+    protected virtual By ConfirmPasswordInput => Pending(nameof(ConfirmPasswordInput));
+    protected virtual By ReferralInput => Pending(nameof(ReferralInput));
+    protected virtual By EmailPlaceholder => Pending(nameof(EmailPlaceholder));
+    protected virtual By CreatePasswordPlaceholder => Pending(nameof(CreatePasswordPlaceholder));
+    protected virtual By ConfirmPasswordPlaceholder => Pending(nameof(ConfirmPasswordPlaceholder));
+    protected virtual By ReferralPlaceholder => Pending(nameof(ReferralPlaceholder));
+    protected virtual By CreatePasswordToggle => Pending(nameof(CreatePasswordToggle));
+    protected virtual By ConfirmPasswordToggle => Pending(nameof(ConfirmPasswordToggle));
+    protected virtual By AgeCheckbox => Pending(nameof(AgeCheckbox));
+    protected virtual By ConsentText => Pending(nameof(ConsentText));
+    protected virtual By ContinueText => Pending(nameof(ContinueText));
+    protected virtual By ContinueCta => Pending(nameof(ContinueCta));
+    protected virtual By ContinueButton => Pending(nameof(ContinueButton));
+    protected virtual By SocialRegText => Pending(nameof(SocialRegText));
+    protected virtual By FacebookButton => Pending(nameof(FacebookButton));
+    protected virtual By TermsScreenTitle => Pending(nameof(TermsScreenTitle));
+    protected virtual By PrivacyScreenTitle => Pending(nameof(PrivacyScreenTitle));
+    protected virtual By LegalWebview => Pending(nameof(LegalWebview));
+    protected virtual By PasswordWeakError => Pending(nameof(PasswordWeakError));
+    protected virtual By PasswordPolicyError => Pending(nameof(PasswordPolicyError));
+    protected virtual By PasswordMismatchError => Pending(nameof(PasswordMismatchError));
+    protected virtual By EmailRequiredError => Pending(nameof(EmailRequiredError));
+    protected virtual By EmailInvalidError => Pending(nameof(EmailInvalidError));
+    protected virtual By ConsentRequiredError => Pending(nameof(ConsentRequiredError));
+    protected virtual By OopsTitle => Pending(nameof(OopsTitle));
+    protected virtual By AlreadyRegisteredMessage => Pending(nameof(AlreadyRegisteredMessage));
+    protected virtual By OopsOkText => Pending(nameof(OopsOkText));
 
     private List<string> _lastAccessibilityMissing = new();
 
-    public RegistrationPage(AndroidDriver driver) : base(driver)
+    protected RegistrationPage(AppiumDriver driver) : base(driver)
     {
     }
 
@@ -85,14 +66,14 @@ public sealed class RegistrationPage : BasePage
             return;
         }
 
-        var welcome = new WelcomePage(Driver);
+        var welcome = PageFactory.Welcome();
         if (welcome.IsWelcomeVisible(3))
         {
             welcome.TapEmailRegistrationIcon();
             return;
         }
 
-        var login = new LoginPage(Driver);
+        var login = PageFactory.Login();
         if (login.IsLoginScreenVisible(3))
         {
             login.TapSignUp();
@@ -157,7 +138,7 @@ public sealed class RegistrationPage : BasePage
         return RVisible(ReferralPlaceholder, timeout);
     }
 
-    public bool IsAgeCheckboxVisible(double timeout = 5)
+    public virtual bool IsAgeCheckboxVisible(double timeout = 5)
     {
         ScrollToText("I confirm that I am 18 years");
         return RVisible(AgeCheckbox, timeout);
@@ -181,28 +162,28 @@ public sealed class RegistrationPage : BasePage
         return RVisible(FacebookButton, timeout);
     }
 
-    public void EnterEmail(string email)
+    public virtual void EnterEmail(string email)
     {
         var element = RFind(EmailInput, 8);
         element.Clear();
         element.SendKeys(email);
     }
 
-    public void EnterCreatePassword(string password)
+    public virtual void EnterCreatePassword(string password)
     {
         var element = RFind(CreatePasswordInput, 8);
         element.Clear();
         element.SendKeys(password);
     }
 
-    public void EnterConfirmPassword(string password)
+    public virtual void EnterConfirmPassword(string password)
     {
         var element = RFind(ConfirmPasswordInput, 8);
         element.Clear();
         element.SendKeys(password);
     }
 
-    public void EnterReferralCode(string referralCode)
+    public virtual void EnterReferralCode(string referralCode)
     {
         ScrollToText("Have a referral code");
         var element = RFind(ReferralInput, 8);
@@ -210,9 +191,9 @@ public sealed class RegistrationPage : BasePage
         element.SendKeys(referralCode);
     }
 
-    public string GetEmailValue() => (Attr(RFind(EmailInput, 4), "text") ?? "").Trim();
+    public virtual string GetEmailValue() => (Attr(RFind(EmailInput, 4), "text") ?? "").Trim();
 
-    public string GetReferralValue() => (Attr(RFind(ReferralInput, 4), "text") ?? "").Trim();
+    public virtual string GetReferralValue() => (Attr(RFind(ReferralInput, 4), "text") ?? "").Trim();
 
     private bool IsPasswordMasked(By locator)
     {
@@ -229,9 +210,9 @@ public sealed class RegistrationPage : BasePage
         }
     }
 
-    public bool IsCreatePasswordMasked() => IsPasswordMasked(CreatePasswordInput);
+    public virtual bool IsCreatePasswordMasked() => IsPasswordMasked(CreatePasswordInput);
 
-    public bool IsConfirmPasswordMasked() => IsPasswordMasked(ConfirmPasswordInput);
+    public virtual bool IsConfirmPasswordMasked() => IsPasswordMasked(ConfirmPasswordInput);
 
     private void TogglePassword(By locator)
     {
@@ -280,7 +261,7 @@ public sealed class RegistrationPage : BasePage
         }
     }
 
-    private static bool PollUntil(Func<bool> condition, double timeout)
+    protected static bool PollUntil(Func<bool> condition, double timeout)
     {
         var sw = Stopwatch.StartNew();
         while (sw.Elapsed.TotalSeconds < timeout)
@@ -296,19 +277,19 @@ public sealed class RegistrationPage : BasePage
         return false;
     }
 
-    public bool WaitUntilCreatePasswordVisibleAs(string expected, double timeout = 2.5) =>
+    public virtual bool WaitUntilCreatePasswordVisibleAs(string expected, double timeout = 2.5) =>
         PollUntil(() => IsPasswordVisibleAs(CreatePasswordInput, expected), timeout);
 
-    public bool WaitUntilCreatePasswordHiddenFrom(string plain, double timeout = 2.5) =>
+    public virtual bool WaitUntilCreatePasswordHiddenFrom(string plain, double timeout = 2.5) =>
         PollUntil(() => IsPasswordHiddenFrom(CreatePasswordInput, plain), timeout);
 
-    public bool WaitUntilConfirmPasswordVisibleAs(string expected, double timeout = 2.5) =>
+    public virtual bool WaitUntilConfirmPasswordVisibleAs(string expected, double timeout = 2.5) =>
         PollUntil(() => IsPasswordVisibleAs(ConfirmPasswordInput, expected), timeout);
 
-    public bool WaitUntilConfirmPasswordHiddenFrom(string plain, double timeout = 2.5) =>
+    public virtual bool WaitUntilConfirmPasswordHiddenFrom(string plain, double timeout = 2.5) =>
         PollUntil(() => IsPasswordHiddenFrom(ConfirmPasswordInput, plain), timeout);
 
-    public void TapAgeCheckbox()
+    public virtual void TapAgeCheckbox()
     {
         ScrollToText("I confirm that I am 18 years");
 
@@ -365,7 +346,7 @@ public sealed class RegistrationPage : BasePage
         TapXy(x, y);
     }
 
-    public void TapAgeCheckboxByRelativeLayout()
+    public virtual void TapAgeCheckboxByRelativeLayout()
     {
         ScrollToText("Continue");
         try
@@ -386,7 +367,7 @@ public sealed class RegistrationPage : BasePage
         }
     }
 
-    public bool IsAgeCheckboxSelected()
+    public virtual bool IsAgeCheckboxSelected()
     {
         try
         {
@@ -488,9 +469,9 @@ public sealed class RegistrationPage : BasePage
         }
     }
 
-    public void ScrollToTermsAndConditionsLink() => RevealConsentFully();
+    public virtual void ScrollToTermsAndConditionsLink() => RevealConsentFully();
 
-    public void ScrollToPrivacyPolicyLink() => RevealConsentFully();
+    public virtual void ScrollToPrivacyPolicyLink() => RevealConsentFully();
 
     private void RevealConsentFully()
     {
@@ -563,7 +544,7 @@ public sealed class RegistrationPage : BasePage
         return IsRegistrationScreenVisible(timeout);
     }
 
-    public bool TapTermsAndConditionsTextSimple()
+    public virtual bool TapTermsAndConditionsTextSimple()
     {
         RevealConsentFully();
 
@@ -620,7 +601,7 @@ public sealed class RegistrationPage : BasePage
         return false;
     }
 
-    public bool TapPrivacyPolicyTextSimple()
+    public virtual bool TapPrivacyPolicyTextSimple()
     {
         RevealConsentFully();
 
@@ -677,13 +658,18 @@ public sealed class RegistrationPage : BasePage
         return false;
     }
 
-    public bool IsTermsScreenVisible(double timeout = 8) =>
-        RVisible(TermsScreenTitle, timeout) && RVisible(LegalWebview, timeout);
+    // The legal screens render their body in a custom view on some builds/devices
+    // (no android.webkit.WebView node, e.g. BrowserStack handsets), so confirm the
+    // screen via its unique header title plus the legal-screen chrome (Back button),
+    // falling back to the WebView when it is present. This keeps the "navigated to
+    // the legal screen" assertion intact across devices rather than skipping it.
+    public virtual bool IsTermsScreenVisible(double timeout = 8) =>
+        RVisible(TermsScreenTitle, timeout) && (RVisible(BackButton, 2) || RVisible(LegalWebview, 2));
 
-    public bool IsPrivacyScreenVisible(double timeout = 8) =>
-        RVisible(PrivacyScreenTitle, timeout) && RVisible(LegalWebview, timeout);
+    public virtual bool IsPrivacyScreenVisible(double timeout = 8) =>
+        RVisible(PrivacyScreenTitle, timeout) && (RVisible(BackButton, 2) || RVisible(LegalWebview, 2));
 
-    public void TapContinue()
+    public virtual void TapContinue()
     {
         DismissKeyboardIfNeeded();
         ScrollToText("Continue");
@@ -741,7 +727,8 @@ public sealed class RegistrationPage : BasePage
         }
 
         var src = PageSourceLower();
-        return src.Contains("invalid") && src.Contains("email");
+        // Android: "...invalid...email..."; iOS: "Please enter a valid email address".
+        return (src.Contains("invalid") && src.Contains("email")) || src.Contains("valid email address");
     }
 
     public bool IsEmailRequiredErrorVisible()
@@ -753,7 +740,9 @@ public sealed class RegistrationPage : BasePage
         }
 
         var src = PageSourceLower();
-        return src.Contains("please enter an email") || src.Contains("please enter email");
+        // iOS surfaces the same "Please enter a valid email address" copy for an empty email.
+        return src.Contains("please enter an email") || src.Contains("please enter email")
+            || src.Contains("valid email address");
     }
 
     public bool IsPasswordStrengthErrorVisible()
@@ -774,7 +763,9 @@ public sealed class RegistrationPage : BasePage
             return true;
         }
 
-        return PageSourceLower().Contains("confirm password are different");
+        var src = PageSourceLower();
+        // Android: "...confirm password are different"; iOS: "Passwords do not match".
+        return src.Contains("confirm password are different") || src.Contains("passwords do not match");
     }
 
     public bool IsCreatePasswordRequiredErrorVisible()
@@ -823,10 +814,14 @@ public sealed class RegistrationPage : BasePage
             return true;
         }
 
-        return PageSourceLower().Contains("please confirm you are aged 18 or older");
+        var src = PageSourceLower();
+        // Android: "please confirm you are aged 18 or older";
+        // iOS: "Please confirm that you are 18 years of age or older and agree to...".
+        return src.Contains("please confirm you are aged 18 or older")
+            || src.Contains("18 years of age or older");
     }
 
-    public bool IsTermsAndConditionsTextVisible()
+    public virtual bool IsTermsAndConditionsTextVisible()
     {
         RevealConsentFully();
         var consent = FindConsentElement(4);
@@ -834,7 +829,7 @@ public sealed class RegistrationPage : BasePage
         return text.Contains("Terms & Conditions") || text.Contains("Terms and Conditions");
     }
 
-    public bool IsPrivacyPolicyTextVisible()
+    public virtual bool IsPrivacyPolicyTextVisible()
     {
         RevealConsentFully();
         var consent = FindConsentElement(4);
@@ -846,10 +841,10 @@ public sealed class RegistrationPage : BasePage
         return PageSource().Contains("Privacy Policy");
     }
 
-    public bool IsAlreadyRegisteredAlertVisible() =>
+    public virtual bool IsAlreadyRegisteredAlertVisible() =>
         RVisible(OopsTitle, 3) && RVisible(AlreadyRegisteredMessage, 3);
 
-    public void DismissAlreadyRegisteredAlert() => RClickable(OopsOkText, 5).Click();
+    public virtual void DismissAlreadyRegisteredAlert() => RClickable(OopsOkText, 5).Click();
 
     public bool IsFacebookAuthFlowDisplayed()
     {
@@ -898,7 +893,7 @@ public sealed class RegistrationPage : BasePage
 
     public List<string> LastAccessibilityMissing() => new(_lastAccessibilityMissing);
 
-    public bool RestoreRegistrationTop(double timeout = 5)
+    public virtual bool RestoreRegistrationTop(double timeout = 5)
     {
         if (IsHeadingVisible(1.2))
         {
