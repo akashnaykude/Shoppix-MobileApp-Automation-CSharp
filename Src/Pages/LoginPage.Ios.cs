@@ -25,7 +25,7 @@ public sealed class LoginPageIos : LoginPage
 
     protected override By PasswordInput => AppiumBy.XPath("//XCUIElementTypeSecureTextField");
 
-    protected override By PasswordToggle => AppiumBy.XPath("//XCUIElementTypeButton[@name='Show' or @name='Hide']");
+    protected override By PasswordToggle => AppiumBy.XPath("//XCUIElementTypeButton[@name='eye' or @name='eye.slash' or @label='Show' or @label='Hide' or @name='Show' or @name='Hide']");
 
     protected override By LoginText => AppiumBy.XPath("//XCUIElementTypeButton[@name='Login']");
 
@@ -53,7 +53,7 @@ public sealed class LoginPageIos : LoginPage
     protected override By ForgotPasswordDescription => AppiumBy.XPath(
         "//XCUIElementTypeStaticText[contains(@name,'reset your password')]");
 
-    protected override By BackButton => AppiumBy.XPath("//XCUIElementTypeButton[@name='Back']");
+    protected override By BackButton => AppiumBy.XPath("//XCUIElementTypeButton[@name='chevron.left' or @label='Back' or @name='Back']");
 
     protected override By SocialLoginText => AppiumBy.AccessibilityId("or login with:");
 
@@ -117,6 +117,8 @@ public sealed class LoginPageIos : LoginPage
     }
 
     public override bool IsSocialLoginTextVisible(double timeout = 6) => Present(SocialLoginText) || IsVisible(SocialLoginText, timeout);
+
+    public override bool IsLoginButtonVisible(double timeout = 6) => Present(LoginText) || IsVisible(LoginText, timeout);
 
     public override bool IsFacebookLoginButtonVisible(double timeout = 6) => Present(FacebookLogin) || IsVisible(FacebookLogin, timeout);
 

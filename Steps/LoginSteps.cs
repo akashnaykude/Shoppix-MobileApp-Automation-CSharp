@@ -244,51 +244,23 @@ public sealed class LoginSteps
     public void ThenLoginDisplaysExpectedContent()
     {
         var page = Login;
-        Assert.That(page.IsLogoVisible(), Is.True, "Login logo not visible");
-        Assert.That(page.IsHeadingVisible(), Is.True, "Login heading not visible");
-        Assert.That(page.IsSubtitleVisible(), Is.True, "Login subtitle not visible");
-        Assert.That(page.AreFieldLabelsVisible(), Is.True, "Login field labels not visible");
-        Assert.That(page.IsLoginButtonVisible(), Is.True, "Login button not visible");
+        Assert.Multiple(() =>
+        {
+            Assert.That(page.IsLogoVisible(), Is.True, "Login logo not visible");
+            Assert.That(page.IsHeadingVisible(), Is.True, "Login heading not visible");
+            Assert.That(page.IsSubtitleVisible(), Is.True, "Login subtitle not visible");
+            Assert.That(page.IsEmailLabelVisible(), Is.True, "Email field label not visible");
+            Assert.That(page.IsEmailPlaceholderVisible(), Is.True, "Email placeholder text not visible");
+            Assert.That(page.IsPasswordLabelVisible(), Is.True, "Password field label not visible");
+            Assert.That(page.IsPasswordPlaceholderVisible(), Is.True, "Password placeholder text not visible");
+            Assert.That(page.IsPasswordToggleVisible(), Is.True, "Password visibility toggle icon not visible");
+            Assert.That(page.IsForgotPasswordVisible(), Is.True, "Forgot password link not visible");
+            Assert.That(page.IsLoginButtonVisible(), Is.True, "Login button not visible");
+            Assert.That(page.IsSocialLoginTextVisible(), Is.True, "Social login section text not visible");
+            Assert.That(page.IsFacebookLoginButtonVisible(), Is.True, "Facebook login button not visible");
+            Assert.That(page.IsSignUpLinkVisible(), Is.True, "Sign up link not visible");
+        });
     }
-
-    [Then("login app logo should be visible")]
-    public void ThenLoginLogoVisible() => Assert.That(Login.IsLogoVisible(), Is.True, "Login app logo not visible");
-
-    [Then("login welcome heading should be visible")]
-    public void ThenLoginHeadingVisible() => Assert.That(Login.IsHeadingVisible(), Is.True, "Login welcome heading not visible");
-
-    [Then("login subtitle text should be visible")]
-    public void ThenLoginSubtitleVisible() => Assert.That(Login.IsSubtitleVisible(), Is.True, "Login subtitle text not visible");
-
-    [Then("email field label should be visible")]
-    public void ThenEmailLabelVisible() => Assert.That(Login.IsEmailLabelVisible(), Is.True, "Email field label not visible");
-
-    [Then("email input should show placeholder text")]
-    public void ThenEmailPlaceholderVisible() => Assert.That(Login.IsEmailPlaceholderVisible(), Is.True, "Email placeholder text not visible");
-
-    [Then("password field label should be visible")]
-    public void ThenPasswordLabelVisible() => Assert.That(Login.IsPasswordLabelVisible(), Is.True, "Password field label not visible");
-
-    [Then("password input should show placeholder text")]
-    public void ThenPasswordPlaceholderVisible() => Assert.That(Login.IsPasswordPlaceholderVisible(), Is.True, "Password placeholder text not visible");
-
-    [Then("password visibility toggle icon should be visible")]
-    public void ThenPasswordToggleVisible() => Assert.That(Login.IsPasswordToggleVisible(), Is.True, "Password visibility toggle icon not visible");
-
-    [Then("forgot password link should be visible")]
-    public void ThenForgotPasswordVisible() => Assert.That(Login.IsForgotPasswordVisible(), Is.True, "Forgot password link not visible");
-
-    [Then("login button should be visible")]
-    public void ThenLoginButtonVisible() => Assert.That(Login.IsLoginButtonVisible(), Is.True, "Login button not visible");
-
-    [Then("social login section text should be visible")]
-    public void ThenSocialLoginTextVisible() => Assert.That(Login.IsSocialLoginTextVisible(), Is.True, "Social login section text not visible");
-
-    [Then("Facebook login button should be visible")]
-    public void ThenFacebookButtonVisible() => Assert.That(Login.IsFacebookLoginButtonVisible(), Is.True, "Facebook login button not visible");
-
-    [Then("sign up link should be visible")]
-    public void ThenSignUpLinkVisible() => Assert.That(Login.IsSignUpLinkVisible(), Is.True, "Sign up link not visible");
 
     [When("user enters valid email address")]
     public void WhenEnterValidEmail() => Login.EnterEmail(TestHost.Email);

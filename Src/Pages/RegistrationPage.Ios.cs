@@ -25,7 +25,7 @@ public sealed class RegistrationPageIos : RegistrationPage
     protected override By Subtitle => AppiumBy.XPath(
         "//XCUIElementTypeStaticText[contains(@name,'Start snapping receipts') and contains(@name,'earning rewards')]");
 
-    protected override By BackButton => AppiumBy.XPath("//XCUIElementTypeButton[@name='Back']");
+    protected override By BackButton => AppiumBy.XPath("//XCUIElementTypeButton[@name='chevron.left' or @label='Back' or @name='Back']");
 
     protected override By EmailLabel => AppiumBy.XPath(
         "//XCUIElementTypeStaticText[@name='registration_edit_text_email' and @label='Email']");
@@ -416,6 +416,36 @@ public sealed class RegistrationPageIos : RegistrationPage
     private bool IosTapConsentLink(string which)
     {
         ScrollToText("agree to the");
+
+        // Preferred: the consent sentence exposes dedicated tappable Link elements
+        // (name="shoppixemail://terms" / "shoppixemail://privacy"). Tapping that element
+        // directly is far more reliable than tapping coordinates inside the StaticText.
+        var linkLocator = which == "terms"
+            ? AppiumBy.XPath("//XCUIElementTypeLink[@name='shoppixemail://terms' or @label='Terms & Conditions']")
+            : AppiumBy.XPath("//XCUIElementTypeLink[@name='shoppixemail://privacy' or @label='Privacy Policy']");
+        try
+        {
+            var links = FindAll(linkLocator);
+            if (links.Count > 0)
+            {
+                TapElementCenter(links[0]);
+                var hit = IosDetectLegalScreen(3);
+                if (hit == which || hit == "legal")
+                {
+                    return true;
+                }
+
+                if (hit.Length > 0 && hit != which)
+                {
+                    IosCloseLegalScreen();
+                    ScrollToText("agree to the");
+                }
+            }
+        }
+        catch
+        {
+            // fall through to the coordinate heuristic below
+        }
 
         AppiumElement consent;
         try

@@ -75,32 +75,19 @@ public sealed class ForgotPasswordSteps
     }
 
     [Then("forgot password screen should display expected UI content")]
-    public void ThenForgotDisplaysExpectedContent() =>
-        Assert.That(Forgot.DisplaysExpectedUiContent(), Is.True, "Forgot password screen UI content not fully displayed");
-
-    [Then("forgot password heading should be visible")]
-    public void ThenForgotHeadingVisible() =>
-        Assert.That(Forgot.IsHeadingVisible(), Is.True, "Forgot password heading not visible");
-
-    [Then("forgot password description text should be visible")]
-    public void ThenForgotDescriptionVisible() =>
-        Assert.That(Forgot.IsDescriptionVisible(), Is.True, "Forgot password description text not visible");
-
-    [Then("forgot password email field label should be visible")]
-    public void ThenForgotEmailLabelVisible() =>
-        Assert.That(Forgot.IsEmailLabelVisible(), Is.True, "Forgot password email field label not visible");
-
-    [Then("forgot password email input should show placeholder text")]
-    public void ThenForgotEmailPlaceholderVisible() =>
-        Assert.That(Forgot.IsEmailPlaceholderVisible(), Is.True, "Forgot password email placeholder not visible");
-
-    [Then("forgot password Send button should be visible")]
-    public void ThenForgotSendButtonVisible() =>
-        Assert.That(Forgot.IsSendButtonVisible(), Is.True, "Forgot password Send button not visible");
-
-    [Then("forgot password back button should be visible")]
-    public void ThenForgotBackButtonVisible() =>
-        Assert.That(Forgot.IsBackButtonVisible(), Is.True, "Forgot password back button not visible");
+    public void ThenForgotDisplaysExpectedContent()
+    {
+        var page = Forgot;
+        Assert.Multiple(() =>
+        {
+            Assert.That(page.IsHeadingVisible(), Is.True, "Forgot password heading not visible");
+            Assert.That(page.IsDescriptionVisible(), Is.True, "Forgot password description text not visible");
+            Assert.That(page.IsEmailLabelVisible(), Is.True, "Forgot password email field label not visible");
+            Assert.That(page.IsEmailPlaceholderVisible(), Is.True, "Forgot password email placeholder not visible");
+            Assert.That(page.IsSendButtonVisible(), Is.True, "Forgot password Send button not visible");
+            Assert.That(page.IsBackButtonVisible(), Is.True, "Forgot password back button not visible");
+        });
+    }
 
     [When("user enters an invalid email for reset")]
     public void WhenEnterInvalidResetEmail() => Forgot.EnterEmail("invalid-email");
@@ -228,6 +215,13 @@ public sealed class ForgotPasswordSteps
 
     [When("user presses Android back")]
     public void WhenPressAndroidBack() => SafeBack();
+
+    [When("user logs out from home menu")]
+    public void WhenUserLogsOut() => Home.LogoutFromMenu();
+
+    [Then("user should be on login screen")]
+    public void ThenUserShouldBeOnLoginScreen() =>
+        Assert.That(Login.IsLoginScreenVisible(20), Is.True, "Login screen was not visible after sign out");
 
     [Then("login screen should be displayed")]
     public void ThenLoginScreenDisplayed()

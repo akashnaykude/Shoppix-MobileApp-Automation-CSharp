@@ -28,7 +28,7 @@ public sealed class ForgotPasswordPageIos : ForgotPasswordPage
 
     protected override By SendContainer => AppiumBy.XPath("//XCUIElementTypeButton[@name='Send']");
 
-    protected override By BackButton => AppiumBy.AccessibilityId("Back");
+    protected override By BackButton => AppiumBy.XPath("//XCUIElementTypeButton[@name='chevron.left' or @label='Back' or @name='Back']");
 
     protected override By ConfirmationMessage => AppiumBy.XPath(
         "//XCUIElementTypeStaticText[contains(@name,'receive an email') or contains(@name,'associated with an account') or contains(@name,'shortly')]");

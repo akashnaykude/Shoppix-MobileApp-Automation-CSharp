@@ -245,7 +245,15 @@ public sealed class WaitingListPageIos : WaitingListPage
             return;
         }
 
+        // The postcode keyboard can linger and cover the age option list, so the option
+        // tap silently misses and the age never gets selected. Force the keyboard fully
+        // down and let the UI settle before opening the picker. This is required when age
+        // selection runs right after postcode entry via separate Gherkin steps (the valid
+        // success-submit flow), not only the back-to-back FillValidForm path.
         DismissKeyboardIfNeeded();
+        try { if (Driver.IsKeyboardShown()) { TapXy(200, 150); } } catch { /* best-effort */ }
+        System.Threading.Thread.Sleep(1200);
+
         if (!Present(AgeDropdown))
         {
             ScrollToText("Age range");

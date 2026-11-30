@@ -137,6 +137,33 @@ public abstract class BasePage
         }
     }
 
+    protected void ScrollDown()
+    {
+        try
+        {
+            if (TestHost.Platform == MobilePlatform.Ios)
+            {
+                Driver.ExecuteScript("mobile: swipe", new Dictionary<string, object> { ["direction"] = "up" });
+                return;
+            }
+
+            var rect = WindowRect(Driver);
+            Driver.ExecuteScript("mobile: scrollGesture", new Dictionary<string, object>
+            {
+                ["left"] = rect.X + (rect.Width / 10),
+                ["top"] = rect.Y + (rect.Height / 4),
+                ["width"] = rect.Width * 8 / 10,
+                ["height"] = rect.Height / 2,
+                ["direction"] = "down",
+                ["percent"] = 0.9,
+            });
+        }
+        catch
+        {
+            // best-effort scroll
+        }
+    }
+
     protected void TapXy(int x, int y)
     {
         if (TestHost.Platform == MobilePlatform.Ios)

@@ -216,8 +216,24 @@ public abstract class WaitingListPage : BasePage
     {
         ScrollToText("Have a referral code?");
         var element = WFind(ReferralInput, 8);
+        element.Click();
         element.Clear();
-        element.SendKeys(referralCode);
+        if (!string.IsNullOrEmpty(referralCode))
+        {
+            element.SendKeys(referralCode);
+        }
+        else
+        {
+            // Compose text fields sometimes ignore a single Clear() when the field
+            // was just populated (seen only in full-suite runs, not in isolation),
+            // leaving the previous value behind. Verify the field is actually empty
+            // and retry the clear before moving on.
+            for (var attempt = 0; attempt < 3 && !string.IsNullOrEmpty(GetReferralValue()); attempt++)
+            {
+                element.Click();
+                element.Clear();
+            }
+        }
         DismissKeyboardIfNeeded();
     }
 

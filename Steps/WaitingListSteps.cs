@@ -203,6 +203,14 @@ public sealed class WaitingListSteps
     [Given("user freshly reopens waiting list registration screen")]
     public void GivenUserFreshlyReopens()
     {
+        // When waiting list is already known to be disabled, skip immediately BEFORE the
+        // expensive cold relaunch below (otherwise this scenario pays a full app relaunch
+        // just to then be ignored). _envMode is set by the earlier waiting-list scenarios.
+        if (_envMode == "registration")
+        {
+            Assert.Ignore(WaitlistDisabledSkipMessage);
+        }
+
         // A genuine cold relaunch is required here: navigating back alone keeps the
         // previously selected age in the dropdown (the app retains form state across
         // back-navigation), which suppresses the age-range validation error. A fresh
@@ -215,68 +223,31 @@ public sealed class WaitingListSteps
         page.SetConsent(false);
     }
 
-    [Then("waiting list registration screen should load successfully")]
-    public void ThenScreenLoads() => Assert.That(WaitingList.IsWaitingListVisible(6), Is.True, "Waiting list screen did not load");
-
-    [Then("app logo should be visible")]
-    public void ThenLogoVisible() => Assert.That(WaitingList.IsLogoVisible(), Is.True, "App logo not visible");
-
-    [Then("back button should be visible")]
-    public void ThenBackVisible() => Assert.That(WaitingList.IsBackButtonVisible(), Is.True, "Back button not visible");
-
-    [Then("main heading should be visible")]
-    public void ThenHeadingVisible() => Assert.That(WaitingList.IsHeadingVisible(), Is.True, "Main heading not visible");
-
-    [Then("waiting list description text should be visible")]
-    public void ThenDescriptionVisible() => Assert.That(WaitingList.IsDescriptionTextVisible(), Is.True, "Description text not visible");
-
-    [Then("referral code instruction text should be visible")]
-    public void ThenReferralInstructionVisible() => Assert.That(WaitingList.IsReferralInstructionVisible(), Is.True, "Referral instruction text not visible");
-
-    [Then("email field label should be visible")]
-    public void ThenEmailLabelVisible() => Assert.That(WaitingList.IsEmailLabelVisible(), Is.True, "Email label not visible");
-
-    [Then("email input placeholder should be visible")]
-    public void ThenEmailPlaceholderVisible() => Assert.That(WaitingList.IsEmailPlaceholderVisible(), Is.True, "Email placeholder not visible");
-
-    [Then("postcode field label should be visible")]
-    public void ThenPostcodeLabelVisible() => Assert.That(WaitingList.IsPostcodeLabelVisible(), Is.True, "Postcode label not visible");
-
-    [Then("postcode input placeholder should be visible")]
-    public void ThenPostcodePlaceholderVisible() => Assert.That(WaitingList.IsPostcodePlaceholderVisible(), Is.True, "Postcode placeholder not visible");
-
-    [Then("age range field label should be visible")]
-    public void ThenAgeLabelVisible() => Assert.That(WaitingList.IsAgeLabelVisible(), Is.True, "Age range label not visible");
-
-    [Then("age range dropdown should be visible")]
-    public void ThenAgeDropdownVisible() => Assert.That(WaitingList.IsAgeDropdownVisible(), Is.True, "Age range dropdown not visible");
-
-    [Then("referral code label should be visible")]
-    public void ThenReferralLabelVisible() => Assert.That(WaitingList.IsReferralLabelVisible(), Is.True, "Referral code label not visible");
-
-    [Then("referral code input placeholder should be visible")]
-    public void ThenReferralPlaceholderVisible() => Assert.That(WaitingList.IsReferralPlaceholderVisible(), Is.True, "Referral code placeholder not visible");
-
-    [Then("consent checkbox should be visible")]
-    public void ThenConsentCheckboxVisible() => Assert.That(WaitingList.IsConsentCheckboxVisible(), Is.True, "Consent checkbox not visible");
-
-    [Then("consent text should be visible")]
-    public void ThenConsentTextVisible() => Assert.That(WaitingList.IsConsentTextVisible(), Is.True, "Consent text not visible");
-
-    [Then("privacy information text should be visible")]
-    public void ThenPrivacyNoteVisible() => Assert.That(WaitingList.IsPrivacyNoteVisible(), Is.True, "Privacy information text not visible");
-
-    [Then("continue button should be visible")]
-    public void ThenContinueVisible()
+    [Then("waiting list registration screen should display expected UI content")]
+    public void ThenWaitingListDisplaysExpectedContent()
     {
-        try
+        var page = WaitingList;
+        Assert.Multiple(() =>
         {
-            Assert.That(WaitingList.IsContinueButtonVisible(), Is.True, "Continue button not visible");
-        }
-        finally
-        {
-            SafeBack();
-        }
+            Assert.That(page.IsWaitingListVisible(6), Is.True, "Waiting list screen did not load");
+            Assert.That(page.IsLogoVisible(), Is.True, "App logo not visible");
+            Assert.That(page.IsBackButtonVisible(), Is.True, "Back button not visible");
+            Assert.That(page.IsHeadingVisible(), Is.True, "Main heading not visible");
+            Assert.That(page.IsDescriptionTextVisible(), Is.True, "Description text not visible");
+            Assert.That(page.IsReferralInstructionVisible(), Is.True, "Referral instruction text not visible");
+            Assert.That(page.IsEmailLabelVisible(), Is.True, "Email label not visible");
+            Assert.That(page.IsEmailPlaceholderVisible(), Is.True, "Email placeholder not visible");
+            Assert.That(page.IsPostcodeLabelVisible(), Is.True, "Postcode label not visible");
+            Assert.That(page.IsPostcodePlaceholderVisible(), Is.True, "Postcode placeholder not visible");
+            Assert.That(page.IsAgeLabelVisible(), Is.True, "Age range label not visible");
+            Assert.That(page.IsAgeDropdownVisible(), Is.True, "Age range dropdown not visible");
+            Assert.That(page.IsReferralLabelVisible(), Is.True, "Referral code label not visible");
+            Assert.That(page.IsReferralPlaceholderVisible(), Is.True, "Referral code placeholder not visible");
+            Assert.That(page.IsConsentCheckboxVisible(), Is.True, "Consent checkbox not visible");
+            Assert.That(page.IsConsentTextVisible(), Is.True, "Consent text not visible");
+            Assert.That(page.IsPrivacyNoteVisible(), Is.True, "Privacy information text not visible");
+            Assert.That(page.IsContinueButtonVisible(), Is.True, "Continue button not visible");
+        });
     }
 
     [When("user enters valid email address")]
@@ -348,11 +319,8 @@ public sealed class WaitingListSteps
     [Then("postcode should be accepted without validation error")]
     public void ThenPostcodeAccepted() => Assert.That(WaitingList.IsPostcodeInvalidErrorPresent(), Is.False, "Valid UK postcode was flagged as invalid");
 
-    [When("user enters non UK postcode")]
-    public void WhenEnterNonUkPostcode() => WaitingList.EnterPostcode(NonUkPostcode);
-
-    [When("user enters invalid UK postcode")]
-    public void WhenEnterInvalidUkPostcode() => WaitingList.EnterPostcode(InvalidUkPostcode);
+    [When("user enters postcode value {string}")]
+    public void WhenEnterPostcodeValue(string postcode) => WaitingList.EnterPostcode(postcode);
 
     [Then("valid postcode validation message should be displayed")]
     public void ThenPostcodeInvalidError() => Assert.That(WaitingList.IsPostcodeInvalidErrorVisible(), Is.True, "Invalid postcode error not shown");

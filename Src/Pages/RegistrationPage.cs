@@ -658,11 +658,16 @@ public abstract class RegistrationPage : BasePage
         return false;
     }
 
+    // The legal screens render their body in a custom view on some builds/devices
+    // (no android.webkit.WebView node, e.g. BrowserStack handsets), so confirm the
+    // screen via its unique header title plus the legal-screen chrome (Back button),
+    // falling back to the WebView when it is present. This keeps the "navigated to
+    // the legal screen" assertion intact across devices rather than skipping it.
     public virtual bool IsTermsScreenVisible(double timeout = 8) =>
-        RVisible(TermsScreenTitle, timeout) && RVisible(LegalWebview, timeout);
+        RVisible(TermsScreenTitle, timeout) && (RVisible(BackButton, 2) || RVisible(LegalWebview, 2));
 
     public virtual bool IsPrivacyScreenVisible(double timeout = 8) =>
-        RVisible(PrivacyScreenTitle, timeout) && RVisible(LegalWebview, timeout);
+        RVisible(PrivacyScreenTitle, timeout) && (RVisible(BackButton, 2) || RVisible(LegalWebview, 2));
 
     public virtual void TapContinue()
     {

@@ -232,7 +232,7 @@ public abstract class LoginPage : BasePage
 
     public bool IsForgotPasswordVisible(double timeout = 6) => IsVisible(ForgotPassword, timeout);
 
-    public bool IsLoginButtonVisible(double timeout = 6) => IsVisible(LoginText, timeout);
+    public virtual bool IsLoginButtonVisible(double timeout = 6) => IsVisible(LoginText, timeout);
 
     public virtual bool IsSocialLoginTextVisible(double timeout = 6) => IsVisible(SocialLoginText, timeout);
 
@@ -386,54 +386,57 @@ public abstract class LoginPage : BasePage
     {
         DismissKeyboardIfNeeded();
 
+        // The sign-up link is the last element on the login screen and renders below the
+        // viewport on shorter devices (e.g. BrowserStack handsets). Appium element click
+        // and UiScrollable.scrollIntoView do not physically scroll here (the off-screen
+        // node is already in the accessibility tree, so UiScrollable treats it as found),
+        // and tapping an off-screen element silently hits nothing. So scroll the link into
+        // the viewport with a coordinate gesture and verify its position before tapping.
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            var links = FindAll(SignUpLink);
+            if (links.Count > 0 && IsWithinViewport(links[0]))
+            {
+                break;
+            }
+
+            ScrollDown();
+        }
+
         try
         {
-            FindPresence(SignUpLink, 1).Click();
+            FindClickable(SignUpLink, 3).Click();
             return;
         }
         catch
         {
             // fall through
-        }
-
-        try
-        {
-            FindClickable(SignUpCta, 1).Click();
-            return;
-        }
-        catch
-        {
-            // fall through
-        }
-
-        try
-        {
-            FindClickable(SignUpLink, 1).Click();
-            return;
-        }
-        catch
-        {
-            // fall through
-        }
-
-        try
-        {
-            Driver.FindElement(AppiumBy.AndroidUIAutomator(
-                "new UiScrollable(new UiSelector().scrollable(true)).scrollIntoView(new UiSelector().textContains(\"Sign up\"))"));
-        }
-        catch
-        {
-            // best-effort scroll
         }
 
         try
         {
             FindClickable(SignUpCta, 2).Click();
+            return;
         }
         catch
         {
-            FindClickable(SignUpLink, 2).Click();
+            // fall through
         }
+
+        FindPresence(SignUpLink, 2).Click();
+    }
+
+    private bool IsWithinViewport(AppiumElement element)
+    {
+        var bounds = ParseBounds(Attr(element, "bounds"));
+        if (bounds is null)
+        {
+            return false;
+        }
+
+        var (_, _, _, height) = WindowRect(Driver);
+        var centerY = (bounds.Value.Y1 + bounds.Value.Y2) / 2;
+        return centerY > 0 && centerY <= height;
     }
 
     public bool IsForgotPasswordScreenVisible()

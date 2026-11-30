@@ -43,6 +43,20 @@ Welcome -> WaitingList (RegistrationFlowWithWaitingListEnabled) -> Registration 
 4. Connect an Android device via adb (USB debugging enabled); confirm with `adb devices`.
 5. Ensure the `appium:udid` in `Configs/Profiles/stage.android.local.json` matches the device.
 
+## BrowserStack execution policy (IMPORTANT — default platform)
+
+There is **no Mac machine available** for local iOS testing, so BrowserStack
+exists primarily to cover **iOS**. Therefore:
+
+- **"Run on BrowserStack" (unqualified) ALWAYS means iOS first.** Default to the
+  `stage.ios.browserstack` profile and exclude Android-only scenarios:
+  `$env:RUN_PROFILE="stage.ios.browserstack"; dotnet test --filter "TestCategory!=android"`
+- **Run Android on BrowserStack only when Android is explicitly requested.** Then
+  use `stage.android.browserstack`:
+  `$env:RUN_PROFILE="stage.android.browserstack"; dotnet test`
+
+In short: BrowserStack = iOS unless the request explicitly says Android.
+
 ## Run commands
 - Build:
   `dotnet build`

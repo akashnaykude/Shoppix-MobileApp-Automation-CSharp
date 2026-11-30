@@ -1,4 +1,5 @@
 using Allure.Net.Commons;
+using OpenQA.Selenium;
 using OpenQA.Selenium.Appium;
 using Reqnroll;
 using Shoppix.MobileApp.Automation.Core;
@@ -15,6 +16,9 @@ public sealed class Hooks
 {
     private const string DefaultRunProfile = "stage.android.local";
     private const string LoginDataRelativePath = "Data/Login/stage_login_data.json";
+
+    private static bool _isBrowserStack;
+    private static readonly List<string> _failedScenarios = new();
 
     [BeforeTestRun]
     public static void BeforeTestRun()
@@ -36,6 +40,7 @@ public sealed class Hooks
             : MobilePlatform.Android;
 
         var isBrowserStack = profile.Execution.Equals("browserstack", StringComparison.OrdinalIgnoreCase);
+        _isBrowserStack = isBrowserStack;
 
         string serverUrl;
         Dictionary<string, object?> capabilities;
@@ -92,6 +97,30 @@ public sealed class Hooks
     {
         try
         {
+            var driver = TestHost.Driver;
+            if (_isBrowserStack && driver is not null)
+            {
+                if (_failedScenarios.Count == 0)
+                {
+                    SetBrowserStackSessionStatus(driver, "passed", "All scenarios passed");
+                }
+                else
+                {
+                    var names = string.Join(", ", _failedScenarios.Take(10));
+                    SetBrowserStackSessionStatus(
+                        driver,
+                        "failed",
+                        $"{_failedScenarios.Count} scenario(s) failed: {names}");
+                }
+            }
+        }
+        catch
+        {
+            // never let status reporting break teardown
+        }
+
+        try
+        {
             TestHost.Driver?.Quit();
         }
         catch
@@ -108,6 +137,11 @@ public sealed class Hooks
             return;
         }
 
+        lock (_failedScenarios)
+        {
+            _failedScenarios.Add(scenarioContext.ScenarioInfo.Title);
+        }
+
         var driver = TestHost.Driver;
         if (driver is null)
         {
@@ -120,6 +154,35 @@ public sealed class Hooks
             .Replace("\\", "_");
 
         AttachFailureArtifacts(driver, safeName);
+    }
+
+    /// <summary>
+    /// Reports the final pass/fail status (and reason) of the BrowserStack session
+    /// via the browserstack_executor JS hook. Without this every session shows as
+    /// "Unknown" with no name/status on the dashboard.
+    /// </summary>
+    private static void SetBrowserStackSessionStatus(AppiumDriver driver, string status, string reason)
+    {
+        try
+        {
+            var safeReason = reason
+                .Replace("\\", "\\\\")
+                .Replace("\"", "\\\"")
+                .Replace("\r", " ")
+                .Replace("\n", " ");
+            if (safeReason.Length > 500)
+            {
+                safeReason = safeReason.Substring(0, 500);
+            }
+
+            var payload =
+                $"{{\"action\": \"setSessionStatus\", \"arguments\": {{\"status\": \"{status}\", \"reason\": \"{safeReason}\"}}}}";
+            ((IJavaScriptExecutor)driver).ExecuteScript("browserstack_executor: " + payload);
+        }
+        catch
+        {
+            // best-effort; status reporting must never fail the run
+        }
     }
 
     private static void AttachFailureArtifacts(AppiumDriver driver, string testName)
@@ -222,6 +285,12 @@ public sealed class Hooks
                 bstackOptions["projectName"] = profile.BrowserStack.ProjectName;
             }
         }
+
+        // Give the session a stable, meaningful name so the BrowserStack dashboard
+        // stops labelling runs "Untitled Test ..." and can track historical trends.
+        // The driver is session-scoped (one session per run), so this names the whole run.
+        var platformLabel = profile.Platform.Equals("ios", StringComparison.OrdinalIgnoreCase) ? "iOS" : "Android";
+        bstackOptions["sessionName"] = $"{platformLabel} - Full Regression Suite";
 
         // BrowserStack's W3C protocol expects device/OS selection inside bstack:options.
         if (caps.TryGetValue("appium:deviceName", out var deviceName) && deviceName is not null)

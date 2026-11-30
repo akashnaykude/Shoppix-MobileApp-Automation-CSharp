@@ -15,7 +15,7 @@
     "appium:settings[snapshotMaxDepth]": 30
   },
   "browserstack": {
-    "buildName": "Shoppix iOS - Registration delete-account verify (12.2.0 261127070348)",
+    "buildName": "Shoppix iOS - Automation Suite",
     "projectName": "Shoppix Mobile Automation"
   }
 }
