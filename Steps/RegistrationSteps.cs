@@ -27,7 +27,7 @@ public sealed class RegistrationSteps
 
     public RegistrationSteps(ScenarioContext context) => _context = context;
 
-    private RegistrationPage Registration => new(Driver);
+    private RegistrationPage Registration => PageFactory.Registration();
 
     private static string UniqueEmail() => $"autoreg_{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}@test.com";
 
@@ -154,33 +154,33 @@ public sealed class RegistrationSteps
             }
             else if (state == "home")
             {
-                new HomePage(Driver).LogoutFromMenu();
+                PageFactory.Home().LogoutFromMenu();
             }
             else if (state == "login")
             {
                 try
                 {
-                    new LoginPage(Driver).TapSignUp();
+                    PageFactory.Login().TapSignUp();
                 }
                 catch
                 {
                     SafeBack();
-                    if (new WelcomePage(Driver).IsWelcomeVisible(2))
+                    if (PageFactory.Welcome().IsWelcomeVisible(2))
                     {
-                        new WelcomePage(Driver).TapEmailRegistrationIcon();
+                        PageFactory.Welcome().TapEmailRegistrationIcon();
                     }
                 }
             }
             else if (state == "welcome")
             {
-                new WelcomePage(Driver).TapEmailRegistrationIcon();
+                PageFactory.Welcome().TapEmailRegistrationIcon();
             }
             else if (state != "registration")
             {
                 SafeBack();
-                if (new WelcomePage(Driver).IsWelcomeVisible(2))
+                if (PageFactory.Welcome().IsWelcomeVisible(2))
                 {
-                    new WelcomePage(Driver).TapEmailRegistrationIcon();
+                    PageFactory.Welcome().TapEmailRegistrationIcon();
                 }
             }
 
@@ -200,9 +200,9 @@ public sealed class RegistrationSteps
             if (attempt == 2)
             {
                 SoftRelaunchApp();
-                if (new WelcomePage(Driver).IsWelcomeVisible(6))
+                if (PageFactory.Welcome().IsWelcomeVisible(6))
                 {
-                    new WelcomePage(Driver).TapEmailRegistrationIcon();
+                    PageFactory.Welcome().TapEmailRegistrationIcon();
                 }
 
                 if (PollClassify(6) == "waitlist")
@@ -261,7 +261,7 @@ public sealed class RegistrationSteps
 
     private void AssertRegistrationSuccessAndCleanup()
     {
-        var home = new HomePage(Driver);
+        var home = PageFactory.Home();
         var state = home.WaitForPostRegistrationState(40);
 
         if (state == "rate_limited")
@@ -640,7 +640,23 @@ public sealed class RegistrationSteps
     }
 
     [When("user cancels Facebook registration")]
-    public void WhenCancelFacebookRegistration() => SafeBack();
+    public void WhenCancelFacebookRegistration()
+    {
+        // iOS has no hardware/OS back, so SafeBack is a no-op there. A clean relaunch
+        // aborts the external OAuth flow, then navigate back to the registration screen.
+        if (TestHost.Platform == MobilePlatform.Ios)
+        {
+            SoftRelaunchApp();
+            if (PageFactory.Welcome().IsWelcomeVisible(15))
+            {
+                PageFactory.Welcome().TapEmailRegistrationIcon();
+            }
+
+            return;
+        }
+
+        SafeBack();
+    }
 
     [Then("registration screen should be displayed")]
     public void ThenRegistrationScreenDisplayed() =>

@@ -17,6 +17,7 @@ Feature: Welcome screen
     Then login screen should be displayed
     When user presses Android back from login screen
 
+  @android
   Scenario: Back from login returns user to welcome
     Given user is on welcome screen
     When user taps Login as existing User
@@ -83,6 +84,7 @@ Feature: Welcome screen
     When device orientation is changed
     Then welcome screen should be displayed correctly
 
+  @android
   Scenario: Welcome screen supports back press without crashing
     Given user is on welcome screen
     When user presses Android back

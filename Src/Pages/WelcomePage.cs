@@ -5,33 +5,26 @@ using OpenQA.Selenium.Appium.Android;
 namespace Shoppix.MobileApp.Automation.Pages;
 
 /// <summary>Port of src/pages/welcome_page.py.</summary>
-public sealed class WelcomePage : BasePage
+public abstract class WelcomePage : BasePage
 {
-    private static readonly By Heading = AppiumBy.XPath(
-        "//android.widget.TextView[@text=\"Let's get started\" or @text=\"Lets get started\" or @text=\"Let\u2019s get started\"]");
-
-    private static readonly By Subtitle = AppiumBy.XPath(
-        "//android.widget.TextView[contains(@text, 'Submit receipts') and contains(@text, 'earn rewards')]");
-
-    private static readonly By LoginExistingUserText = AppiumBy.XPath("//android.widget.TextView[@text='Login as existing User']");
-
-    private static readonly By LoginExistingUserCta = AppiumBy.XPath(
-        "//android.widget.TextView[@text='Login as existing User']/ancestor::android.view.View[@clickable='true'][1]");
-
-    private static readonly By OrRegisterText = AppiumBy.XPath("//android.widget.TextView[@text='or register with:']");
-    private static readonly By FacebookIcon = AppiumBy.XPath("//android.widget.ImageView[@content-desc='Register with Facebook']");
-    private static readonly By EmailIcon = AppiumBy.XPath("//android.widget.ImageView[@content-desc='Register with Email']");
-    private static readonly By FooterVersion = AppiumBy.XPath("//android.widget.TextView[contains(@text, 'Shoppix:')]");
-    private static readonly By FooterStage = AppiumBy.XPath("//android.widget.TextView[contains(@text, 'Stage')]");
-    private static readonly By KantarLogo = AppiumBy.XPath("//android.widget.ImageView[@content-desc='Kantar Logo']");
-    private static readonly By OopsTitle = AppiumBy.XPath("//android.widget.TextView[@text='Oops']");
-    private static readonly By OopsOkCta = AppiumBy.XPath(
-        "//android.widget.TextView[@text='OK']/ancestor::android.view.View[@clickable='true'][1]");
-    private static readonly By OopsOkButton = AppiumBy.XPath("//android.widget.Button[ancestor::*[@pane-title='Dialogue']]");
-
-    public WelcomePage(AndroidDriver driver) : base(driver)
+    protected WelcomePage(AppiumDriver driver) : base(driver)
     {
     }
+
+    protected virtual By Heading => Pending(nameof(Heading));
+    protected virtual By Subtitle => Pending(nameof(Subtitle));
+    protected virtual By LoginExistingUserText => Pending(nameof(LoginExistingUserText));
+    protected virtual By LoginExistingUserCta => Pending(nameof(LoginExistingUserCta));
+    protected virtual By OrRegisterText => Pending(nameof(OrRegisterText));
+    protected virtual By AppleIcon => Pending(nameof(AppleIcon));
+    protected virtual By FacebookIcon => Pending(nameof(FacebookIcon));
+    protected virtual By EmailIcon => Pending(nameof(EmailIcon));
+    protected virtual By FooterVersion => Pending(nameof(FooterVersion));
+    protected virtual By FooterStage => Pending(nameof(FooterStage));
+    protected virtual By KantarLogo => Pending(nameof(KantarLogo));
+    protected virtual By OopsTitle => Pending(nameof(OopsTitle));
+    protected virtual By OopsOkCta => Pending(nameof(OopsOkCta));
+    protected virtual By OopsOkButton => Pending(nameof(OopsOkButton));
 
     public bool IsWelcomeVisible(double timeout = 10) => IsVisible(Heading, timeout);
 

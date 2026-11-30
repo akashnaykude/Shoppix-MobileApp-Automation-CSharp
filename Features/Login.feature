@@ -192,6 +192,7 @@ Feature: Login screen
     When device orientation is changed
     Then login screen should be displayed correctly
 
+  @android
   Scenario: Login screen back press behavior is handled correctly
     Given user is on login screen
     When user presses Android back

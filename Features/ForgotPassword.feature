@@ -68,6 +68,7 @@ Feature: Forgot password screen
     When user taps forgot password back button
     Then login screen should be displayed
 
+  @android
   Scenario: Android back from forgot password returns to login
     Given user is on forgot password screen
     When user presses Android back

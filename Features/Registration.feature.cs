@@ -1627,15 +1627,17 @@ namespace Shoppix.MobileApp.Automation.Features
         
         [global::NUnit.Framework.TestAttribute()]
         [global::NUnit.Framework.DescriptionAttribute("Registration screen back press behavior is handled correctly")]
+        [global::NUnit.Framework.CategoryAttribute("android")]
         public async global::System.Threading.Tasks.Task RegistrationScreenBackPressBehaviorIsHandledCorrectly()
         {
-            string[] tagsOfScenario = ((string[])(null));
+            string[] tagsOfScenario = new string[] {
+                    "android"};
             global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
             string pickleIndex = "45";
             global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Registration screen back press behavior is handled correctly", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
             string[] tagsOfRule = ((string[])(null));
             global::Reqnroll.RuleInfo ruleInfo = null;
-#line 239
+#line 240
   this.ScenarioInitialize(scenarioInfo, ruleInfo);
 #line hidden
             if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
@@ -1645,13 +1647,13 @@ namespace Shoppix.MobileApp.Automation.Features
             else
             {
                 await this.ScenarioStartAsync();
-#line 240
+#line 241
     await testRunner.GivenAsync("user is on registration screen", ((string)(null)), ((global::Reqnroll.Table)(null)), "Given ");
 #line hidden
-#line 241
+#line 242
     await testRunner.WhenAsync("user presses Android back", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
 #line hidden
-#line 242
+#line 243
     await testRunner.ThenAsync("user should be navigated as per expected back behavior", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
 #line hidden
             }
@@ -1668,7 +1670,7 @@ namespace Shoppix.MobileApp.Automation.Features
             global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Registration screen elements are accessible", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
             string[] tagsOfRule = ((string[])(null));
             global::Reqnroll.RuleInfo ruleInfo = null;
-#line 244
+#line 245
   this.ScenarioInitialize(scenarioInfo, ruleInfo);
 #line hidden
             if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
@@ -1678,10 +1680,10 @@ namespace Shoppix.MobileApp.Automation.Features
             else
             {
                 await this.ScenarioStartAsync();
-#line 245
+#line 246
     await testRunner.GivenAsync("user is on registration screen", ((string)(null)), ((global::Reqnroll.Table)(null)), "Given ");
 #line hidden
-#line 246
+#line 247
     await testRunner.ThenAsync("all visible elements should have accessibility labels", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
 #line hidden
             }
@@ -1698,7 +1700,7 @@ namespace Shoppix.MobileApp.Automation.Features
             global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Registration screen layout is not broken on small screen device", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
             string[] tagsOfRule = ((string[])(null));
             global::Reqnroll.RuleInfo ruleInfo = null;
-#line 248
+#line 249
   this.ScenarioInitialize(scenarioInfo, ruleInfo);
 #line hidden
             if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
@@ -1708,10 +1710,10 @@ namespace Shoppix.MobileApp.Automation.Features
             else
             {
                 await this.ScenarioStartAsync();
-#line 249
+#line 250
     await testRunner.GivenAsync("user is on registration screen", ((string)(null)), ((global::Reqnroll.Table)(null)), "Given ");
 #line hidden
-#line 250
+#line 251
     await testRunner.ThenAsync("registration screen should render correctly on small screen device", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
 #line hidden
             }
@@ -1728,7 +1730,7 @@ namespace Shoppix.MobileApp.Automation.Features
             global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Registration screen layout is not broken on large screen device", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
             string[] tagsOfRule = ((string[])(null));
             global::Reqnroll.RuleInfo ruleInfo = null;
-#line 252
+#line 253
   this.ScenarioInitialize(scenarioInfo, ruleInfo);
 #line hidden
             if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
@@ -1738,10 +1740,10 @@ namespace Shoppix.MobileApp.Automation.Features
             else
             {
                 await this.ScenarioStartAsync();
-#line 253
+#line 254
     await testRunner.GivenAsync("user is on registration screen", ((string)(null)), ((global::Reqnroll.Table)(null)), "Given ");
 #line hidden
-#line 254
+#line 255
     await testRunner.ThenAsync("registration screen should render correctly on large screen device", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
 #line hidden
             }

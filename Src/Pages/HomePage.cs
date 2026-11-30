@@ -2,41 +2,34 @@ using System.Diagnostics;
 using OpenQA.Selenium;
 using OpenQA.Selenium.Appium;
 using OpenQA.Selenium.Appium.Android;
+using Shoppix.MobileApp.Automation.Support;
 
 namespace Shoppix.MobileApp.Automation.Pages;
 
 /// <summary>Port of src/pages/home_page.py.</summary>
-public sealed class HomePage : BasePage
+public abstract class HomePage : BasePage
 {
-    private static readonly By HomeHeader = AppiumBy.Id("com.kantarworldpanel.shoppix:id/img_header");
-    private static readonly By MenuSettings = AppiumBy.Id("com.kantarworldpanel.shoppix:id/menu_action_setting");
-    private static readonly By TutorialSkip = AppiumBy.XPath("//android.widget.TextView[@text='Skip']");
-    private static readonly By TutorialTitle = AppiumBy.XPath("//android.widget.TextView[@text='We are Shoppix!']");
-    private static readonly By LoadingMessage = AppiumBy.Id("com.kantarworldpanel.shoppix:id/dialog_message");
-    private static readonly By SettingsRow = AppiumBy.XPath(
-        "//android.widget.TextView[@text='Settings']/ancestor::android.view.View[@clickable='true'][1]");
-    private static readonly By DeleteAccountRow = AppiumBy.XPath(
-        "//android.widget.TextView[contains(translate(@text,'ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz'),'delete') and contains(translate(@text,'ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz'),'account')]/ancestor::android.view.View[@clickable='true'][1]");
-    private static readonly By DeleteAccountPasswordInput = AppiumBy.XPath("//android.widget.EditText");
-    private static readonly By DeleteMyAccountCta = AppiumBy.XPath(
-        "//android.widget.TextView[contains(translate(@text,'ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz'),'delete my account')]/ancestor::android.view.View[@clickable='true'][1]");
-    private static readonly By DeleteConfirmCta = AppiumBy.XPath(
-        "//android.widget.TextView[@text='Delete']/ancestor::android.view.View[@clickable='true'][1]");
-    private static readonly By DeletePasswordContinueCta = AppiumBy.XPath(
-        "//android.widget.TextView[@text='Continue']/ancestor::android.view.View[@clickable='true'][1]");
-    private static readonly By OopsTitle = AppiumBy.XPath("//android.widget.TextView[@text='Oops']");
-    private static readonly By OopsOk = AppiumBy.XPath("//android.widget.TextView[@text='OK']");
-    private static readonly By TooManyRequests = AppiumBy.XPath(
-        "//android.widget.TextView[contains(@text,'Too many requests') and contains(@text,'Please try again later')]");
-    private static readonly By SignOutRow = AppiumBy.XPath(
-        "//android.widget.TextView[@text='Sign Out']/ancestor::android.view.View[@clickable='true'][1]");
-    private static readonly By SignOutConfirmText = AppiumBy.XPath(
-        "//android.widget.TextView[@text='Are you sure you wish to sign out?']");
-    private static readonly By SignOutYes = AppiumBy.XPath("//android.widget.TextView[@text='Yes']");
-
-    public HomePage(AndroidDriver driver) : base(driver)
+    protected HomePage(AppiumDriver driver) : base(driver)
     {
     }
+
+    protected virtual By HomeHeader => Pending(nameof(HomeHeader));
+    protected virtual By MenuSettings => Pending(nameof(MenuSettings));
+    protected virtual By TutorialSkip => Pending(nameof(TutorialSkip));
+    protected virtual By TutorialTitle => Pending(nameof(TutorialTitle));
+    protected virtual By LoadingMessage => Pending(nameof(LoadingMessage));
+    protected virtual By SettingsRow => Pending(nameof(SettingsRow));
+    protected virtual By DeleteAccountRow => Pending(nameof(DeleteAccountRow));
+    protected virtual By DeleteAccountPasswordInput => Pending(nameof(DeleteAccountPasswordInput));
+    protected virtual By DeleteMyAccountCta => Pending(nameof(DeleteMyAccountCta));
+    protected virtual By DeleteConfirmCta => Pending(nameof(DeleteConfirmCta));
+    protected virtual By DeletePasswordContinueCta => Pending(nameof(DeletePasswordContinueCta));
+    protected virtual By OopsTitle => Pending(nameof(OopsTitle));
+    protected virtual By OopsOk => Pending(nameof(OopsOk));
+    protected virtual By TooManyRequests => Pending(nameof(TooManyRequests));
+    protected virtual By SignOutRow => Pending(nameof(SignOutRow));
+    protected virtual By SignOutConfirmText => Pending(nameof(SignOutConfirmText));
+    protected virtual By SignOutYes => Pending(nameof(SignOutYes));
 
     private void ScrollToSignOut(int maxSwipes = 8)
     {
@@ -45,31 +38,51 @@ public sealed class HomePage : BasePage
             return;
         }
 
-        var rect = WindowRect(Driver);
-        var left = (int)(rect.X + rect.Width * 0.08);
-        var top = (int)(rect.Y + rect.Height * 0.25);
-        var width = (int)(rect.Width * 0.84);
-        var height = (int)(rect.Height * 0.55);
-
         for (var i = 0; i < maxSwipes; i++)
         {
-            Driver.ExecuteScript("mobile: scrollGesture", new Dictionary<string, object>
+            try
             {
-                ["left"] = left,
-                ["top"] = top,
-                ["width"] = width,
-                ["height"] = height,
-                ["direction"] = "down",
-                ["percent"] = 0.85,
-            });
+                if (TestHost.Platform == MobilePlatform.Ios)
+                {
+                    Driver.ExecuteScript("mobile: swipe", new Dictionary<string, object> { ["direction"] = "up" });
+                }
+                else
+                {
+                    var rect = WindowRect(Driver);
+                    Driver.ExecuteScript("mobile: scrollGesture", new Dictionary<string, object>
+                    {
+                        ["left"] = (int)(rect.X + rect.Width * 0.08),
+                        ["top"] = (int)(rect.Y + rect.Height * 0.25),
+                        ["width"] = (int)(rect.Width * 0.84),
+                        ["height"] = (int)(rect.Height * 0.55),
+                        ["direction"] = "down",
+                        ["percent"] = 0.85,
+                    });
+                }
+            }
+            catch
+            {
+                // Gesture APIs vary across platforms; keep scrolling best-effort.
+            }
+
             if (IsVisible(SignOutRow, 2))
             {
                 return;
             }
         }
 
-        Driver.FindElement(AppiumBy.AndroidUIAutomator(
-            "new UiScrollable(new UiSelector().scrollable(true)).scrollIntoView(new UiSelector().text(\"Sign Out\"));"));
+        if (TestHost.Platform != MobilePlatform.Ios)
+        {
+            try
+            {
+                Driver.FindElement(AppiumBy.AndroidUIAutomator(
+                    "new UiScrollable(new UiSelector().scrollable(true)).scrollIntoView(new UiSelector().text(\"Sign Out\"));"));
+            }
+            catch
+            {
+                // best-effort
+            }
+        }
     }
 
     public bool IsHomeHeaderVisible(double timeout = 20) => IsVisible(HomeHeader, timeout);
@@ -155,9 +168,18 @@ public sealed class HomePage : BasePage
 
     public string WaitForPostRegistrationState(double timeout = 35)
     {
+        // iOS shows a native "Would Like to Send You Notifications" dialog right after
+        // registration. Tap "Allow" fast and deterministically so it never blocks the flow.
+        AcceptNotificationAllowFast();
+
         var sw = Stopwatch.StartNew();
         while (sw.Elapsed.TotalSeconds < timeout)
         {
+            if (TestHost.Platform == MobilePlatform.Ios)
+            {
+                AcceptNotificationAllowFast();
+            }
+
             if (IsTooManyRequestsVisible())
             {
                 return "rate_limited";
@@ -173,14 +195,39 @@ public sealed class HomePage : BasePage
                 return "tutorial";
             }
 
-            Thread.Sleep(500);
+            Thread.Sleep(300);
         }
 
         return "unknown";
     }
 
+    // Fast, deterministic accept of the iOS notification permission dialog: taps "Allow".
+    // Returns immediately when no alert is present (no slow polling/sleeps). No-op on Android.
+    private void AcceptNotificationAllowFast()
+    {
+        if (TestHost.Platform != MobilePlatform.Ios)
+        {
+            return;
+        }
+
+        try
+        {
+            Driver.ExecuteScript("mobile: alert", new Dictionary<string, object>
+            {
+                ["action"] = "accept",
+                ["buttonLabel"] = "Allow",
+            });
+        }
+        catch
+        {
+            // No alert (or no "Allow" button) right now; nothing to do.
+        }
+    }
+
     public bool SkipTutorialIfPresent(double timeout = 25)
     {
+        AcceptNotificationAllowFast();
+
         if (!IsTutorialVisible())
         {
             return IsHomeHeaderVisible(4);
@@ -190,12 +237,13 @@ public sealed class HomePage : BasePage
         var sw = Stopwatch.StartNew();
         while (sw.Elapsed.TotalSeconds < timeout)
         {
+            AcceptNotificationAllowFast();
             if (Present(HomeHeader))
             {
                 return true;
             }
 
-            Thread.Sleep(500);
+            Thread.Sleep(300);
         }
 
         return false;
@@ -211,12 +259,18 @@ public sealed class HomePage : BasePage
         FindClickable(SettingsRow, 12).Click();
     }
 
-    public bool DeleteAccountFromSettings(string password)
+    /// <summary>
+    /// Taps a settings-list row. Overridden on iOS where rows are StaticText/Cell
+    /// elements that do not navigate via WebDriver .Click(); a coordinate tap does.
+    /// </summary>
+    protected virtual void TapSettingsRow(By locator) => FindClickable(locator, 8).Click();
+
+    public virtual bool DeleteAccountFromSettings(string password)
     {
         ScrollToText("Delete");
         try
         {
-            FindClickable(DeleteAccountRow, 8).Click();
+            TapSettingsRow(DeleteAccountRow);
         }
         catch
         {
@@ -297,7 +351,7 @@ public sealed class HomePage : BasePage
         return false;
     }
 
-    public bool CleanupNewlyRegisteredAccount(string password)
+    public virtual bool CleanupNewlyRegisteredAccount(string password)
     {
         if (IsTutorialVisible(2))
         {

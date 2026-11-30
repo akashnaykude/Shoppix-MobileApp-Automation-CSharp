@@ -6,29 +6,23 @@ using OpenQA.Selenium.Appium.Android;
 namespace Shoppix.MobileApp.Automation.Pages;
 
 /// <summary>Page object for the "Forgot your password?" screen reached from Login.</summary>
-public sealed class ForgotPasswordPage : BasePage
+public abstract class ForgotPasswordPage : BasePage
 {
-    private static readonly By Heading = AppiumBy.XPath("//android.widget.TextView[contains(@text, 'Forgot your password')]");
-    private static readonly By Description = AppiumBy.XPath(
-        "//android.widget.TextView[contains(@text, 'send you a link') or contains(@text, 'reset your password')]");
-    private static readonly By EmailLabel = AppiumBy.XPath("//android.widget.TextView[@text='Email']");
-    private static readonly By EmailInput = AppiumBy.XPath("//android.widget.EditText[1]");
-    private static readonly By EmailPlaceholder = AppiumBy.XPath("//android.widget.TextView[@text='Enter your email']");
-    private static readonly By SendText = AppiumBy.XPath("//android.widget.TextView[@text='Send']");
-    private static readonly By SendContainer = AppiumBy.XPath(
-        "//android.widget.TextView[@text='Send']/ancestor::android.view.View[@clickable='true'][1]");
-
-    private static readonly By BackButton = AppiumBy.XPath("//android.widget.ImageView[@content-desc='Back']");
-    private static readonly By ConfirmationMessage = AppiumBy.XPath(
-        "//android.widget.TextView[contains(@text, 'you will receive an email shortly') "
-        + "or contains(@text, 'associated with an account')]");
-    private static readonly By GoToLoginText = AppiumBy.XPath("//android.widget.TextView[@text='Go to login']");
-    private static readonly By GoToLoginContainer = AppiumBy.XPath(
-        "//android.widget.TextView[@text='Go to login']/ancestor::android.view.View[@clickable='true'][1]");
-
-    public ForgotPasswordPage(AndroidDriver driver) : base(driver)
+    protected ForgotPasswordPage(AppiumDriver driver) : base(driver)
     {
     }
+
+    protected virtual By Heading => Pending(nameof(Heading));
+    protected virtual By Description => Pending(nameof(Description));
+    protected virtual By EmailLabel => Pending(nameof(EmailLabel));
+    protected virtual By EmailInput => Pending(nameof(EmailInput));
+    protected virtual By EmailPlaceholder => Pending(nameof(EmailPlaceholder));
+    protected virtual By SendText => Pending(nameof(SendText));
+    protected virtual By SendContainer => Pending(nameof(SendContainer));
+    protected virtual By BackButton => Pending(nameof(BackButton));
+    protected virtual By ConfirmationMessage => Pending(nameof(ConfirmationMessage));
+    protected virtual By GoToLoginText => Pending(nameof(GoToLoginText));
+    protected virtual By GoToLoginContainer => Pending(nameof(GoToLoginContainer));
 
     public bool IsForgotPasswordScreenVisible(double timeout = 8)
     {
@@ -81,7 +75,7 @@ public sealed class ForgotPasswordPage : BasePage
         DismissKeyboardIfNeeded();
     }
 
-    public string GetEmailValue()
+    public virtual string GetEmailValue()
     {
         try
         {

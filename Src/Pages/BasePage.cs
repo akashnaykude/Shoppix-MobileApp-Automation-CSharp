@@ -1,8 +1,8 @@
 using System.Text.RegularExpressions;
 using OpenQA.Selenium;
 using OpenQA.Selenium.Appium;
-using OpenQA.Selenium.Appium.Android;
 using Shoppix.MobileApp.Automation.Core;
+using Shoppix.MobileApp.Automation.Support;
 
 namespace Shoppix.MobileApp.Automation.Pages;
 
@@ -12,9 +12,16 @@ namespace Shoppix.MobileApp.Automation.Pages;
 /// </summary>
 public abstract class BasePage
 {
-    protected readonly AndroidDriver Driver;
+    protected readonly AppiumDriver Driver;
 
-    protected BasePage(AndroidDriver driver) => Driver = driver;
+    protected BasePage(AppiumDriver driver) => Driver = driver;
+
+    /// <summary>
+    /// Default for a platform-specific locator that the current platform subclass
+    /// has not provided yet (e.g. an iOS locator still pending). Returns a locator
+    /// that never matches so visibility checks degrade to false instead of throwing.
+    /// </summary>
+    protected static By Pending(string name) => AppiumBy.AccessibilityId($"__pending__{name}");
 
     protected AppiumElement Find(By locator, double timeout = 20) => Waits.Find(Driver, locator, timeout);
 
@@ -91,6 +98,34 @@ public abstract class BasePage
 
     protected void ScrollToText(string text)
     {
+        if (TestHost.Platform == MobilePlatform.Ios)
+        {
+            // iOS has no UiScrollable; swipe up until a *visible* element whose
+            // name/label/value contains the text is on screen. Elements below the
+            // fold are present in the source but marked visible='false', so a plain
+            // presence check would stop too early.
+            var probe = AppiumBy.XPath(
+                $"//*[@visible='true' and (contains(@name,'{text}') or contains(@label,'{text}') or contains(@value,'{text}'))]");
+            for (var i = 0; i < 8; i++)
+            {
+                if (Present(probe))
+                {
+                    return;
+                }
+
+                try
+                {
+                    Driver.ExecuteScript("mobile: swipe", new Dictionary<string, object> { ["direction"] = "up" });
+                }
+                catch
+                {
+                    break;
+                }
+            }
+
+            return;
+        }
+
         try
         {
             Driver.FindElement(AppiumBy.AndroidUIAutomator(
@@ -104,6 +139,26 @@ public abstract class BasePage
 
     protected void TapXy(int x, int y)
     {
+        if (TestHost.Platform == MobilePlatform.Ios)
+        {
+            // iOS/XCUITest: 'mobile: clickGesture'/'longClickGesture' are Android-only
+            // (UiAutomator2) and no-op here. Use 'mobile: tap' for coordinate taps.
+            try
+            {
+                Driver.ExecuteScript("mobile: tap", new Dictionary<string, object>
+                {
+                    ["x"] = x,
+                    ["y"] = y,
+                });
+            }
+            catch
+            {
+                // Tap is best-effort when the gesture API is unavailable.
+            }
+
+            return;
+        }
+
         try
         {
             Driver.ExecuteScript("mobile: clickGesture", new Dictionary<string, object>
@@ -171,7 +226,7 @@ public abstract class BasePage
         }
     }
 
-    protected static (int X, int Y, int Width, int Height) WindowRect(AndroidDriver driver)
+    protected static (int X, int Y, int Width, int Height) WindowRect(AppiumDriver driver)
     {
         var size = driver.Manage().Window.Size;
         try

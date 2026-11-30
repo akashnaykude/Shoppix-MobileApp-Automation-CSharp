@@ -22,9 +22,9 @@ public sealed class ForgotPasswordSteps
 
     public ForgotPasswordSteps(ScenarioContext context) => _context = context;
 
-    private ForgotPasswordPage Forgot => new(Driver);
-    private LoginPage Login => new(Driver);
-    private HomePage Home => new(Driver);
+    private ForgotPasswordPage Forgot => PageFactory.ForgotPassword();
+    private LoginPage Login => PageFactory.Login();
+    private HomePage Home => PageFactory.Home();
 
     private string ResetEmail => TestHost.GmailAddress.Length > 0 ? TestHost.GmailAddress : TestHost.Email;
 
@@ -196,11 +196,15 @@ public sealed class ForgotPasswordSteps
     public void ThenUserLoggedIn()
     {
         var home = Home;
+        AcceptSystemAlertsIfPresent();
+        home.SkipTutorialIfPresent(10);
         var deadline = Stopwatch.StartNew();
         while (deadline.Elapsed.TotalSeconds < 60)
         {
             try
             {
+                AcceptSystemAlertsIfPresent(1);
+                home.SkipTutorialIfPresent(2);
                 if (home.IsHomeDashboardVisible(2) || home.IsHomeLikeState())
                 {
                     return;

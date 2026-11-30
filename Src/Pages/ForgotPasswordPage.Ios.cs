@@ -1,0 +1,53 @@
+using OpenQA.Selenium;
+using OpenQA.Selenium.Appium;
+
+namespace Shoppix.MobileApp.Automation.Pages;
+
+/// <summary>
+/// iOS locators for the Forgot Password screen, authored from
+/// artifacts/ios-pagesource/03_forgot_password.xml.
+/// </summary>
+public sealed class ForgotPasswordPageIos : ForgotPasswordPage
+{
+    public ForgotPasswordPageIos(AppiumDriver driver) : base(driver)
+    {
+    }
+
+    protected override By Heading => AppiumBy.XPath("//XCUIElementTypeStaticText[contains(@name,'Forgot your password')]");
+
+    protected override By Description => AppiumBy.XPath(
+        "//XCUIElementTypeStaticText[contains(@name,'send you a link')]");
+
+    protected override By EmailLabel => AppiumBy.XPath("//XCUIElementTypeStaticText[@name='Email']");
+
+    protected override By EmailInput => AppiumBy.XPath("//XCUIElementTypeTextField");
+
+    protected override By EmailPlaceholder => AppiumBy.XPath("//XCUIElementTypeTextField[@value='Enter your email']");
+
+    protected override By SendText => AppiumBy.XPath("//XCUIElementTypeButton[@name='Send']");
+
+    protected override By SendContainer => AppiumBy.XPath("//XCUIElementTypeButton[@name='Send']");
+
+    protected override By BackButton => AppiumBy.AccessibilityId("Back");
+
+    protected override By ConfirmationMessage => AppiumBy.XPath(
+        "//XCUIElementTypeStaticText[contains(@name,'receive an email') or contains(@name,'associated with an account') or contains(@name,'shortly')]");
+
+    protected override By GoToLoginText => AppiumBy.XPath(
+        "//*[contains(@name,'Go to Login') or contains(@name,'Go to login') or contains(@label,'Go to Login') or contains(@label,'Go to login')]");
+
+    protected override By GoToLoginContainer => AppiumBy.XPath(
+        "//*[contains(@name,'Go to Login') or contains(@name,'Go to login') or contains(@label,'Go to Login') or contains(@label,'Go to login')]");
+
+    public override string GetEmailValue()
+    {
+        try
+        {
+            return (Attr(Find(EmailInput, 5), "value") ?? "").Trim();
+        }
+        catch
+        {
+            return "";
+        }
+    }
+}

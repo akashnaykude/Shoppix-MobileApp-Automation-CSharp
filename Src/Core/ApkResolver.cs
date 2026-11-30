@@ -20,12 +20,26 @@ public static class ApkResolver
             .OrderByDescending(p => Directory.GetLastWriteTimeUtc(p))
             .First();
 
-        var apkPath = Path.Combine(latest, apkName);
-        if (!File.Exists(apkPath))
+        var nameToken = Path.GetFileNameWithoutExtension(apkName);
+        var apks = Directory.GetFiles(latest, "*.apk")
+            .Where(p => string.IsNullOrEmpty(nameToken)
+                || Path.GetFileNameWithoutExtension(p).Contains(nameToken, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(p => p, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (apks.Count == 0)
         {
-            throw new FileNotFoundException($"APK not found in latest folder: {apkPath}");
+            throw new FileNotFoundException(
+                $"No matching .apk found in latest folder: {latest} (expected name containing '{nameToken}')");
         }
 
-        return apkPath;
+        if (apks.Count > 1)
+        {
+            var names = string.Join(", ", apks.Select(Path.GetFileName));
+            throw new InvalidOperationException(
+                $"Multiple matching .apk files found in latest folder: {latest} ({names}). Keep only one build APK.");
+        }
+
+        return apks[0];
     }
 }

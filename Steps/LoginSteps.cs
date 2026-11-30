@@ -20,9 +20,9 @@ public sealed class LoginSteps
 
     public LoginSteps(ScenarioContext context) => _context = context;
 
-    private LoginPage Login => new(Driver);
-    private HomePage Home => new(Driver);
-    private WelcomePage Welcome => new(Driver);
+    private LoginPage Login => PageFactory.Login();
+    private HomePage Home => PageFactory.Home();
+    private WelcomePage Welcome => PageFactory.Welcome();
 
     private string GetToggleDummy() => _context.TryGetValue(ToggleKey, out string value) ? value : "";
 
@@ -391,11 +391,15 @@ public sealed class LoginSteps
     public void ThenUserLoggedIn()
     {
         var home = Home;
+        AcceptSystemAlertsIfPresent();
+        home.SkipTutorialIfPresent(10);
         var deadline = Stopwatch.StartNew();
         while (deadline.Elapsed.TotalSeconds < 60)
         {
             try
             {
+                AcceptSystemAlertsIfPresent(1);
+                home.SkipTutorialIfPresent(2);
                 if (home.IsHomeDashboardVisible(2) || home.IsHomeLikeState())
                 {
                     return;
@@ -499,6 +503,15 @@ public sealed class LoginSteps
         page.DismissOopsIfPresent();
         if (page.IsLoginScreenVisible(1))
         {
+            return;
+        }
+
+        // iOS has no hardware back; a clean relaunch aborts the OAuth flow, then
+        // navigate back to the login screen from Welcome.
+        if (TestHost.Platform == MobilePlatform.Ios)
+        {
+            SoftRelaunchApp();
+            page.NavigateToLoginIfNeeded();
             return;
         }
 

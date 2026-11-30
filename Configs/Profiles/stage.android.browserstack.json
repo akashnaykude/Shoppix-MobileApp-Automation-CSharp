@@ -2,15 +2,16 @@
   "run_profile": "stage.android.browserstack",
   "platform": "android",
   "execution": "browserstack",
-  "app": "bs://f9e3fa439319e4d9758d4160dfe46ca3279d340c",
+  "app": "bs://d87120fa19c063553d79ff199a8438f7e2f74083",
   "capabilities": {
     "platformName": "Android",
     "appium:automationName": "UiAutomator2",
     "appium:deviceName": "Samsung Galaxy S23",
-    "appium:platformVersion": "14.0"
+    "appium:platformVersion": "13.0",
+    "appium:appPackage": "com.kantarworldpanel.shoppix"
   },
   "browserstack": {
-    "buildName": "Shoppix Phase 1",
+    "buildName": "Shoppix Phase 2 - Android cloud wiring",
     "projectName": "Shoppix Mobile Automation"
   }
 }

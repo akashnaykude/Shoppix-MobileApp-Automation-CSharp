@@ -236,6 +236,7 @@ Feature: Registration screen
     When device orientation is changed
     Then registration screen should be displayed correctly
 
+  @android
   Scenario: Registration screen back press behavior is handled correctly
     Given user is on registration screen
     When user presses Android back

@@ -1,5 +1,5 @@
 using Allure.Net.Commons;
-using OpenQA.Selenium.Appium.Android;
+using OpenQA.Selenium.Appium;
 using Reqnroll;
 using Shoppix.MobileApp.Automation.Core;
 
@@ -13,7 +13,7 @@ namespace Shoppix.MobileApp.Automation.Support;
 [Binding]
 public sealed class Hooks
 {
-    private const string ProfileRelativePath = "Configs/Profiles/stage.android.local.json";
+    private const string DefaultRunProfile = "stage.android.local";
     private const string LoginDataRelativePath = "Data/Login/stage_login_data.json";
 
     [BeforeTestRun]
@@ -30,13 +30,51 @@ public sealed class Hooks
         var loginDataPath = Path.Combine(root, LoginDataRelativePath.Replace('/', Path.DirectorySeparatorChar));
         TestHost.LoginData = LoginData.Load(loginDataPath);
 
-        var profile = BuildRunProfile(root);
-        TestHost.AppPackage = profile.Capabilities.TryGetValue("appium:appPackage", out var pkg) ? pkg?.ToString() ?? "" : "";
+        var profile = LoadRunProfile(root);
+        TestHost.Platform = profile.Platform.Equals("ios", StringComparison.OrdinalIgnoreCase)
+            ? MobilePlatform.Ios
+            : MobilePlatform.Android;
 
-        var driver = DriverFactory.CreateAndroidDriver(profile.AppiumServer, profile.Capabilities);
+        var isBrowserStack = profile.Execution.Equals("browserstack", StringComparison.OrdinalIgnoreCase);
+
+        string serverUrl;
+        Dictionary<string, object?> capabilities;
+
+        if (isBrowserStack)
+        {
+            TestHost.AppPackage = profile.Capabilities.TryGetValue("appium:appPackage", out var bsPkg) ? bsPkg?.ToString() ?? "" : "";
+            if (string.IsNullOrEmpty(TestHost.AppPackage) && profile.Capabilities.TryGetValue("appium:bundleId", out var bsBundle))
+            {
+                TestHost.AppPackage = bsBundle?.ToString() ?? "";
+            }
+
+            (serverUrl, capabilities) = BuildBrowserStackProfile(profile);
+        }
+        else
+        {
+            PrepareLocalAndroidProfile(profile);
+            serverUrl = profile.AppiumServer;
+            capabilities = profile.Capabilities;
+            TestHost.AppPackage = capabilities.TryGetValue("appium:appPackage", out var pkg) ? pkg?.ToString() ?? "" : "";
+        }
+
+        var driver = TestHost.Platform == MobilePlatform.Ios
+            ? (AppiumDriver)DriverFactory.CreateIosDriver(serverUrl, capabilities)
+            : DriverFactory.CreateAndroidDriver(serverUrl, capabilities);
+
+        // Appium.NET can return a driver with an empty session when the remote
+        // end rejects the request (e.g. BrowserStack invalid device/OS) without
+        // throwing. Fail fast so the suite never runs against a dead session.
+        if (driver.SessionId is null || string.IsNullOrEmpty(driver.SessionId.ToString()))
+        {
+            throw new InvalidOperationException(
+                $"Appium session was not created for profile '{profile.Platform}/{profile.Execution}'. " +
+                "Check device/OS capabilities and credentials.");
+        }
+
         TestHost.Driver = driver;
 
-        if (!string.IsNullOrEmpty(TestHost.AppPackage))
+        if (!isBrowserStack && !string.IsNullOrEmpty(TestHost.AppPackage))
         {
             try
             {
@@ -84,7 +122,7 @@ public sealed class Hooks
         AttachFailureArtifacts(driver, safeName);
     }
 
-    private static void AttachFailureArtifacts(AndroidDriver driver, string testName)
+    private static void AttachFailureArtifacts(AppiumDriver driver, string testName)
     {
         var screenshotDir = Path.Combine(FindProjectRoot(), "artifacts", "screenshots");
         Directory.CreateDirectory(screenshotDir);
@@ -132,11 +170,79 @@ public sealed class Hooks
         }
     }
 
-    private static RunProfile BuildRunProfile(string root)
+    private static RunProfile LoadRunProfile(string root)
     {
-        var profilePath = Path.Combine(root, ProfileRelativePath.Replace('/', Path.DirectorySeparatorChar));
-        var profile = ConfigLoader.LoadProfile(profilePath);
+        var profileName = Environment.GetEnvironmentVariable("RUN_PROFILE");
+        if (string.IsNullOrWhiteSpace(profileName))
+        {
+            profileName = DefaultRunProfile;
+        }
 
+        var profilePath = Path.Combine(root, "Configs", "Profiles", profileName.Trim() + ".json");
+        return ConfigLoader.LoadProfile(profilePath);
+    }
+
+    private static (string ServerUrl, Dictionary<string, object?> Capabilities) BuildBrowserStackProfile(RunProfile profile)
+    {
+        var user = Environment.GetEnvironmentVariable("BROWSERSTACK_USERNAME");
+        var key = Environment.GetEnvironmentVariable("BROWSERSTACK_ACCESS_KEY");
+        if (string.IsNullOrWhiteSpace(user) || string.IsNullOrWhiteSpace(key))
+        {
+            throw new InvalidOperationException(
+                "BrowserStack credentials missing. Set BROWSERSTACK_USERNAME and BROWSERSTACK_ACCESS_KEY in .env.");
+        }
+
+        var caps = new Dictionary<string, object?>(profile.Capabilities);
+
+        // Launch is driven by the uploaded bs:// app; package/activity are only
+        // needed by in-session app helpers (TestHost.AppPackage), not BrowserStack.
+        caps.Remove("appium:appPackage");
+        caps.Remove("appium:appActivity");
+
+        if (!string.IsNullOrEmpty(profile.App))
+        {
+            caps["appium:app"] = profile.App;
+        }
+
+        var bstackOptions = new Dictionary<string, object>
+        {
+            ["userName"] = user,
+            ["accessKey"] = key,
+        };
+
+        if (profile.BrowserStack is not null)
+        {
+            if (!string.IsNullOrEmpty(profile.BrowserStack.BuildName))
+            {
+                bstackOptions["buildName"] = profile.BrowserStack.BuildName;
+            }
+
+            if (!string.IsNullOrEmpty(profile.BrowserStack.ProjectName))
+            {
+                bstackOptions["projectName"] = profile.BrowserStack.ProjectName;
+            }
+        }
+
+        // BrowserStack's W3C protocol expects device/OS selection inside bstack:options.
+        if (caps.TryGetValue("appium:deviceName", out var deviceName) && deviceName is not null)
+        {
+            bstackOptions["deviceName"] = deviceName.ToString()!;
+            caps.Remove("appium:deviceName");
+        }
+
+        if (caps.TryGetValue("appium:platformVersion", out var osVersion) && osVersion is not null)
+        {
+            bstackOptions["osVersion"] = osVersion.ToString()!;
+            caps.Remove("appium:platformVersion");
+        }
+
+        caps["bstack:options"] = bstackOptions;
+
+        return ("https://hub-cloud.browserstack.com/wd/hub", caps);
+    }
+
+    private static void PrepareLocalAndroidProfile(RunProfile profile)
+    {
         if (profile.Apk is not null)
         {
             var resolvedApk = ApkResolver.ResolveLatestApk(profile.Apk.BaseFolder, profile.Apk.FixedApkName);
@@ -164,8 +270,6 @@ public sealed class Hooks
         {
             profile.Capabilities["appium:appWaitDuration"] = 20000L;
         }
-
-        return profile;
     }
 
     private static void LoadEnvironment(string root)

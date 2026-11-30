@@ -1,0 +1,145 @@
+using OpenQA.Selenium;
+using OpenQA.Selenium.Appium;
+
+namespace Shoppix.MobileApp.Automation.Pages;
+
+/// <summary>
+/// iOS locators for the Login screen, authored from
+/// artifacts/ios-pagesource/02_login.xml.
+/// </summary>
+public sealed class LoginPageIos : LoginPage
+{
+    public LoginPageIos(AppiumDriver driver) : base(driver)
+    {
+    }
+
+    protected override By AppLogo => AppiumBy.AccessibilityId("shoppix_logo_auth");
+
+    protected override By WelcomeTitle => AppiumBy.XPath(
+        "//XCUIElementTypeStaticText[@name='Welcome back!' or @name='Welcome Back!']");
+
+    protected override By Subtitle => AppiumBy.XPath(
+        "//XCUIElementTypeStaticText[contains(@name,'Submit receipts') and contains(@name,'earn rewards')]");
+
+    protected override By EmailInput => AppiumBy.XPath("//XCUIElementTypeTextField");
+
+    protected override By PasswordInput => AppiumBy.XPath("//XCUIElementTypeSecureTextField");
+
+    protected override By PasswordToggle => AppiumBy.XPath("//XCUIElementTypeButton[@name='Show' or @name='Hide']");
+
+    protected override By LoginText => AppiumBy.XPath("//XCUIElementTypeButton[@name='Login']");
+
+    protected override By LoginContainer => AppiumBy.XPath("//XCUIElementTypeButton[@name='Login']");
+
+    protected override By WelcomeLoginCta => AppiumBy.AccessibilityId("Login as existing user");
+
+    protected override By AlertTitle => AppiumBy.XPath("//XCUIElementTypeStaticText[@name='Sorry']");
+
+    protected override By AlertOk => AppiumBy.XPath("//XCUIElementTypeButton[@name='OK']");
+
+    protected override By EmailPlaceholder => AppiumBy.XPath("//XCUIElementTypeTextField[@value='Enter your email']");
+
+    protected override By PasswordPlaceholder => AppiumBy.XPath("//XCUIElementTypeSecureTextField[@value='Enter your password']");
+
+    protected override By EmailLabel => AppiumBy.XPath("//XCUIElementTypeStaticText[@name='Email']");
+
+    protected override By PasswordLabel => AppiumBy.XPath("//XCUIElementTypeStaticText[@name='Password']");
+
+    protected override By ForgotPassword => AppiumBy.AccessibilityId("Forgot Password?");
+
+    protected override By ForgotPasswordHeading => AppiumBy.XPath(
+        "//XCUIElementTypeStaticText[contains(@name,'Forgot your password')]");
+
+    protected override By ForgotPasswordDescription => AppiumBy.XPath(
+        "//XCUIElementTypeStaticText[contains(@name,'reset your password')]");
+
+    protected override By BackButton => AppiumBy.XPath("//XCUIElementTypeButton[@name='Back']");
+
+    protected override By SocialLoginText => AppiumBy.AccessibilityId("or login with:");
+
+    protected override By FacebookLogin => AppiumBy.AccessibilityId("Continue with Facebook");
+
+    protected override By SignUpLink => AppiumBy.AccessibilityId("Don't have an account?, Sign up");
+
+    protected override By SignUpCta => AppiumBy.AccessibilityId("Don't have an account?, Sign up");
+
+    protected override By EmailRequiredError => AppiumBy.XPath("//XCUIElementTypeStaticText[contains(@name,'enter an email')]");
+
+    protected override By PasswordRequiredError => AppiumBy.XPath("//XCUIElementTypeStaticText[contains(@name,'enter a password')]");
+
+    protected override By InvalidEmailError => AppiumBy.XPath(
+        "//XCUIElementTypeStaticText[contains(@name,'valid email') or contains(@name,'Invalid')]");
+
+    protected override By OopsOk => AppiumBy.XPath("//XCUIElementTypeButton[@name='OK']");
+
+    // iOS secure-field behaviour: a masked password is an XCUIElementTypeSecureTextField;
+    // tapping "Show" turns it into a plain XCUIElementTypeTextField with the visible value.
+    public override bool IsPasswordMasked() => Present(PasswordInput);
+
+    public override bool IsPasswordVisibleNow() => !Present(PasswordInput);
+
+    public override bool IsPasswordVisibleAs(string expectedPassword)
+    {
+        if (Present(PasswordInput))
+        {
+            return false;
+        }
+
+        return FindAll(AppiumBy.XPath("//XCUIElementTypeTextField"))
+            .Any(e => (Attr(e, "value") ?? "").Trim() == expectedPassword);
+    }
+
+    public override bool IsPasswordHiddenFrom(string plainPassword)
+    {
+        if (Present(PasswordInput))
+        {
+            return true;
+        }
+
+        return !FindAll(AppiumBy.XPath("//XCUIElementTypeTextField"))
+            .Any(e => (Attr(e, "value") ?? "").Trim() == plainPassword);
+    }
+
+    public override (string Title, string Message) GetInvalidAlert(IReadOnlyList<string> allowedMessages, double timeout = 15)
+    {
+        Find(AlertTitle, timeout);
+        var src = PageSource();
+        foreach (var message in allowedMessages)
+        {
+            // iOS drops the trailing full-stop that the Android copy includes.
+            if (src.Contains(message) || src.Contains(message.TrimEnd('.', ' ')))
+            {
+                return ("Sorry", message);
+            }
+        }
+
+        return ("Sorry", "");
+    }
+
+    public override bool IsSocialLoginTextVisible(double timeout = 6) => Present(SocialLoginText) || IsVisible(SocialLoginText, timeout);
+
+    public override bool IsFacebookLoginButtonVisible(double timeout = 6) => Present(FacebookLogin) || IsVisible(FacebookLogin, timeout);
+
+    public override bool IsSignUpLinkVisible(double timeout = 6) => Present(SignUpLink) || IsVisible(SignUpLink, timeout);
+
+    public override void TapFacebookLogin() => Find(FacebookLogin, 8).Click();
+
+    public override bool HasBasicAccessibilityLabels()
+    {
+        var src = PageSource();
+        string[] checks = { "shoppix_logo_auth", "Continue with Facebook", "Email", "Password", "Login" };
+        return checks.All(src.Contains);
+    }
+
+    public override string GetEmailValue()
+    {
+        try
+        {
+            return (Attr(Find(EmailInput, 5), "value") ?? "").Trim();
+        }
+        catch
+        {
+            return "";
+        }
+    }
+}

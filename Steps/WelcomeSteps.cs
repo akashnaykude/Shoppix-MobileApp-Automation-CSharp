@@ -12,9 +12,9 @@ namespace Shoppix.MobileApp.Automation.Steps;
 [Scope(Feature = "Welcome screen")]
 public sealed class WelcomeSteps
 {
-    private WelcomePage Welcome => new(Driver);
-    private LoginPage Login => new(Driver);
-    private HomePage Home => new(Driver);
+    private WelcomePage Welcome => PageFactory.Welcome();
+    private LoginPage Login => PageFactory.Login();
+    private HomePage Home => PageFactory.Home();
 
     private string QuickScreenState()
     {
@@ -240,10 +240,24 @@ public sealed class WelcomeSteps
     }
 
     [When("user cancels Facebook login")]
-    public void WhenCancelFacebookLogin() => SafeBack();
+    public void WhenCancelFacebookLogin() => AbortToWelcome();
 
     [When("user cancels email registration")]
-    public void WhenCancelEmailRegistration() => SafeBack();
+    public void WhenCancelEmailRegistration() => AbortToWelcome();
+
+    private void AbortToWelcome()
+    {
+        // iOS has no hardware/OS back, so SafeBack is a no-op there. A clean app
+        // relaunch reliably aborts any in-app or external (OAuth) flow back to Welcome.
+        if (TestHost.Platform == MobilePlatform.Ios)
+        {
+            SoftRelaunchApp();
+            Welcome.IsWelcomeVisible(15);
+            return;
+        }
+
+        SafeBack();
+    }
 
     [Then("user should return to welcome screen")]
     public void ThenUserReturnsToWelcome()
