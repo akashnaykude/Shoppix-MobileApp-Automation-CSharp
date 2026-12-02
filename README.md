@@ -5,7 +5,7 @@ is the C# port of the original Python (pytest + pytest-bdd) suite. Android runs
 locally or on BrowserStack; iOS runs on BrowserStack App Automate.
 
 ## Stack
-- .NET (targets `net8.0`) + Appium.WebDriver 5.x
+- .NET (targets `net10.0`) + Appium.WebDriver 5.x
 - Reqnroll.NUnit (Gherkin / BDD) + NUnit 3
 - POM-style page objects
 - JSON-based run profiles and test data
