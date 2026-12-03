@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using OpenQA.Selenium;
 using OpenQA.Selenium.Appium;
-using OpenQA.Selenium.Interactions;
 
 namespace Shoppix.MobileApp.Automation.Pages;
 
@@ -17,13 +16,19 @@ public sealed class HomePageIos : HomePage
     {
     }
 
-    protected override By HomeHeader => AppiumBy.XPath("//XCUIElementTypeButton[@name='Menu' or @label='Menu' or @name='line.3.horizontal']");
+    // Native NSPredicate locators are evaluated inside XCUITest, whereas XPath serialises the whole
+    // UI tree on every lookup, which is very slow on BrowserStack (especially at snapshotMaxDepth 60).
+    private const string MenuButtonPredicate =
+        "type == 'XCUIElementTypeButton' AND (name == 'Menu' OR label == 'Menu' OR name == 'line.3.horizontal')";
 
-    protected override By MenuSettings => AppiumBy.XPath("//XCUIElementTypeButton[@name='Menu' or @label='Menu' or @name='line.3.horizontal']");
+    protected override By HomeHeader => new ByIosNSPredicate(MenuButtonPredicate);
+
+    protected override By MenuSettings => new ByIosNSPredicate(MenuButtonPredicate);
 
     protected override By TutorialSkip => AppiumBy.AccessibilityId("Skip");
 
-    protected override By TutorialTitle => AppiumBy.XPath("//XCUIElementTypeStaticText[contains(@name,'We are Shoppix')]");
+    protected override By TutorialTitle => new ByIosNSPredicate(
+        "type == 'XCUIElementTypeStaticText' AND name CONTAINS 'We are Shoppix'");
 
     protected override By SignOutRow => AppiumBy.XPath("//*[@name='Sign Out' or @label='Sign Out' or @name='Sign out' or @label='Sign out']");
 
@@ -34,159 +39,58 @@ public sealed class HomePageIos : HomePage
 
     // Delete-account cleanup flow (Menu -> Settings -> Delete Account). Authored from
     // the Android labels; iOS exposes them as name/label on buttons/cells.
-    protected override By SettingsRow => AppiumBy.XPath(
-        "//*[@name='Settings' or @label='Settings']");
+    protected override By SettingsRow => new ByIosNSPredicate("name == 'Settings' OR label == 'Settings'");
 
-    // Settings entry point: the red "Delete account" button. NOTE: on the current build its
-    // accessibility name is actually "Delete My Account" (a StaticText), distinct from the
-    // "Deactivate My Account" row above it. Also matches the accessible identifier the dev is
-    // adding (delete_account_button) and a future "Delete account" button name.
-    protected override By DeleteAccountRow => AppiumBy.XPath(
-        "//XCUIElementTypeButton[@name='delete_account_button'] | " +
-        "//*[@name='delete_account_button'] | " +
-        "//XCUIElementTypeButton[@name='Delete account' or @label='Delete account'] | " +
-        "//*[@name='Delete My Account' or @label='Delete My Account']");
-
-    protected override By DeleteAccountPasswordInput => AppiumBy.XPath(
-        "//XCUIElementTypeSecureTextField | //XCUIElementTypeTextField");
+    protected override By DeleteAccountPasswordInput => new ByIosNSPredicate(
+        "type IN {'XCUIElementTypeSecureTextField', 'XCUIElementTypeTextField'}");
 
     // Confirmation page: the red "Delete my account" button.
-    protected override By DeleteMyAccountCta => AppiumBy.XPath(
-        "//XCUIElementTypeButton[@name='Delete my account' or @label='Delete my account']");
+    protected override By DeleteMyAccountCta => new ByIosNSPredicate(
+        "type == 'XCUIElementTypeButton' AND (name == 'Delete my account' OR label == 'Delete my account')");
 
     // Final in-app confirmation dialog: the "Delete" button ("Cancel" is the other option).
-    protected override By DeleteConfirmCta => AppiumBy.XPath(
-        "//XCUIElementTypeButton[@name='Delete' or @label='Delete']");
+    protected override By DeleteConfirmCta => new ByIosNSPredicate(
+        "type == 'XCUIElementTypeButton' AND (name == 'Delete' OR label == 'Delete')");
 
-    protected override By DeletePasswordContinueCta => AppiumBy.XPath(
-        "//XCUIElementTypeButton[@name='Continue' or @label='Continue']");
+    protected override By DeletePasswordContinueCta => new ByIosNSPredicate(
+        "type == 'XCUIElementTypeButton' AND (name == 'Continue' OR label == 'Continue')");
 
-    // iOS settings rows are StaticText inside a Cell and did not navigate via WebDriver
-    // .Click() or 'mobile: tap'. A W3C touch pointer moved to the element's own centre
-    // (down -> pause -> up) most faithfully simulates a real finger tap.
-    protected override void TapSettingsRow(By locator)
-    {
-        var element = Find(locator, 8);
-        W3cTapElement(element);
-    }
+    // The real red "Delete account" button (not exposed by the current build; see TapDeleteAccountRowUntilNavigated).
+    private static readonly By RealDeleteAccountButton = new ByIosNSPredicate(
+        "name == 'delete_account_button' OR label ==[c] 'Delete account' OR name ==[c] 'Delete account'");
 
-    private void W3cTapElement(AppiumElement element, int holdMs = 120)
-    {
-        try
-        {
-            var finger = new PointerInputDevice(PointerKind.Touch, "finger");
-            var seq = new ActionSequence(finger);
-            seq.AddAction(finger.CreatePointerMove(element, 0, 0, TimeSpan.FromMilliseconds(50)));
-            seq.AddAction(finger.CreatePointerDown(MouseButton.Left));
-            seq.AddAction(finger.CreatePause(TimeSpan.FromMilliseconds(holdMs)));
-            seq.AddAction(finger.CreatePointerUp(MouseButton.Left));
-            Driver.PerformActions(new List<ActionSequence> { seq });
-        }
-        catch
-        {
-            try
-            {
-                var loc = element.Location;
-                var size = element.Size;
-                TapXy(loc.X + (size.Width / 2), loc.Y + (size.Height / 2));
-            }
-            catch
-            {
-                try { element.Click(); } catch { /* best-effort */ }
-            }
-        }
-    }
+    // Logged-out landing screen reached after the account is deleted.
+    private static readonly By WelcomeMarker = new ByIosNSPredicate(
+        "label CONTAINS[c] 'Login as existing user' OR name CONTAINS[c] 'Login as existing user' OR " +
+        "label CONTAINS[c] 'Get started' OR name CONTAINS[c] 'Get started' OR " +
+        "label CONTAINS[c] 'Welcome back' OR name CONTAINS[c] 'Welcome back'");
 
-    // Taps the red "Delete account" button on the Settings page to open the delete flow
-    // (password page). Prefers the accessible identifier the dev added (delete_account_button /
-    // .isButton); falls back to the button's text, its W3C centre and a coordinate tap. Navigation
-    // is confirmed by the password field appearing (or the Settings "Change email" row vanishing).
+    // Taps the red "Delete account" button on the Settings page to open the delete flow.
+    // Navigation is confirmed by the password page appearing (or the Settings "Change email" row vanishing).
     private bool TapDeleteAccountRowUntilNavigated()
     {
-        var settingsMarker = AppiumBy.XPath(
-            "//*[@name='Change email' or @label='Change email' or @name='Change Email' or @label='Change Email']");
-        bool Navigated() => Present(DeleteAccountPasswordInput) || !Present(settingsMarker);
+        var settingsMarker = new ByIosNSPredicate("name ==[c] 'Change email' OR label ==[c] 'Change email'");
+        bool Navigated() => Present(DeleteAccountPasswordInput) || Present(DeletePasswordContinueCta) || !Present(settingsMarker);
 
-        var entryLocator = AppiumBy.XPath(
-            "//XCUIElementTypeButton[@name='delete_account_button'] | " +
-            "//*[@name='delete_account_button'] | " +
-            "//XCUIElementTypeButton[@name='Delete account' or @label='Delete account'] | " +
-            "//*[@name='Delete My Account' or @label='Delete My Account']");
-
-        // The enclosing cell is the full-width visual red button; its centre is where a real
-        // finger/mouse tap lands (the text element sits left-aligned in the tree).
-        var cellLocator = AppiumBy.XPath(
-            "//XCUIElementTypeCell[.//*[@name='Delete My Account' or @label='Delete My Account' " +
-            "or @name='Delete account' or @label='Delete account' or @name='delete_account_button']]");
-
-        // The full-width hittable XCUIElementTypeOther wrapper inside the delete cell. On some
-        // builds this container (not the StaticText or the Cell) carries the SwiftUI tap handler,
-        // so activating it directly can fire the row where other targets do not.
-        var wrapperLocator = AppiumBy.XPath(
-            "(//XCUIElementTypeCell[.//*[@name='Delete My Account' or @label='Delete My Account' " +
-            "or @name='Delete account' or @label='Delete account' or @name='delete_account_button']]" +
-            "//XCUIElementTypeOther)[1]");
-
-        for (var round = 0; round < 2; round++)
+        // The visible Settings screen (red "Delete account" button) is not exposed in the XCUITest
+        // tree, even at snapshotMaxDepth 60: the tree only holds a hidden legacy table whose
+        // "Delete My Account" cell lies below the real button, so tapping it hits empty space.
+        // Use the real button if a future build exposes it; otherwise tap its fixed visual position
+        // (centred, ~57% down the screen), which is what currently opens the delete flow.
+        var realButton = RealDeleteAccountButton;
+        if (Present(realButton))
         {
-            // Activate the full-width Other wrapper directly (element tap + coordinate tap at its
-            // own centre). This is the container the accessibility inspector reports as hittable.
-            try { Find(wrapperLocator, 4).Click(); } catch { /* best-effort */ }
-            if (WaitFor(Navigated, 2)) { return true; }
-
-            try
-            {
-                var wrapper = Find(wrapperLocator, 3);
-                var loc = wrapper.Location;
-                var size = wrapper.Size;
-                TapXy(loc.X + (size.Width / 2), loc.Y + (size.Height / 2));
-            }
-            catch { /* best-effort */ }
-            if (WaitFor(Navigated, 2)) { return true; }
-
-            // Direct accessibility activation on the enclosing table cell (XCUIElement.tap on the
-            // cell, not a raw coordinate HID tap). On SwiftUI List rows this can fire the cell's
-            // selection handler even when the inner StaticText ignores synthetic coordinate taps.
-            try { Find(cellLocator, 4).Click(); } catch { /* best-effort */ }
-            if (WaitFor(Navigated, 2)) { return true; }
-
-            try { Find(entryLocator, 4).Click(); } catch { /* best-effort */ }
-            if (WaitFor(Navigated, 2)) { return true; }
-
-            try { W3cTapElement(Find(entryLocator, 3)); } catch { /* best-effort */ }
-            if (WaitFor(Navigated, 2)) { return true; }
-
-            // Coordinate tap at the text element's own centre.
-            try
-            {
-                var el = Find(entryLocator, 3);
-                var loc = el.Location;
-                var size = el.Size;
-                TapXy(loc.X + (size.Width / 2), loc.Y + (size.Height / 2));
-            }
-            catch { /* best-effort */ }
-            if (WaitFor(Navigated, 2)) { return true; }
-
-            // Coordinate tap at the full-width cell centre (the visual button centre).
-            try
-            {
-                var cell = Find(cellLocator, 3);
-                var loc = cell.Location;
-                var size = cell.Size;
-                TapXy(loc.X + (size.Width / 2), loc.Y + (size.Height / 2));
-            }
-            catch { /* best-effort */ }
-            if (WaitFor(Navigated, 2)) { return true; }
-
-            // W3C long-press at the cell centre (a longer, more deliberate touch).
-            try
-            {
-                var cell = Find(cellLocator, 3);
-                W3cTapElement(cell, holdMs: 220);
-            }
-            catch { /* best-effort */ }
-            if (WaitFor(Navigated, 2)) { return true; }
+            try { Find(realButton, 2).Click(); } catch { /* best-effort */ }
+            if (WaitFor(Navigated, 3)) { return true; }
         }
+
+        try
+        {
+            var window = Driver.Manage().Window.Size;
+            TapXy(window.Width / 2, (int)(window.Height * 0.5685));
+        }
+        catch { /* best-effort */ }
+        if (WaitFor(Navigated, 4)) { return true; }
 
         return false;
     }
@@ -213,78 +117,112 @@ public sealed class HomePageIos : HomePage
     // "Delete". Deletion logs the user out back to the welcome screen.
     public override bool DeleteAccountFromSettings(string password)
     {
-        ScrollToText("Delete");
+        SetSnapshotMaxDepth(60);
+        try
+        {
+            return DeleteAccountFromSettingsCore(password);
+        }
+        finally
+        {
+            SetSnapshotMaxDepth(30);
+        }
+    }
+
+    private void SetSnapshotMaxDepth(int depth)
+    {
+        try
+        {
+            if (Driver is OpenQA.Selenium.Appium.iOS.Interfaces.IHasSettings settings)
+            {
+                settings.SetSetting("snapshotMaxDepth", depth);
+            }
+        }
+        catch
+        {
+            // best-effort
+        }
+    }
+
+    private bool DeleteAccountFromSettingsCore(string password)
+    {
         if (!TapDeleteAccountRowUntilNavigated())
         {
             return false;
         }
 
         // Enter the password used at sign-up.
-        AppiumElement? field = null;
-        var sw = Stopwatch.StartNew();
-        while (sw.Elapsed.TotalSeconds < 12 && field is null)
+        AppiumElement field;
+        try
         {
-            if (Present(DeleteAccountPasswordInput))
-            {
-                try { field = Find(DeleteAccountPasswordInput, 3); } catch { field = null; }
-            }
-            else
-            {
-                System.Threading.Thread.Sleep(400);
-            }
+            field = Find(DeleteAccountPasswordInput, 12);
         }
-
-        if (field is null)
+        catch
         {
             return false;
         }
 
-        try
+        // XCUITest text entry can silently drop; a secure field's value is one bullet per
+        // character, so verify the length and retry.
+        for (var attempt = 0; attempt < 3; attempt++)
         {
-            field.Click();
-            field.Clear();
-            field.SendKeys(password);
-        }
-        catch
-        {
-            // best-effort entry
+            try
+            {
+                if (attempt > 0)
+                {
+                    field = Find(DeleteAccountPasswordInput, 3);
+                }
+
+                field.Click();
+                field.Clear();
+                field.SendKeys(password);
+                var value = field.GetAttribute("value") ?? string.Empty;
+                if (value.Length == password.Length)
+                {
+                    break;
+                }
+            }
+            catch
+            {
+                // retry
+            }
         }
 
         DismissKeyboardIfNeeded();
+        try { if (Driver.IsKeyboardShown()) { TapXy(200, 150); } } catch { /* best-effort */ }
 
-        // Continue.
-        IosTapButton(DeletePasswordContinueCta, 8);
-
-        // "Delete my account" button.
-        var sw2 = Stopwatch.StartNew();
-        while (sw2.Elapsed.TotalSeconds < 12)
+        // Continue. The password keyboard's "done" key (pressed by DismissKeyboardIfNeeded) already
+        // submits this page, so only tap Continue while the confirmation page has not appeared.
+        var sw = Stopwatch.StartNew();
+        var lastContinueTap = -10.0;
+        while (sw.Elapsed.TotalSeconds < 12 && !Present(DeleteMyAccountCta))
         {
-            if (Present(DeleteMyAccountCta))
+            if (sw.Elapsed.TotalSeconds - lastContinueTap > 3)
             {
-                IosTapButton(DeleteMyAccountCta, 5);
-                break;
+                try
+                {
+                    var continueButtons = Driver.FindElements(DeletePasswordContinueCta);
+                    if (continueButtons.Count > 0)
+                    {
+                        continueButtons[0].Click();
+                        lastContinueTap = sw.Elapsed.TotalSeconds;
+                        continue;
+                    }
+                }
+                catch
+                {
+                    // retry
+                }
             }
 
-            System.Threading.Thread.Sleep(400);
+            System.Threading.Thread.Sleep(300);
         }
 
-        // Confirmation alert -> "Delete".
+        // Confirmation page "Delete my account" -> "Are you sure..." -> "Delete".
+        IosTapButton(DeleteMyAccountCta, 5);
         IosAcceptDeleteAlert();
 
         // Deletion logs the user out back to Welcome.
-        var sw3 = Stopwatch.StartNew();
-        while (sw3.Elapsed.TotalSeconds < 30)
-        {
-            var src = PageSourceLower();
-            if (src.Contains("login as existing user") || src.Contains("get started") || src.Contains("welcome back"))
-            {
-                return true;
-            }
-
-            System.Threading.Thread.Sleep(500);
-        }
-
-        return false;
+        return WaitFor(() => Present(WelcomeMarker), 30);
     }
 
     private void IosTapButton(By locator, double timeout)
@@ -311,20 +249,23 @@ public sealed class HomePageIos : HomePage
 
     private void IosAcceptDeleteAlert()
     {
-        for (var i = 0; i < 4; i++)
+        var sw = Stopwatch.StartNew();
+        while (sw.Elapsed.TotalSeconds < 12)
         {
-            var deleteBtn = AppiumBy.XPath("//XCUIElementTypeButton[@name='Delete' or @label='Delete']");
-            if (Present(deleteBtn))
+            // The "Are you sure..." dialog is an in-app view (the native alert API returns 404),
+            // so tap its "Delete" button first and only fall back to the alert API.
+            try
             {
-                try
+                var buttons = Driver.FindElements(DeleteConfirmCta);
+                if (buttons.Count > 0)
                 {
-                    Find(deleteBtn, 3).Click();
+                    buttons[0].Click();
                     return;
                 }
-                catch
-                {
-                    // try alert API
-                }
+            }
+            catch
+            {
+                // retry
             }
 
             try
@@ -338,15 +279,10 @@ public sealed class HomePageIos : HomePage
             }
             catch
             {
-                // no alert yet
+                // not shown yet
             }
 
-            System.Threading.Thread.Sleep(500);
+            System.Threading.Thread.Sleep(300);
         }
     }
-
-    // The dev has made the iOS "Delete account" row accessible (build 12.2.0 / 261127070348),
-    // so cleanup now performs the real delete via the shared base flow (skip tutorial -> home ->
-    // OpenSettingsFromHome -> DeleteAccountFromSettings, which dispatches to the iOS override
-    // above). Sign-out is no longer used as a fallback so a genuine delete failure surfaces.
 }

@@ -283,22 +283,12 @@ public sealed class RegistrationSteps
             Assert.Fail($"Registration did not reach tutorial/home. Observed state: {state}");
         }
 
-        // Delete-account is unreliable on iOS, so clean up by signing out instead. This
-        // leaves the test account but returns the app to a clean logged-out state, which
-        // also prevents the next scenarios from starting while still logged in.
-        try
-        {
-            home.LogoutFromMenu();
-        }
-        catch
-        {
-            // logout outcome is verified below
-        }
-
+        // Delete the newly registered account (Settings -> Delete account -> password -> confirm),
+        // which also logs out back to the welcome screen for the next scenario.
         Assert.That(
-            PageFactory.Welcome().IsWelcomeVisible(12) || PageFactory.Login().IsLoginScreenVisible(5),
+            home.CleanupNewlyRegisteredAccount(CurrentCreatePassword()),
             Is.True,
-            "Registration succeeded but logout cleanup did not return to the logged-out screen");
+            "Registration succeeded but cleanup (delete account) failed");
     }
 
     private string CurrentCreatePassword() => _context.TryGetValue("current_create_password", out string value) ? value : CreatePassword;

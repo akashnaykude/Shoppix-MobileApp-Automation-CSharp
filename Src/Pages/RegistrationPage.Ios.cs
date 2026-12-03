@@ -545,6 +545,8 @@ public sealed class RegistrationPageIos : RegistrationPage
         // The alert is a backend response that can lag a few seconds after Continue,
         // so poll rather than check once. iOS copy: title "Sorry", message
         // "That email is already in use by another Shoppix user".
+        // Once a post-registration screen (tutorial "We are Shoppix!" / Skip, or the home Menu)
+        // is showing, registration succeeded and the alert can no longer appear: stop waiting.
         var sw = Stopwatch.StartNew();
         while (sw.Elapsed.TotalSeconds < 12)
         {
@@ -554,10 +556,36 @@ public sealed class RegistrationPageIos : RegistrationPage
                 return true;
             }
 
+            if (src.Contains("we are shoppix") || src.Contains("name=\"skip\"") || src.Contains("line.3.horizontal")
+                || IsNotificationPermissionAlertShown())
+            {
+                return false;
+            }
+
             System.Threading.Thread.Sleep(400);
         }
 
         return false;
+    }
+
+    // The native "Would Like to Send You Notifications" prompt appears only after a successful
+    // registration. Detect it without accepting it (WaitForPostRegistrationState taps "Allow").
+    private bool IsNotificationPermissionAlertShown()
+    {
+        try
+        {
+            var buttons = Driver.ExecuteScript("mobile: alert", new Dictionary<string, object>
+            {
+                ["action"] = "getButtons",
+            });
+
+            return buttons is System.Collections.IEnumerable list
+                && list.Cast<object>().Any(b => string.Equals(b?.ToString(), "Allow", StringComparison.OrdinalIgnoreCase));
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     public override void DismissAlreadyRegisteredAlert()
