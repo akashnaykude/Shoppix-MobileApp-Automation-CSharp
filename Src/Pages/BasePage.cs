@@ -87,12 +87,40 @@ public abstract class BasePage
         {
             if (Driver.IsKeyboardShown())
             {
+                // iOS: WDA can only dismiss a keyboard that has a "done"/hide key; otherwise it
+                // fails with "Did not know how to dismiss the keyboard" after ~4s and the keyboard
+                // stays up. Skip that guaranteed-failing call.
+                if (TestHost.Platform == MobilePlatform.Ios && !IosKeyboardHasDismissKey())
+                {
+                    return;
+                }
+
                 Driver.HideKeyboard();
             }
         }
         catch
         {
             // Keyboard state is best-effort across devices.
+        }
+    }
+
+    private bool IosKeyboardHasDismissKey()
+    {
+        try
+        {
+            var keyboards = Driver.FindElements(new ByIosNSPredicate("type == 'XCUIElementTypeKeyboard'"));
+            if (keyboards.Count == 0)
+            {
+                // Keyboard element not exposed: let WDA try as before.
+                return true;
+            }
+
+            return keyboards[0].FindElements(new ByIosNSPredicate(
+                "label ==[c] 'done' OR name ==[c] 'done' OR label ==[c] 'Hide keyboard' OR name ==[c] 'Hide keyboard'")).Count > 0;
+        }
+        catch
+        {
+            return true;
         }
     }
 

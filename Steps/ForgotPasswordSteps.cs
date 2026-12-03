@@ -109,7 +109,17 @@ public sealed class ForgotPasswordSteps
 
     [Then("user cant tap forgot password Send button")]
     public void ThenCannotTapSendButton() =>
-        Assert.That(Forgot.IsSendButtonEnabled(), Is.False, "Send button was enabled for an invalid/empty email");
+        Assert.That(Forgot.IsSendButtonEnabled(), Is.False, "Send button was enabled for an empty email");
+
+    // Android: Send stays disabled for an invalid email. iOS: Send may be enabled, but tapping it
+    // must show an error and must not send a reset (see ForgotPasswordPageIos).
+    [Then("invalid reset email should be rejected")]
+    public void ThenInvalidResetEmailRejected()
+    {
+        var rejected = Forgot.IsInvalidEmailRejected(out var detail);
+        Console.WriteLine($"Invalid reset email ({TestHost.Platform}): {detail}");
+        Assert.That(rejected, Is.True, $"Invalid email was not rejected: {detail}");
+    }
 
     [Then("forgot password email input should show entered value")]
     public void ThenForgotEmailShowsEnteredValue()

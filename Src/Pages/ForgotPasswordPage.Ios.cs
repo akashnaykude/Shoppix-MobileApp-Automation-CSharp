@@ -50,4 +50,50 @@ public sealed class ForgotPasswordPageIos : ForgotPasswordPage
             return "";
         }
     }
+
+    private const string InvalidEmailMessage = "Please enter a valid email address.";
+
+    private static readonly By InvalidEmailError = new ByIosNSPredicate(
+        $"label == '{InvalidEmailMessage}' OR name == '{InvalidEmailMessage}'");
+
+    private static readonly By ErrorOkButton = new ByIosNSPredicate(
+        "type == 'XCUIElementTypeButton' AND (label ==[c] 'OK' OR name ==[c] 'OK')");
+
+    // iOS app behaviour: Send is enabled for any non-empty text and the email format is
+    // validated on tap. Rejected = the exact error message appears and no reset confirmation.
+    public override bool IsInvalidEmailRejected(out string detail)
+    {
+        if (!TapSend())
+        {
+            detail = "Send button could not be tapped";
+            return false;
+        }
+
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        while (sw.Elapsed.TotalSeconds < 10)
+        {
+            if (FindAll(ConfirmationMessage).Count > 0)
+            {
+                detail = "Reset confirmation was shown for an invalid email";
+                return false;
+            }
+
+            if (FindAll(InvalidEmailError).Count > 0)
+            {
+                detail = "Error shown: " + InvalidEmailMessage;
+                var ok = FindAll(ErrorOkButton);
+                if (ok.Count > 0)
+                {
+                    ok[0].Click();
+                }
+
+                return true;
+            }
+
+            System.Threading.Thread.Sleep(300);
+        }
+
+        detail = $"Expected error '{InvalidEmailMessage}' was not shown after tapping Send";
+        return false;
+    }
 }

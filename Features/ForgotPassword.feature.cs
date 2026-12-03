@@ -145,17 +145,15 @@ namespace Shoppix.MobileApp.Automation.Features
         }
         
         [global::NUnit.Framework.TestAttribute()]
-        [global::NUnit.Framework.DescriptionAttribute("Send button stays disabled for invalid or empty email")]
-        [global::NUnit.Framework.IgnoreAttribute("Ignored scenario")]
+        [global::NUnit.Framework.DescriptionAttribute("Invalid or empty email cannot request a password reset")]
         [global::NUnit.Framework.CategoryAttribute("validation")]
-        public async global::System.Threading.Tasks.Task SendButtonStaysDisabledForInvalidOrEmptyEmail()
+        public async global::System.Threading.Tasks.Task InvalidOrEmptyEmailCannotRequestAPasswordReset()
         {
             string[] tagsOfScenario = new string[] {
-                    "validation",
-                    "ignore"};
+                    "validation"};
             global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
             string pickleIndex = "1";
-            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Send button stays disabled for invalid or empty email", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
+            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Invalid or empty email cannot request a password reset", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
             string[] tagsOfRule = ((string[])(null));
             global::Reqnroll.RuleInfo ruleInfo = null;
 #line 14
@@ -175,7 +173,7 @@ namespace Shoppix.MobileApp.Automation.Features
     await testRunner.WhenAsync("user enters an invalid email for reset", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
 #line hidden
 #line 17
-    await testRunner.ThenAsync("user cant tap forgot password Send button", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
+    await testRunner.ThenAsync("invalid reset email should be rejected", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
 #line hidden
 #line 18
     await testRunner.WhenAsync("user leaves reset email field empty", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");

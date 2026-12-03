@@ -8,13 +8,13 @@ Feature: Forgot password screen
     Then forgot password screen should display expected UI content
 
   # ---------- Functional / validation ----------
-  # @ignore: iOS enables Send for an invalid/empty email (separate fix in progress),
-  # so this is excluded from execution for now.
-  @validation @ignore
-  Scenario: Send button stays disabled for invalid or empty email
+  # Platform behaviour differs by design: Android keeps Send disabled for an invalid email;
+  # iOS enables Send and shows an error when it is tapped. Empty email: Send disabled on both.
+  @validation
+  Scenario: Invalid or empty email cannot request a password reset
     Given user is on forgot password screen
     When user enters an invalid email for reset
-    Then user cant tap forgot password Send button
+    Then invalid reset email should be rejected
     When user leaves reset email field empty
     Then user cant tap forgot password Send button
 

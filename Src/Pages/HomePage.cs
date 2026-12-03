@@ -185,7 +185,8 @@ public abstract class HomePage : BasePage
                 return "rate_limited";
             }
 
-            if (Present(HomeHeader) || IsHomeLikeState())
+            // Cheap locator checks first; IsHomeLikeState reads the full page source.
+            if (Present(HomeHeader))
             {
                 return "home";
             }
@@ -193,6 +194,11 @@ public abstract class HomePage : BasePage
             if (IsTutorialVisible())
             {
                 return "tutorial";
+            }
+
+            if (IsHomeLikeState())
+            {
+                return "home";
             }
 
             Thread.Sleep(300);

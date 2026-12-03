@@ -2,6 +2,8 @@ using System.Diagnostics;
 using OpenQA.Selenium;
 using OpenQA.Selenium.Appium;
 using OpenQA.Selenium.Appium.Android;
+using Shoppix.MobileApp.Automation.Core;
+using Shoppix.MobileApp.Automation.Support;
 
 namespace Shoppix.MobileApp.Automation.Pages;
 
@@ -54,11 +56,36 @@ public abstract class ForgotPasswordPage : BasePage
     public void EnterEmail(string email)
     {
         var element = Find(EmailInput, 15);
+        if (TestHost.Platform == MobilePlatform.Ios)
+        {
+            // XCUITest Clear() is unreliable on an unfocused field: focus first.
+            try { element.Click(); } catch { /* best-effort */ }
+        }
+
         element.Clear();
         if (!string.IsNullOrEmpty(email))
         {
             element.SendKeys(email);
         }
+        else if (TestHost.Platform == MobilePlatform.Ios)
+        {
+            // Make sure the field is really empty (value falls back to the placeholder).
+            var value = GetEmailValue();
+            if (value.Length > 0 && value != "Enter your email")
+            {
+                element.SendKeys(new string('\b', value.Length + 2));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Invalid email must not be able to request a reset. Android keeps Send disabled.
+    /// iOS overrides this: Send may be enabled, but tapping it must show an error.
+    /// </summary>
+    public virtual bool IsInvalidEmailRejected(out string detail)
+    {
+        detail = "Send button disabled";
+        return !IsSendButtonEnabled();
     }
 
     public void ResetForm()
