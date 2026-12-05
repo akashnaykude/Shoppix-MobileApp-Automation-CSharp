@@ -18,7 +18,11 @@ public sealed class Hooks
     private const string LoginDataRelativePath = "Data/Login/stage_login_data.json";
 
     private static bool _isBrowserStack;
+    private static string _platformLabel = "";
     private static readonly List<string> _failedScenarios = new();
+
+    // Feature -> sections (scenario title prefix before " - ") that ran, in order, for the session name.
+    private static readonly List<(string Feature, List<string> Sections)> _executed = new();
 
     [BeforeTestRun]
     public static void BeforeTestRun()
@@ -100,6 +104,7 @@ public sealed class Hooks
             var driver = TestHost.Driver;
             if (_isBrowserStack && driver is not null)
             {
+                SetBrowserStackSessionName(driver, BuildSessionName());
                 if (_failedScenarios.Count == 0)
                 {
                     SetBrowserStackSessionStatus(driver, "passed", "All scenarios passed");
@@ -129,10 +134,42 @@ public sealed class Hooks
         }
     }
 
-    [AfterScenario]
-    public void AfterScenario(ScenarioContext scenarioContext)
+    /// <summary>
+    /// An app crash (e.g. iOS Deactivate show-password toggle, BrowserStack run da_ios_bs_run1) must not fail every
+    /// later scenario: bring the app back when it is not in the foreground.
+    /// </summary>
+    [BeforeScenario(Order = 0)]
+    public void EnsureAppInForeground()
     {
-        if (scenarioContext.TestError is null)
+        var driver = TestHost.Driver;
+        if (driver is null || string.IsNullOrEmpty(TestHost.AppPackage))
+        {
+            return;
+        }
+
+        try
+        {
+            var state = driver.GetAppState(TestHost.AppPackage);
+            if (state != OpenQA.Selenium.Appium.Enums.AppState.RunningInForeground)
+            {
+                Console.WriteLine($"App was not in the foreground ({state}), e.g. after a crash: activating it");
+                driver.ActivateApp(TestHost.AppPackage);
+                Thread.Sleep(1500);
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"App state check failed: {ex.Message}");
+        }
+    }
+
+    [AfterScenario]
+    public void AfterScenario(ScenarioContext scenarioContext, FeatureContext featureContext)
+    {
+        RecordExecuted(featureContext.FeatureInfo.Title, scenarioContext.ScenarioInfo.Title);
+
+        // Assert.Ignore/Inconclusive (e.g. backend registration throttle) are skips, not failures.
+        if (scenarioContext.TestError is null or NUnit.Framework.IgnoreException or NUnit.Framework.InconclusiveException)
         {
             return;
         }
@@ -156,6 +193,73 @@ public sealed class Hooks
         AttachFailureArtifacts(driver, safeName);
     }
 
+    private static void RecordExecuted(string feature, string scenarioTitle)
+    {
+        var dash = scenarioTitle.IndexOf(" - ", StringComparison.Ordinal);
+        var section = dash > 0 ? scenarioTitle[..dash] : null;
+        lock (_executed)
+        {
+            var entry = _executed.FirstOrDefault(e => e.Feature == feature);
+            if (entry.Feature is null)
+            {
+                entry = (feature, new List<string>());
+                _executed.Add(entry);
+            }
+
+            if (section is not null && !entry.Sections.Contains(section))
+            {
+                entry.Sections.Add(section);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Session name describing what actually ran, e.g. "iOS - Settings screen: Change password" or
+    /// "iOS - Welcome screen, Login screen" (falls back to "Full Regression Suite" for wide runs).
+    /// </summary>
+    private static string BuildSessionName()
+    {
+        lock (_executed)
+        {
+            string scope;
+            if (_executed.Count == 0)
+            {
+                scope = "No scenarios executed";
+            }
+            else if (_executed.Count > 4)
+            {
+                scope = "Full Regression Suite";
+            }
+            else
+            {
+                scope = string.Join(", ", _executed.Select(e =>
+                    e.Sections.Count == 0 ? e.Feature : $"{e.Feature}: {string.Join(", ", e.Sections)}"));
+            }
+
+            var name = $"{_platformLabel} - {scope}";
+            return name.Length > 250 ? name[..250] : name;
+        }
+    }
+
+    private static void SetBrowserStackSessionName(AppiumDriver driver, string name)
+    {
+        try
+        {
+            var payload = $"{{\"action\": \"setSessionName\", \"arguments\": {{\"name\": \"{JsonEscape(name)}\"}}}}";
+            ((IJavaScriptExecutor)driver).ExecuteScript("browserstack_executor: " + payload);
+        }
+        catch
+        {
+            // best-effort; naming must never fail the run
+        }
+    }
+
+    private static string JsonEscape(string value) => value
+        .Replace("\\", "\\\\")
+        .Replace("\"", "\\\"")
+        .Replace("\r", " ")
+        .Replace("\n", " ");
+
     /// <summary>
     /// Reports the final pass/fail status (and reason) of the BrowserStack session
     /// via the browserstack_executor JS hook. Without this every session shows as
@@ -165,11 +269,7 @@ public sealed class Hooks
     {
         try
         {
-            var safeReason = reason
-                .Replace("\\", "\\\\")
-                .Replace("\"", "\\\"")
-                .Replace("\r", " ")
-                .Replace("\n", " ");
+            var safeReason = JsonEscape(reason);
             if (safeReason.Length > 500)
             {
                 safeReason = safeReason.Substring(0, 500);
@@ -286,11 +386,17 @@ public sealed class Hooks
             }
         }
 
-        // Give the session a stable, meaningful name so the BrowserStack dashboard
-        // stops labelling runs "Untitled Test ..." and can track historical trends.
-        // The driver is session-scoped (one session per run), so this names the whole run.
-        var platformLabel = profile.Platform.Equals("ios", StringComparison.OrdinalIgnoreCase) ? "iOS" : "Android";
-        bstackOptions["sessionName"] = $"{platformLabel} - Full Regression Suite";
+        // Optional per-run build name (e.g. "Shoppix iOS - Change password") so a targeted run gets its own build.
+        var buildOverride = Environment.GetEnvironmentVariable("BROWSERSTACK_BUILD_NAME");
+        if (!string.IsNullOrWhiteSpace(buildOverride))
+        {
+            bstackOptions["buildName"] = buildOverride.Trim();
+        }
+
+        // Name the session so the dashboard never shows "Untitled Test ..."; AfterTestRun renames it to
+        // what actually ran (feature + sections). The driver is session-scoped (one session per run).
+        _platformLabel = profile.Platform.Equals("ios", StringComparison.OrdinalIgnoreCase) ? "iOS" : "Android";
+        bstackOptions["sessionName"] = $"{_platformLabel} - Automation run";
 
         // BrowserStack's W3C protocol expects device/OS selection inside bstack:options.
         if (caps.TryGetValue("appium:deviceName", out var deviceName) && deviceName is not null)
@@ -350,7 +456,7 @@ public sealed class Hooks
         }
     }
 
-    private static string FindProjectRoot()
+    internal static string FindProjectRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null)

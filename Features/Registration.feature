@@ -87,6 +87,36 @@ Feature: Registration screen
     And user taps continue button
     Then password mismatch validation message should be displayed
 
+  # ---------- New password rules ----------
+  # The age checkbox stays unticked: only the on-device validation runs, no account is created. {space} = a space.
+  @validation @critical
+  Scenario: Create password rules are enforced and special character passwords are accepted
+    Given user is on registration screen
+    When user checks each create password without submitting
+      | case                       | password                  | expected |
+      | shorter than 8 characters  | Ab1*xyz                   | rejected |
+      | no upper case              | abcd123*                  | rejected |
+      | no lower case              | ABCD123*                  | rejected |
+      | no number                  | Abcdefg*                  | rejected |
+      | no special character       | Abcdefg1                  | rejected |
+      | contains email local part  | {email_local_part}A1*     | rejected |
+      | contains full email        | {email}A1                 | rejected |
+      | asterisk                   | Star*Pass1                | accepted |
+      | symbols = \\ ; " < > /     | Aa1=\\;"<>/               | accepted |
+      | symbols ! @ # $ % ^ & ( )  | Aa1!@#$%^&()_+-           | accepted |
+      | symbols . , ? ~ [ ] { } \| | Aa1.,?~[]{}\|:'`          | accepted |
+      | spaces inside              | Space Pass 1*             | accepted |
+      | leading/trailing spaces    | {space}Edge Pass1*{space} | accepted |
+    Then each create password should get the expected validation result
+
+  # One real registration (stage limits are waited out); the account is deleted after the scenario.
+  @critical @functional
+  Scenario: Account registered with a special character and spaces password can log in again
+    When user registers a new account with password "{space}Reg Pass1*~{space}"
+    Then the new account should reach the home screen
+    When user signs out and logs in with the registered password
+    Then user should be logged in on the home screen with the registered password
+
   # ---------- Referral & age ----------
   @functional
   Scenario: User can enter referral code

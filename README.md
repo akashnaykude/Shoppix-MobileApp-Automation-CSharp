@@ -25,7 +25,8 @@ locally or on BrowserStack; iOS runs on BrowserStack App Automate.
 ## Feature execution order
 `Features/FeatureExecutionOrder.cs` pins the end-to-end order the Python suite
 enforced via `conftest.py`:
-Welcome -> WaitingList (RegistrationFlowWithWaitingListEnabled) -> Registration -> Login.
+Welcome -> WaitingList (RegistrationFlowWithWaitingListEnabled) -> Registration -> Login
+-> ForgotPassword -> Settings.
 
 ## Notes
 - APK is resolved from the latest dated folder under:
@@ -70,7 +71,57 @@ In short: BrowserStack = iOS unless the request explicitly says Android.
   `dotnet test --filter "Name=WelcomeScreenLoadsWithExpectedUIContent"`
 
 Feature categories available for `--filter "TestCategory=..."`:
-`welcome`, `waitlist_registration`, `registration`, `login`.
+`welcome`, `waitlist_registration`, `registration`, `login`, `forgotpassword`, `settings`.
+
+## Settings feature
+
+`Features/Settings.feature` covers every Settings option. Each option is a Gherkin `Rule:`
+block whose tag applies to all its scenarios, and every scenario title starts with the option
+name (`Change password - ...`), so test names read `ChangePassword_...`, `ChangeEmail_...` etc.
+Rule categories: `settings_options`, `login_password`, `change_password`, `change_email`,
+`deactivate_account`, `delete_account`.
+
+- Scenarios marked `[fixed]` use the `.env` account read-only (a dummy old password is used
+  wherever a submit could otherwise change it).
+- Scenarios marked `[any]` change nothing and run on whichever account is logged in (the shared fresh
+  account while it is logged in, else the `.env` account), reusing the open screen, so a run does not log
+  out/in just to switch accounts (measured 20-45s per switch on BrowserStack). This is order-independent:
+  scenarios do not have to run alphabetically.
+- Scenarios marked `[fresh]` share one Gmail alias account of `GMAIL_ADDRESS` per run
+  (`<local>+<tag><timestamp>@gmail.com`). The stage backend allows only about one registration
+  every few minutes ("Too many requests"), so the account is **kept between runs**: its current email and
+  password are saved after every scenario to `artifacts/state/fresh_account.<RUN_PROFILE>.json` (gitignored,
+  one per profile so parallel targets never share it) and the next run logs in with it instead of registering
+  (forgot-password temporary password if the saved one fails; a new account is registered only when the kept
+  one is unusable). Set `FRESH_ACCOUNT_DELETE=true` to delete it at the end of a run instead.
+  They need `GMAIL_ADDRESS` and `GMAIL_APP_PASSWORD` in `.env`. Change email moves the shared account to a
+  new alias (tracked, so cleanup deletes the new address) and reads the "Verify Email" / "Email Change"
+  emails from that inbox. Deactivate account deactivates the shared account and reactivates it in the same
+  scenario; any login that lands on the "Welcome back!" reactivate screen (e.g. cleanup after a failed
+  scenario) ticks the terms and reactivates it, so the account stays usable and deletable. Delete account
+  deletes the shared account and registers its email again with the same password (proving the email is free);
+  the new account becomes the kept account, so the next run needs no extra registration or password change.
+- Deactivate and Delete account share one page object (`DeactivateAccountPage` with `AccountAction`) and one set
+  of steps whose text names the option (`(deactivate|delete)` in the step patterns). Scenarios run alphabetically by
+  title, so the destructive delete scenario ("Delete account - Your account ...") runs last of its Rule, as far as
+  possible from the deactivate scenario's registration check: the stage backend refuses to create an account, and to
+  answer a registration with a deactivated account's email, for ~6 minutes after any answered registration request
+  ("already registered" answers for active accounts are never limited). `RegistrationGate` remembers the last answered
+  request per run profile (`artifacts/state`) and waits exactly what is left, then retries every 30s if refused.
+- `Features/Registration.feature` checks the new-password rules on registration without submitting (the age
+  checkbox stays unticked, so only the on-device validation runs: no account, no registration limit) and does one
+  real registration with a special character + spaces password that must log in again (deleted afterwards).
+- Checks that must not stop a scenario (new-password rules, change email / deactivate validation and results) are
+  collected and reported together by the scenario's last step.
+- Run every new Settings scenario on all three targets, Android local first, then iOS BrowserStack, then Android
+  BrowserStack, e.g. Change password only (Change email: `TestCategory=change_email`, Deactivate account:
+  `TestCategory=deactivate_account`):
+  - `$env:RUN_PROFILE="stage.ios.browserstack"; dotnet test --filter "TestCategory=change_password&TestCategory!=android"`
+  - `$env:RUN_PROFILE="stage.android.browserstack"; dotnet test --filter "TestCategory=change_password"`
+  - `$env:RUN_PROFILE="stage.android.local"; dotnet test --filter "TestCategory=change_password"`
+- Optional: set `BROWSERSTACK_BUILD_NAME` (e.g. `$env:BROWSERSTACK_BUILD_NAME="Shoppix iOS - Change password"`)
+  to give a targeted BrowserStack run its own build; the session is always named after what ran
+  (e.g. `iOS - Settings screen: Change password`).
 
 ## Platform-specific scenarios (`@android`)
 

@@ -28,4 +28,19 @@ public static class PageFactory
         Ios ? new WaitingListPageIos(Driver) : new WaitingListPageAndroid(Driver);
 
     public static HomePage Home() => Ios ? new HomePageIos(Driver) : new HomePageAndroid(Driver);
+
+    public static SettingsPage Settings() => Ios ? new SettingsPageIos(Driver) : new SettingsPageAndroid(Driver);
+
+    public static ChangePasswordPage ChangePassword() =>
+        Ios ? new ChangePasswordPageIos(Driver) : new ChangePasswordPageAndroid(Driver);
+
+    public static ChangeEmailPage ChangeEmail() =>
+        Ios ? new ChangeEmailPageIos(Driver) : new ChangeEmailPageAndroid(Driver);
+
+    public static DeactivateAccountPage DeactivateAccount() =>
+        Ios ? new DeactivateAccountPageIos(Driver) : new DeactivateAccountPageAndroid(Driver);
+
+    /// <summary>Settings -> Delete account: the deactivate screens with the delete texts.</summary>
+    public static DeactivateAccountPage DeleteAccount() =>
+        Ios ? new DeactivateAccountPageIos(Driver, AccountAction.Delete) : new DeactivateAccountPageAndroid(Driver, AccountAction.Delete);
 }

@@ -683,4 +683,122 @@ public sealed class RegistrationSteps
     [Then("registration screen should render correctly on large screen device")]
     public void ThenRendersOnLargeScreen() =>
         Assert.That(EnsureRegistrationScreen().IsCoreContentVisible(), Is.True, "Registration layout integrity failed for large-screen check");
+
+    // ---------- Create password rules (only a NEW password is validated) ----------
+
+    private const string PasswordChecksKey = "registration_password_checks";
+    private const string RegisteredAccountKey = "registration_registered_account";
+    private const string RegisterResultKey = "registration_register_result";
+    private const string ReLoginKey = "registration_relogin";
+
+    [When("user checks each create password without submitting")]
+    public void WhenCheckEachCreatePassword(DataTable table)
+    {
+        var page = EnsureRegistrationScreen();
+        var email = UniqueEmail();
+        var localPart = email[..email.IndexOf('@')];
+        var failures = new List<string>();
+        var first = true;
+        foreach (var row in table.Rows)
+        {
+            var password = row["password"]
+                .Replace("{email_local_part}", localPart)
+                .Replace("{email}", email)
+                .Replace("{space}", " ");
+            var accepted = row["expected"].Equals("accepted", StringComparison.OrdinalIgnoreCase);
+            var result = page.ValidatePasswordWithoutSubmitting(first ? email : null, password);
+            first = false;
+            Console.WriteLine($"Create password '{password}' ({row["case"]}) -> {result}");
+
+            if (!result.Ran)
+            {
+                failures.Add($"{row["case"]} '{password}': the on-device validation did not run (no age confirmation message)");
+            }
+            else if (!result.Kept)
+            {
+                failures.Add($"{row["case"]} '{password}': the create password field did not keep every typed character");
+            }
+            else if (accepted && (result.RuleMessageShown || result.MismatchShown))
+            {
+                failures.Add($"{row["case"]} '{password}': a valid password was rejected on the device " +
+                             (result.RuleMessageShown ? "(password rule message)" : "(passwords do not match)"));
+            }
+            else if (!accepted && !result.RuleMessageShown)
+            {
+                failures.Add($"{row["case"]} '{password}': an invalid password was not rejected with the password rule message");
+            }
+        }
+
+        _context[PasswordChecksKey] = failures;
+    }
+
+    [Then("each create password should get the expected validation result")]
+    public void ThenEachCreatePasswordValidated()
+    {
+        var failures = _context.Get<List<string>>(PasswordChecksKey);
+        Assert.That(failures, Is.Empty, "Create password validation:\n" + string.Join("\n", failures));
+    }
+
+    /// <summary>Registers a new Gmail-alias account (deleted after the scenario); stage limits are waited out.</summary>
+    [When(@"user registers a new account with password ""(.*)""")]
+    public void WhenRegisterWithPassword(string template)
+    {
+        var password = template.Replace("{space}", " ");
+        Assert.That(string.IsNullOrEmpty(TestHost.GmailAddress), Is.False,
+            "Missing GMAIL_ADDRESS in .env: the account is a Gmail alias so it can be deleted with a temporary password if needed");
+        var account = new FreshAccount(AccountFlows.FreshEmail("rg"), password);
+        var (result, message) = AccountFlows.RegisterWaitingOutLimits(account.Email, password, "a special character password");
+        result = AccountFlows.ConfirmCreatedByLogin(account.Email, password, result);
+        if (result == "home")
+        {
+            // Cleaned up after the scenario even when a later check fails.
+            _context[RegisteredAccountKey] = account;
+        }
+
+        _context[RegisterResultKey] = (result, message);
+    }
+
+    [Then("the new account should reach the home screen")]
+    public void ThenNewAccountHome()
+    {
+        var (result, message) = _context.Get<(string, string)>(RegisterResultKey);
+        Assert.That(result, Is.EqualTo("home"),
+            $"Registration with a special character password did not create the account: {result} '{message}'" +
+            (result is "throttled" or "rate_limited" ? " (stage limit still active after waiting and retrying)" : ""));
+    }
+
+    [When("user signs out and logs in with the registered password")]
+    public void WhenReLoginWithRegisteredPassword()
+    {
+        var account = _context.Get<FreshAccount>(RegisteredAccountKey);
+        AccountFlows.EnsureLoginScreen();
+        var ok = AccountFlows.TryLogin(account.Email, account.Password, out var detail);
+        _context[ReLoginKey] = (ok, detail);
+    }
+
+    [Then("user should be logged in on the home screen with the registered password")]
+    public void ThenReLoggedIn()
+    {
+        var (ok, detail) = _context.Get<(bool, string)>(ReLoginKey);
+        Assert.That(ok, Is.True, $"Login with the password set at registration failed: {detail}");
+    }
+
+    [AfterScenario(Order = 20000)]
+    public void DeleteRegisteredAccount()
+    {
+        if (!_context.TryGetValue(RegisteredAccountKey, out FreshAccount account))
+        {
+            return;
+        }
+
+        if (AccountFlows.DeleteAccount(account, out var detail))
+        {
+            Console.WriteLine($"Registered account deleted: {account.Email}");
+            return;
+        }
+
+        var message = $"Registered account {account.Email} (password '{account.Password}') could not be deleted: {detail}";
+        Console.WriteLine("WARNING: " + message);
+        Assert.Warn(message);
+    }
 }

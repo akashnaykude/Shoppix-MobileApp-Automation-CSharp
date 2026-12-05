@@ -1,0 +1,307 @@
+# Settings screen: an existing password (login, old password, change email, deactivate, delete) is never
+# validated or filtered; only a new password (registration, change password) must follow the password rules.
+#
+# Accounts: [any] = whichever account is logged in, nothing is changed; [fresh] = the shared fresh account, kept between
+# runs (FreshAccountPool). Checks inside a scenario do not stop it: its last step reports every failed check.
+# Scenarios run alphabetically by title: the destructive delete scenario ("Your account ...") runs last of its Rule.
+
+@settings
+Feature: Settings screen
+
+  @settings_options
+  Rule: Settings options - Settings screen content and navigation to every option
+
+    # [any] iOS: the option texts are not readable by automation (warning); each option is opened instead.
+    @ui @smoke @functional
+    Scenario: Settings options - Every option is shown, opens its screen and back returns to settings
+      Given user is logged in and on settings screen
+      Then settings screen should display expected UI content
+      And Apple login option should be visible and tappable on iOS and absent on Android
+      And each settings option should open its screen and back should return to settings
+
+    # [any] Nothing is signed in: Facebook login is cancelled.
+    @functional
+    Scenario: Settings options - Facebook connect flow can be cancelled and left with back
+      Given user is logged in and on settings screen
+      When user taps the Facebook option on settings
+      Then Facebook auth flow should be displayed
+      When user cancels Facebook login
+      Then settings screen should be displayed again
+      And Android back from the Facebook login should return to settings
+
+    # [any] Android resumes from Recents.
+    @resilience @functional
+    Scenario: Settings options - Screen survives background, resume and rotation and back returns to menu and home
+      Given user is logged in and on settings screen
+      When app is sent to background
+      And app is brought to foreground
+      Then settings screen should be displayed
+      When device orientation is changed
+      Then settings screen should be displayed correctly
+      When user taps settings back button
+      Then menu should be displayed
+      When user taps menu back button
+      Then home screen should be displayed
+
+  @login_password
+  Rule: Login password - An existing password is never validated or filtered at login
+
+    @validation
+    Scenario: Login password - Password field keeps every character typed
+      Given user is on login screen
+      Then login password field should keep every character typed
+
+    # Each attempt uses a new unregistered email, so no account gets locked.
+    @validation
+    Scenario: Login password - Wrong login password with special characters shows server error not format validation
+      Given user is on login screen
+      When user logs in with a wrong password containing special characters and spaces
+      Then invalid credentials message should be displayed
+
+  @change_password
+  Rule: Change password - Old password is not validated; the new password must follow the password rules
+
+    # [any]
+    @ui @smoke
+    Scenario: Change password - Screen displays all expected UI content
+      Given user is logged in and on change password screen
+      Then change password screen should display expected UI content
+
+    # [any]
+    @validation
+    Scenario: Change password - Fields are masked and visibility toggles work
+      Given user is logged in and on change password screen
+      When user enters dummy values in old, new and confirm password fields
+      Then all change password fields should be masked
+      When user taps each change password visibility toggle
+      Then each change password field should show its value
+      When user taps each change password visibility toggle again
+      Then all change password fields should be masked
+
+    # [any]
+    @validation
+    Scenario: Change password - Old password field keeps every character typed
+      Given user is logged in and on change password screen
+      Then old password field should keep every character typed
+
+    # [any]
+    @validation
+    Scenario: Change password - Cannot be submitted with empty or partially filled fields
+      Given user is logged in and on change password screen
+      Then change password should not be submitted with empty fields
+      And change password should not be submitted with only old password
+      And change password should not be submitted without confirm password
+
+    # [any]
+    @validation
+    Scenario: Change password - Wrong old password is rejected and password stays unchanged
+      Given user is logged in and on change password screen
+      When user submits change password with a wrong old password
+      Then incorrect old password error should be displayed
+      And user should still be able to log in with the current password
+
+    # [fresh]
+    @validation @critical
+    Scenario: Change password - New password rules are enforced
+      Given a fresh account is registered and user is on change password screen
+      When user tries to change to each invalid new password
+        | case                      | password              |
+        | shorter than 8 characters | Ab1*xyz               |
+        | no upper case             | abcd123*              |
+        | no lower case             | ABCD123*              |
+        | no number                 | Abcdefg*              |
+        | no special character      | Abcdefg1              |
+        | contains email local part | {email_local_part}A1* |
+        | contains full email       | {email}A1             |
+        And user tries to change to the current password as new password
+        And user enters a non matching confirm password on change password
+      Then each invalid new password should be rejected with the password rule message
+      And same as current password message should be displayed
+      And password mismatch validation message should be displayed
+      And user should still be able to log in with the current password
+
+    # [fresh] {space} = a space (table cells trim surrounding whitespace).
+    @critical @functional
+    Scenario: Change password - Password with special characters can be set and used to log in again
+      Given a fresh account is registered and user is on change password screen
+      When user changes password and logs in again with each special character password
+        | password                    |
+        | Star*Pass1                  |
+        | Aa1=\\;"<>/                 |
+        | Aa1!@#$%^&()_+-             |
+        | Aa1.,?~[]{}\|:'`            |
+        | Space Pass 1*               |
+        | {space}Edge Pass1*{space}   |
+      Then every special character password should be accepted and work for login
+
+    # [fresh]
+    @critical @functional @slow_backend
+    Scenario: Change password - User can set a new password after logging in with a forgot password temporary password
+      Given a fresh account is registered and user is logged out
+      When user requests a password reset and logs in with the emailed temporary password
+      And user changes password from the temporary password to "Reset*Pass1"
+      Then user should be signed out and able to log in with "Reset*Pass1"
+
+  @change_email
+  Rule: Change email - The current password is not validated when changing email
+
+    # [any]
+    @ui @smoke
+    Scenario: Change email - Screen displays all expected UI content
+      Given user is logged in and on change email screen
+      Then change email screen should display expected UI content
+
+    # [any]
+    @validation
+    Scenario: Change email - Invalid, empty and current email are rejected
+      Given user is logged in and on change email screen
+      When user enters an invalid new email
+      Then change email invalid email message should be displayed
+      When user leaves new email empty and enters a password
+      Then change email should not be submitted
+      When user submits change email with the current email as new email
+      Then same as current email message should be displayed
+      And current email should be unchanged
+
+    # [any]
+    @validation
+    Scenario: Change email - Confirm password field keeps every character typed
+      Given user is logged in and on change email screen
+      Then change email confirm password field should keep every character typed
+
+    # [fresh] Known Android defect: a wrong password forces a logout.
+    @validation
+    Scenario: Change email - Already registered email and wrong password are rejected
+      Given a fresh account is registered and user is on change email screen
+      When user submits change email with an already registered email
+      Then change email already registered error should be displayed
+      When user submits change email with a valid new email and a wrong current password
+      Then change email incorrect password error should be displayed
+      And current email should be unchanged
+
+    # [fresh]
+    @critical @functional @slow_backend
+    Scenario: Change email - Email can be changed with a current password containing special characters
+      Given a fresh account is registered and user is on change email screen
+      When user changes email to a new address with the current password
+      Then change email success should be displayed
+      And verify email should be received on the new email and its link should open
+      And email change alert should be received on the old email
+      And change email screen should show the new email as current email
+      When user logs out and logs in with the new email and the current password
+      Then login with the old email should fail
+
+  @deactivate_account
+  Rule: Deactivate account - The account password is not validated when deactivating
+
+    # [any]
+    @ui @smoke
+    Scenario: Deactivate account - Screen displays all expected UI content
+      Given user is logged in and on deactivate account screen
+      Then deactivate account screen should display expected UI content
+
+    # [any] iOS: the show-password toggle is not tapped (automation limitation, warning).
+    @validation
+    Scenario: Deactivate account - Password field keeps every character, toggles visibility and blocks an empty password
+      Given user is logged in and on deactivate account screen
+      Then deactivate password field should keep every character typed
+      And deactivate password visibility toggle should show and mask the password
+      And deactivate should not continue with an empty password
+
+    # [any] One wrong attempt only: ~3 failed password checks lock the account for 5 minutes.
+    @validation
+    Scenario: Deactivate account - Wrong passwords are rejected by the server without format validation
+      Given user is logged in and on deactivate account screen
+      When user submits deactivate with each wrong password
+        | password           |
+        | {space}a b~{space} |
+      Then each wrong deactivate password should show the incorrect password error
+      And deactivate account screen should still be displayed
+
+    # [fresh]
+    @functional
+    Scenario: Deactivate account - Cancelling on the confirmation page or the alert keeps the account active
+      Given a fresh account is registered and user is on deactivate account screen
+      When user submits deactivate with the current password
+      Then deactivate confirmation page should display expected content
+      When user taps Cancel on deactivate confirmation page
+      Then settings screen should be displayed
+      When user opens deactivate account, submits the current password and taps Deactivate my account
+      Then deactivate alert should display expected content
+      When user taps Cancel on deactivate alert
+      Then deactivate alert should close without logging out
+      And the account should still be active at the next login
+
+    # [fresh] Known iOS defect (fix pending): a correct password with spaces is rejected; warning + control password.
+    @critical @functional
+    Scenario: Deactivate account - Account can be deactivated with a special character password and reactivated
+      Given a fresh account with password "{space}Shop Pass1*~{space}" is on deactivate account screen
+      When user deactivates the account with the current password
+      Then user should be logged out to the login screen
+      When user tries to register again with the deactivated account email
+      Then registration should be rejected as already registered
+      When user logs in to the deactivated account with a wrong password
+      Then login should be rejected without opening the reactivate screen
+      When user logs in with the deactivated account
+      Then reactivate screen should display expected content
+      When user taps Reactivate without ticking the terms checkbox
+      Then reactivate screen should still be displayed
+      When user leaves the reactivate screen using back
+      Then login screen should be displayed
+      When user logs in with the deactivated account
+      Then reactivate screen should be displayed
+      When user ticks the terms checkbox and taps Reactivate
+      Then user should be logged in on the home screen
+
+  @delete_account
+  Rule: Delete account - The account password is not validated when deleting
+
+    # [any]
+    @ui @smoke
+    Scenario: Delete account - Screen displays all expected UI content
+      Given user is logged in and on delete account screen
+      Then delete account screen should display expected UI content
+
+    # [any] iOS: the show-password toggle is not tapped (automation limitation, warning).
+    @validation
+    Scenario: Delete account - Password field keeps every character, toggles visibility and blocks an empty password
+      Given user is logged in and on delete account screen
+      Then delete password field should keep every character typed
+      And delete password visibility toggle should show and mask the password
+      And delete should not continue with an empty password
+
+    # [any] One wrong attempt only: ~3 failed password checks lock the account for 5 minutes.
+    @validation
+    Scenario: Delete account - Wrong passwords are rejected by the server without format validation
+      Given user is logged in and on delete account screen
+      When user submits delete with each wrong password
+        | password           |
+        | {space}a b~{space} |
+      Then each wrong delete password should show the incorrect password error
+      And delete account screen should still be displayed
+
+    # [fresh]
+    @functional
+    Scenario: Delete account - Cancelling on the confirmation page or the alert keeps the account
+      Given a fresh account is registered and user is on delete account screen
+      When user submits delete with the current password
+      Then delete confirmation page should display expected content
+      When user taps Cancel on delete confirmation page
+      Then settings screen should be displayed
+      When user opens delete account, submits the current password and taps Delete my account
+      Then delete alert should display expected content
+      When user taps Cancel on delete alert
+      Then delete alert should close without logging out
+      And the account should still be active at the next login
+
+    # [fresh] Runs last of this Rule (title order). The email is registered again with the same password and becomes the
+    # kept fresh account. Known iOS defect (fix pending): a correct password with spaces is rejected; warning + control.
+    @critical @functional
+    Scenario: Delete account - Your account with a special character password is deleted permanently and its email can be registered again
+      Given a fresh account with password "{space}Shop Pass1*~{space}" is on delete account screen
+      When user deletes the account with the current password
+      Then user should be logged out to the welcome screen
+      When user logs in with the deleted account
+      Then login should be rejected as invalid credentials
+      When user registers again with the deleted account email
+      Then the deleted email should be registered as a new account

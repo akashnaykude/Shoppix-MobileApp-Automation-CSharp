@@ -12,7 +12,10 @@ public static class Waits
 {
     private static WebDriverWait NewWait(AppiumDriver driver, double timeoutSeconds)
     {
-        return new WebDriverWait(driver, TimeSpan.FromSeconds(timeoutSeconds));
+        var wait = new WebDriverWait(driver, TimeSpan.FromSeconds(timeoutSeconds));
+        // Elements go stale while a screen animates in (e.g. Android Settings); keep polling instead of failing fast.
+        wait.IgnoreExceptionTypes(typeof(NotFoundException), typeof(StaleElementReferenceException));
+        return wait;
     }
 
     /// <summary>presence_of_element_located</summary>

@@ -17,6 +17,16 @@ public sealed class RegistrationPageIos : RegistrationPage
     {
     }
 
+    private static readonly System.Text.RegularExpressions.Regex VisibleStaticText =
+        new("<XCUIElementTypeStaticText\\b[^>]*visible=\"true\"[^>]*>", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    private static readonly System.Text.RegularExpressions.Regex Label =
+        new("\\blabel=\"([^\"]*)\"", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    // iOS page sources keep hidden copies of earlier messages: only visible texts count.
+    protected override string ValidationTextLower() => string.Join("\n", VisibleStaticText.Matches(PageSource())
+        .Select(m => System.Net.WebUtility.HtmlDecode(Label.Match(m.Value).Groups[1].Value))).ToLowerInvariant();
+
     protected override By Logo => AppiumBy.AccessibilityId("shoppix_logo_auth");
 
     protected override By Heading => AppiumBy.XPath(
