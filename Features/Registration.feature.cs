@@ -107,7 +107,7 @@ namespace Shoppix.MobileApp.Automation.Features
         
         private static global::Reqnroll.Formatters.RuntimeSupport.FeatureLevelCucumberMessages InitializeCucumberMessages()
         {
-            return new global::Reqnroll.Formatters.RuntimeSupport.FeatureLevelCucumberMessages("Features/Registration.feature.ndjson", 22);
+            return new global::Reqnroll.Formatters.RuntimeSupport.FeatureLevelCucumberMessages("Features/Registration.feature.ndjson", 24);
         }
         
         [global::NUnit.Framework.TestAttribute()]
@@ -512,18 +512,20 @@ namespace Shoppix.MobileApp.Automation.Features
         }
         
         [global::NUnit.Framework.TestAttribute()]
-        [global::NUnit.Framework.DescriptionAttribute("User can enter referral code")]
-        [global::NUnit.Framework.CategoryAttribute("functional")]
-        public async global::System.Threading.Tasks.Task UserCanEnterReferralCode()
+        [global::NUnit.Framework.DescriptionAttribute("Create password rules are enforced and special character passwords are accepted")]
+        [global::NUnit.Framework.CategoryAttribute("validation")]
+        [global::NUnit.Framework.CategoryAttribute("critical")]
+        public async global::System.Threading.Tasks.Task CreatePasswordRulesAreEnforcedAndSpecialCharacterPasswordsAreAccepted()
         {
             string[] tagsOfScenario = new string[] {
-                    "functional"};
+                    "validation",
+                    "critical"};
             global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
             string pickleIndex = "9";
-            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("User can enter referral code", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
+            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Create password rules are enforced and special character passwords are accepted", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
             string[] tagsOfRule = ((string[])(null));
             global::Reqnroll.RuleInfo ruleInfo = null;
-#line 92
+#line 93
   this.ScenarioInitialize(scenarioInfo, ruleInfo);
 #line hidden
             if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
@@ -533,13 +535,144 @@ namespace Shoppix.MobileApp.Automation.Features
             else
             {
                 await this.ScenarioStartAsync();
-#line 93
+#line 94
     await testRunner.GivenAsync("user is on registration screen", ((string)(null)), ((global::Reqnroll.Table)(null)), "Given ");
 #line hidden
-#line 94
+                global::Reqnroll.Table table1 = new global::Reqnroll.Table(new string[] {
+                            "case",
+                            "password",
+                            "expected"});
+                table1.AddRow(new string[] {
+                            "shorter than 8 characters",
+                            "Ab1*xyz",
+                            "rejected"});
+                table1.AddRow(new string[] {
+                            "no upper case",
+                            "abcd123*",
+                            "rejected"});
+                table1.AddRow(new string[] {
+                            "no lower case",
+                            "ABCD123*",
+                            "rejected"});
+                table1.AddRow(new string[] {
+                            "no number",
+                            "Abcdefg*",
+                            "rejected"});
+                table1.AddRow(new string[] {
+                            "no special character",
+                            "Abcdefg1",
+                            "rejected"});
+                table1.AddRow(new string[] {
+                            "contains email local part",
+                            "{email_local_part}A1*",
+                            "rejected"});
+                table1.AddRow(new string[] {
+                            "contains full email",
+                            "{email}A1",
+                            "rejected"});
+                table1.AddRow(new string[] {
+                            "asterisk",
+                            "Star*Pass1",
+                            "accepted"});
+                table1.AddRow(new string[] {
+                            "symbols = \\ ; \" < > /",
+                            "Aa1=\\;\"<>/",
+                            "accepted"});
+                table1.AddRow(new string[] {
+                            "symbols ! @ # $ % ^ & ( )",
+                            "Aa1!@#$%^&()_+-",
+                            "accepted"});
+                table1.AddRow(new string[] {
+                            "symbols . , ? ~ [ ] { } |",
+                            "Aa1.,?~[]{}|:\'`",
+                            "accepted"});
+                table1.AddRow(new string[] {
+                            "spaces inside",
+                            "Space Pass 1*",
+                            "accepted"});
+                table1.AddRow(new string[] {
+                            "leading/trailing spaces",
+                            "{space}Edge Pass1*{space}",
+                            "accepted"});
+#line 95
+    await testRunner.WhenAsync("user checks each create password without submitting", ((string)(null)), table1, "When ");
+#line hidden
+#line 110
+    await testRunner.ThenAsync("each create password should get the expected validation result", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
+#line hidden
+            }
+            await this.ScenarioCleanupAsync();
+        }
+        
+        [global::NUnit.Framework.TestAttribute()]
+        [global::NUnit.Framework.DescriptionAttribute("Account registered with a special character and spaces password can log in again")]
+        [global::NUnit.Framework.CategoryAttribute("critical")]
+        [global::NUnit.Framework.CategoryAttribute("functional")]
+        public async global::System.Threading.Tasks.Task AccountRegisteredWithASpecialCharacterAndSpacesPasswordCanLogInAgain()
+        {
+            string[] tagsOfScenario = new string[] {
+                    "critical",
+                    "functional"};
+            global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
+            string pickleIndex = "10";
+            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Account registered with a special character and spaces password can log in again", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
+            string[] tagsOfRule = ((string[])(null));
+            global::Reqnroll.RuleInfo ruleInfo = null;
+#line 114
+  this.ScenarioInitialize(scenarioInfo, ruleInfo);
+#line hidden
+            if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
+            {
+                await testRunner.SkipScenarioAsync();
+            }
+            else
+            {
+                await this.ScenarioStartAsync();
+#line 115
+    await testRunner.WhenAsync("user registers a new account with password \"{space}Reg Pass1*~{space}\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
+#line hidden
+#line 116
+    await testRunner.ThenAsync("the new account should reach the home screen", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
+#line hidden
+#line 117
+    await testRunner.WhenAsync("user signs out and logs in with the registered password", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
+#line hidden
+#line 118
+    await testRunner.ThenAsync("user should be logged in on the home screen with the registered password", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
+#line hidden
+            }
+            await this.ScenarioCleanupAsync();
+        }
+        
+        [global::NUnit.Framework.TestAttribute()]
+        [global::NUnit.Framework.DescriptionAttribute("User can enter referral code")]
+        [global::NUnit.Framework.CategoryAttribute("functional")]
+        public async global::System.Threading.Tasks.Task UserCanEnterReferralCode()
+        {
+            string[] tagsOfScenario = new string[] {
+                    "functional"};
+            global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
+            string pickleIndex = "11";
+            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("User can enter referral code", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
+            string[] tagsOfRule = ((string[])(null));
+            global::Reqnroll.RuleInfo ruleInfo = null;
+#line 122
+  this.ScenarioInitialize(scenarioInfo, ruleInfo);
+#line hidden
+            if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
+            {
+                await testRunner.SkipScenarioAsync();
+            }
+            else
+            {
+                await this.ScenarioStartAsync();
+#line 123
+    await testRunner.GivenAsync("user is on registration screen", ((string)(null)), ((global::Reqnroll.Table)(null)), "Given ");
+#line hidden
+#line 124
     await testRunner.WhenAsync("user enters referral code", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
 #line hidden
-#line 95
+#line 125
     await testRunner.ThenAsync("referral code input should show entered value", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
 #line hidden
             }
@@ -554,11 +687,11 @@ namespace Shoppix.MobileApp.Automation.Features
             string[] tagsOfScenario = new string[] {
                     "functional"};
             global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
-            string pickleIndex = "10";
+            string pickleIndex = "12";
             global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Age confirmation checkbox can be selected and deselected", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
             string[] tagsOfRule = ((string[])(null));
             global::Reqnroll.RuleInfo ruleInfo = null;
-#line 98
+#line 128
   this.ScenarioInitialize(scenarioInfo, ruleInfo);
 #line hidden
             if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
@@ -568,19 +701,19 @@ namespace Shoppix.MobileApp.Automation.Features
             else
             {
                 await this.ScenarioStartAsync();
-#line 99
+#line 129
     await testRunner.GivenAsync("user is on registration screen", ((string)(null)), ((global::Reqnroll.Table)(null)), "Given ");
 #line hidden
-#line 100
+#line 130
     await testRunner.WhenAsync("user taps age confirmation checkbox", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
 #line hidden
-#line 101
+#line 131
     await testRunner.ThenAsync("age confirmation checkbox should be selected", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
 #line hidden
-#line 102
+#line 132
     await testRunner.WhenAsync("user taps age confirmation checkbox again", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
 #line hidden
-#line 103
+#line 133
     await testRunner.ThenAsync("age confirmation checkbox should be deselected", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
 #line hidden
             }
@@ -595,11 +728,11 @@ namespace Shoppix.MobileApp.Automation.Features
             string[] tagsOfScenario = new string[] {
                     "functional"};
             global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
-            string pickleIndex = "11";
+            string pickleIndex = "13";
             global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Terms and Conditions link opens correctly", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
             string[] tagsOfRule = ((string[])(null));
             global::Reqnroll.RuleInfo ruleInfo = null;
-#line 107
+#line 137
   this.ScenarioInitialize(scenarioInfo, ruleInfo);
 #line hidden
             if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
@@ -609,13 +742,13 @@ namespace Shoppix.MobileApp.Automation.Features
             else
             {
                 await this.ScenarioStartAsync();
-#line 108
+#line 138
     await testRunner.GivenAsync("user is on registration screen", ((string)(null)), ((global::Reqnroll.Table)(null)), "Given ");
 #line hidden
-#line 109
+#line 139
     await testRunner.WhenAsync("user taps terms and conditions link", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
 #line hidden
-#line 110
+#line 140
     await testRunner.ThenAsync("terms and conditions screen should be displayed", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
 #line hidden
             }
@@ -630,11 +763,11 @@ namespace Shoppix.MobileApp.Automation.Features
             string[] tagsOfScenario = new string[] {
                     "functional"};
             global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
-            string pickleIndex = "12";
+            string pickleIndex = "14";
             global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Privacy Policy link opens correctly", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
             string[] tagsOfRule = ((string[])(null));
             global::Reqnroll.RuleInfo ruleInfo = null;
-#line 113
+#line 143
   this.ScenarioInitialize(scenarioInfo, ruleInfo);
 #line hidden
             if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
@@ -644,13 +777,13 @@ namespace Shoppix.MobileApp.Automation.Features
             else
             {
                 await this.ScenarioStartAsync();
-#line 114
+#line 144
     await testRunner.GivenAsync("user is on registration screen", ((string)(null)), ((global::Reqnroll.Table)(null)), "Given ");
 #line hidden
-#line 115
+#line 145
     await testRunner.WhenAsync("user taps privacy policy link", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
 #line hidden
-#line 116
+#line 146
     await testRunner.ThenAsync("privacy policy screen should be displayed", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
 #line hidden
             }
@@ -667,11 +800,11 @@ namespace Shoppix.MobileApp.Automation.Features
                     "critical",
                     "functional"};
             global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
-            string pickleIndex = "13";
+            string pickleIndex = "15";
             global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("User can continue with valid registration data", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
             string[] tagsOfRule = ((string[])(null));
             global::Reqnroll.RuleInfo ruleInfo = null;
-#line 120
+#line 150
   this.ScenarioInitialize(scenarioInfo, ruleInfo);
 #line hidden
             if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
@@ -681,25 +814,25 @@ namespace Shoppix.MobileApp.Automation.Features
             else
             {
                 await this.ScenarioStartAsync();
-#line 121
+#line 151
     await testRunner.GivenAsync("user is on registration screen", ((string)(null)), ((global::Reqnroll.Table)(null)), "Given ");
 #line hidden
-#line 122
+#line 152
     await testRunner.WhenAsync("user enters valid email address", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
 #line hidden
-#line 123
+#line 153
     await testRunner.AndAsync("user enters valid create password", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
 #line hidden
-#line 124
+#line 154
     await testRunner.AndAsync("user enters matching confirm password", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
 #line hidden
-#line 125
+#line 155
     await testRunner.AndAsync("user taps age confirmation checkbox", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
 #line hidden
-#line 126
+#line 156
     await testRunner.AndAsync("user taps continue button", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
 #line hidden
-#line 127
+#line 157
     await testRunner.ThenAsync("user should proceed to next registration step", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
 #line hidden
             }
@@ -714,147 +847,8 @@ namespace Shoppix.MobileApp.Automation.Features
             string[] tagsOfScenario = new string[] {
                     "functional"};
             global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
-            string pickleIndex = "14";
-            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Registration shows already registered email alert", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
-            string[] tagsOfRule = ((string[])(null));
-            global::Reqnroll.RuleInfo ruleInfo = null;
-#line 130
-  this.ScenarioInitialize(scenarioInfo, ruleInfo);
-#line hidden
-            if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
-            {
-                await testRunner.SkipScenarioAsync();
-            }
-            else
-            {
-                await this.ScenarioStartAsync();
-#line 131
-    await testRunner.GivenAsync("user is on registration screen", ((string)(null)), ((global::Reqnroll.Table)(null)), "Given ");
-#line hidden
-#line 132
-    await testRunner.WhenAsync("user enters already registered email address", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
-#line hidden
-#line 133
-    await testRunner.AndAsync("user enters valid create password", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
-#line hidden
-#line 134
-    await testRunner.AndAsync("user enters matching confirm password", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
-#line hidden
-#line 135
-    await testRunner.AndAsync("user taps age confirmation checkbox", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
-#line hidden
-#line 136
-    await testRunner.AndAsync("user taps continue button", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
-#line hidden
-#line 137
-    await testRunner.ThenAsync("already registered alert should be displayed", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
-#line hidden
-#line 138
-    await testRunner.WhenAsync("user taps already registered alert OK button", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
-#line hidden
-            }
-            await this.ScenarioCleanupAsync();
-        }
-        
-        [global::NUnit.Framework.TestAttribute()]
-        [global::NUnit.Framework.DescriptionAttribute("User can open and cancel Facebook registration flow")]
-        [global::NUnit.Framework.CategoryAttribute("functional")]
-        public async global::System.Threading.Tasks.Task UserCanOpenAndCancelFacebookRegistrationFlow()
-        {
-            string[] tagsOfScenario = new string[] {
-                    "functional"};
-            global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
-            string pickleIndex = "15";
-            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("User can open and cancel Facebook registration flow", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
-            string[] tagsOfRule = ((string[])(null));
-            global::Reqnroll.RuleInfo ruleInfo = null;
-#line 142
-  this.ScenarioInitialize(scenarioInfo, ruleInfo);
-#line hidden
-            if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
-            {
-                await testRunner.SkipScenarioAsync();
-            }
-            else
-            {
-                await this.ScenarioStartAsync();
-#line 143
-    await testRunner.GivenAsync("user is on registration screen", ((string)(null)), ((global::Reqnroll.Table)(null)), "Given ");
-#line hidden
-#line 144
-    await testRunner.WhenAsync("user taps Facebook registration button", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
-#line hidden
-#line 145
-    await testRunner.ThenAsync("Facebook auth flow should be displayed", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
-#line hidden
-#line 146
-    await testRunner.WhenAsync("user cancels Facebook registration", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
-#line hidden
-#line 147
-    await testRunner.ThenAsync("registration screen should be displayed", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
-#line hidden
-            }
-            await this.ScenarioCleanupAsync();
-        }
-        
-        [global::NUnit.Framework.TestAttribute()]
-        [global::NUnit.Framework.DescriptionAttribute("Registration screen remains stable after background, resume and orientation chang" +
-            "e")]
-        [global::NUnit.Framework.CategoryAttribute("resilience")]
-        public async global::System.Threading.Tasks.Task RegistrationScreenRemainsStableAfterBackgroundResumeAndOrientationChange()
-        {
-            string[] tagsOfScenario = new string[] {
-                    "resilience"};
-            global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
             string pickleIndex = "16";
-            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Registration screen remains stable after background, resume and orientation chang" +
-                    "e", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
-            string[] tagsOfRule = ((string[])(null));
-            global::Reqnroll.RuleInfo ruleInfo = null;
-#line 151
-  this.ScenarioInitialize(scenarioInfo, ruleInfo);
-#line hidden
-            if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
-            {
-                await testRunner.SkipScenarioAsync();
-            }
-            else
-            {
-                await this.ScenarioStartAsync();
-#line 152
-    await testRunner.GivenAsync("user is on registration screen", ((string)(null)), ((global::Reqnroll.Table)(null)), "Given ");
-#line hidden
-#line 153
-    await testRunner.WhenAsync("app is sent to background", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
-#line hidden
-#line 154
-    await testRunner.AndAsync("app is brought to foreground", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
-#line hidden
-#line 155
-    await testRunner.ThenAsync("registration screen should be displayed", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
-#line hidden
-#line 156
-    await testRunner.WhenAsync("device orientation is changed", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
-#line hidden
-#line 157
-    await testRunner.ThenAsync("registration screen should be displayed correctly", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
-#line hidden
-            }
-            await this.ScenarioCleanupAsync();
-        }
-        
-        [global::NUnit.Framework.TestAttribute()]
-        [global::NUnit.Framework.DescriptionAttribute("Registration screen back press behavior is handled correctly")]
-        [global::NUnit.Framework.CategoryAttribute("android")]
-        [global::NUnit.Framework.CategoryAttribute("resilience")]
-        public async global::System.Threading.Tasks.Task RegistrationScreenBackPressBehaviorIsHandledCorrectly()
-        {
-            string[] tagsOfScenario = new string[] {
-                    "android",
-                    "resilience"};
-            global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
-            string pickleIndex = "17";
-            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Registration screen back press behavior is handled correctly", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
+            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Registration shows already registered email alert", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
             string[] tagsOfRule = ((string[])(null));
             global::Reqnroll.RuleInfo ruleInfo = null;
 #line 160
@@ -871,57 +865,40 @@ namespace Shoppix.MobileApp.Automation.Features
     await testRunner.GivenAsync("user is on registration screen", ((string)(null)), ((global::Reqnroll.Table)(null)), "Given ");
 #line hidden
 #line 162
-    await testRunner.WhenAsync("user presses Android back", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
+    await testRunner.WhenAsync("user enters already registered email address", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
 #line hidden
 #line 163
-    await testRunner.ThenAsync("user should be navigated as per expected back behavior", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
+    await testRunner.AndAsync("user enters valid create password", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
 #line hidden
-            }
-            await this.ScenarioCleanupAsync();
-        }
-        
-        [global::NUnit.Framework.TestAttribute()]
-        [global::NUnit.Framework.DescriptionAttribute("Registration screen elements are accessible")]
-        [global::NUnit.Framework.CategoryAttribute("accessibility")]
-        public async global::System.Threading.Tasks.Task RegistrationScreenElementsAreAccessible()
-        {
-            string[] tagsOfScenario = new string[] {
-                    "accessibility"};
-            global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
-            string pickleIndex = "18";
-            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Registration screen elements are accessible", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
-            string[] tagsOfRule = ((string[])(null));
-            global::Reqnroll.RuleInfo ruleInfo = null;
+#line 164
+    await testRunner.AndAsync("user enters matching confirm password", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
+#line hidden
+#line 165
+    await testRunner.AndAsync("user taps age confirmation checkbox", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
+#line hidden
+#line 166
+    await testRunner.AndAsync("user taps continue button", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
+#line hidden
 #line 167
-  this.ScenarioInitialize(scenarioInfo, ruleInfo);
+    await testRunner.ThenAsync("already registered alert should be displayed", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
 #line hidden
-            if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
-            {
-                await testRunner.SkipScenarioAsync();
-            }
-            else
-            {
-                await this.ScenarioStartAsync();
 #line 168
-    await testRunner.GivenAsync("user is on registration screen", ((string)(null)), ((global::Reqnroll.Table)(null)), "Given ");
-#line hidden
-#line 169
-    await testRunner.ThenAsync("all visible elements should have accessibility labels", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
+    await testRunner.WhenAsync("user taps already registered alert OK button", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
 #line hidden
             }
             await this.ScenarioCleanupAsync();
         }
         
         [global::NUnit.Framework.TestAttribute()]
-        [global::NUnit.Framework.DescriptionAttribute("Registration screen renders correctly across screen sizes")]
-        [global::NUnit.Framework.CategoryAttribute("ui")]
-        public async global::System.Threading.Tasks.Task RegistrationScreenRendersCorrectlyAcrossScreenSizes()
+        [global::NUnit.Framework.DescriptionAttribute("User can open and cancel Facebook registration flow")]
+        [global::NUnit.Framework.CategoryAttribute("functional")]
+        public async global::System.Threading.Tasks.Task UserCanOpenAndCancelFacebookRegistrationFlow()
         {
             string[] tagsOfScenario = new string[] {
-                    "ui"};
+                    "functional"};
             global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
-            string pickleIndex = "19";
-            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Registration screen renders correctly across screen sizes", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
+            string pickleIndex = "17";
+            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("User can open and cancel Facebook registration flow", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
             string[] tagsOfRule = ((string[])(null));
             global::Reqnroll.RuleInfo ruleInfo = null;
 #line 172
@@ -938,9 +915,165 @@ namespace Shoppix.MobileApp.Automation.Features
     await testRunner.GivenAsync("user is on registration screen", ((string)(null)), ((global::Reqnroll.Table)(null)), "Given ");
 #line hidden
 #line 174
-    await testRunner.ThenAsync("registration screen should render correctly on small screen device", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
+    await testRunner.WhenAsync("user taps Facebook registration button", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
 #line hidden
 #line 175
+    await testRunner.ThenAsync("Facebook auth flow should be displayed", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
+#line hidden
+#line 176
+    await testRunner.WhenAsync("user cancels Facebook registration", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
+#line hidden
+#line 177
+    await testRunner.ThenAsync("registration screen should be displayed", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
+#line hidden
+            }
+            await this.ScenarioCleanupAsync();
+        }
+        
+        [global::NUnit.Framework.TestAttribute()]
+        [global::NUnit.Framework.DescriptionAttribute("Registration screen remains stable after background, resume and orientation chang" +
+            "e")]
+        [global::NUnit.Framework.CategoryAttribute("resilience")]
+        public async global::System.Threading.Tasks.Task RegistrationScreenRemainsStableAfterBackgroundResumeAndOrientationChange()
+        {
+            string[] tagsOfScenario = new string[] {
+                    "resilience"};
+            global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
+            string pickleIndex = "18";
+            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Registration screen remains stable after background, resume and orientation chang" +
+                    "e", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
+            string[] tagsOfRule = ((string[])(null));
+            global::Reqnroll.RuleInfo ruleInfo = null;
+#line 181
+  this.ScenarioInitialize(scenarioInfo, ruleInfo);
+#line hidden
+            if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
+            {
+                await testRunner.SkipScenarioAsync();
+            }
+            else
+            {
+                await this.ScenarioStartAsync();
+#line 182
+    await testRunner.GivenAsync("user is on registration screen", ((string)(null)), ((global::Reqnroll.Table)(null)), "Given ");
+#line hidden
+#line 183
+    await testRunner.WhenAsync("app is sent to background", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
+#line hidden
+#line 184
+    await testRunner.AndAsync("app is brought to foreground", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
+#line hidden
+#line 185
+    await testRunner.ThenAsync("registration screen should be displayed", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
+#line hidden
+#line 186
+    await testRunner.WhenAsync("device orientation is changed", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
+#line hidden
+#line 187
+    await testRunner.ThenAsync("registration screen should be displayed correctly", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
+#line hidden
+            }
+            await this.ScenarioCleanupAsync();
+        }
+        
+        [global::NUnit.Framework.TestAttribute()]
+        [global::NUnit.Framework.DescriptionAttribute("Registration screen back press behavior is handled correctly")]
+        [global::NUnit.Framework.CategoryAttribute("android")]
+        [global::NUnit.Framework.CategoryAttribute("resilience")]
+        public async global::System.Threading.Tasks.Task RegistrationScreenBackPressBehaviorIsHandledCorrectly()
+        {
+            string[] tagsOfScenario = new string[] {
+                    "android",
+                    "resilience"};
+            global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
+            string pickleIndex = "19";
+            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Registration screen back press behavior is handled correctly", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
+            string[] tagsOfRule = ((string[])(null));
+            global::Reqnroll.RuleInfo ruleInfo = null;
+#line 190
+  this.ScenarioInitialize(scenarioInfo, ruleInfo);
+#line hidden
+            if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
+            {
+                await testRunner.SkipScenarioAsync();
+            }
+            else
+            {
+                await this.ScenarioStartAsync();
+#line 191
+    await testRunner.GivenAsync("user is on registration screen", ((string)(null)), ((global::Reqnroll.Table)(null)), "Given ");
+#line hidden
+#line 192
+    await testRunner.WhenAsync("user presses Android back", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
+#line hidden
+#line 193
+    await testRunner.ThenAsync("user should be navigated as per expected back behavior", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
+#line hidden
+            }
+            await this.ScenarioCleanupAsync();
+        }
+        
+        [global::NUnit.Framework.TestAttribute()]
+        [global::NUnit.Framework.DescriptionAttribute("Registration screen elements are accessible")]
+        [global::NUnit.Framework.CategoryAttribute("accessibility")]
+        public async global::System.Threading.Tasks.Task RegistrationScreenElementsAreAccessible()
+        {
+            string[] tagsOfScenario = new string[] {
+                    "accessibility"};
+            global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
+            string pickleIndex = "20";
+            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Registration screen elements are accessible", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
+            string[] tagsOfRule = ((string[])(null));
+            global::Reqnroll.RuleInfo ruleInfo = null;
+#line 197
+  this.ScenarioInitialize(scenarioInfo, ruleInfo);
+#line hidden
+            if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
+            {
+                await testRunner.SkipScenarioAsync();
+            }
+            else
+            {
+                await this.ScenarioStartAsync();
+#line 198
+    await testRunner.GivenAsync("user is on registration screen", ((string)(null)), ((global::Reqnroll.Table)(null)), "Given ");
+#line hidden
+#line 199
+    await testRunner.ThenAsync("all visible elements should have accessibility labels", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
+#line hidden
+            }
+            await this.ScenarioCleanupAsync();
+        }
+        
+        [global::NUnit.Framework.TestAttribute()]
+        [global::NUnit.Framework.DescriptionAttribute("Registration screen renders correctly across screen sizes")]
+        [global::NUnit.Framework.CategoryAttribute("ui")]
+        public async global::System.Threading.Tasks.Task RegistrationScreenRendersCorrectlyAcrossScreenSizes()
+        {
+            string[] tagsOfScenario = new string[] {
+                    "ui"};
+            global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
+            string pickleIndex = "21";
+            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Registration screen renders correctly across screen sizes", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
+            string[] tagsOfRule = ((string[])(null));
+            global::Reqnroll.RuleInfo ruleInfo = null;
+#line 202
+  this.ScenarioInitialize(scenarioInfo, ruleInfo);
+#line hidden
+            if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
+            {
+                await testRunner.SkipScenarioAsync();
+            }
+            else
+            {
+                await this.ScenarioStartAsync();
+#line 203
+    await testRunner.GivenAsync("user is on registration screen", ((string)(null)), ((global::Reqnroll.Table)(null)), "Given ");
+#line hidden
+#line 204
+    await testRunner.ThenAsync("registration screen should render correctly on small screen device", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
+#line hidden
+#line 205
     await testRunner.AndAsync("registration screen should render correctly on large screen device", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
 #line hidden
             }

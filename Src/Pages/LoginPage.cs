@@ -2,6 +2,7 @@ using System.Diagnostics;
 using OpenQA.Selenium;
 using OpenQA.Selenium.Appium;
 using OpenQA.Selenium.Appium.Android;
+using Shoppix.MobileApp.Automation.Support;
 
 namespace Shoppix.MobileApp.Automation.Pages;
 
@@ -117,6 +118,9 @@ public abstract class LoginPage : BasePage
         element.SendKeys(password);
     }
 
+    /// <summary>Types the password and verifies the field keeps it exactly (value read back: <see cref="BasePage.LastTypedValue"/>).</summary>
+    public bool TypePasswordVerified(string password) => TypeVerified(PasswordInput, password);
+
     public void ResetForm()
     {
         try
@@ -195,6 +199,36 @@ public abstract class LoginPage : BasePage
         EnterEmail(email);
         EnterPassword(password);
         TapLogin();
+    }
+
+    /// <summary>
+    /// Logs in after verifying both fields hold exactly the typed values, so a field that silently
+    /// drops characters is reported instead of surfacing as a server login error.
+    /// Returns false when the password field did not keep the typed value.
+    /// </summary>
+    public bool LoginWithVerifiedCredentials(string email, string password)
+    {
+        TypeVerified(EmailInput, email);
+        var passwordKept = TypeVerified(PasswordInput, password);
+        if (TestHost.Platform == MobilePlatform.Ios)
+        {
+            // The layout scrolls the Login button above the iOS keyboard; dismissing the keyboard first
+            // presses "done", which already submits and makes the following button lookup wait in vain.
+            try
+            {
+                FindClickable(LoginContainer, 3).Click();
+            }
+            catch
+            {
+                TapLogin();
+            }
+        }
+        else
+        {
+            TapLogin();
+        }
+
+        return passwordKept;
     }
 
     public virtual (string Title, string Message) GetInvalidAlert(IReadOnlyList<string> allowedMessages, double timeout = 15)
@@ -381,6 +415,9 @@ public abstract class LoginPage : BasePage
     public void TapForgotPassword() => FindClickable(ForgotPassword, 8).Click();
 
     public virtual void TapFacebookLogin() => FindClickable(FacebookLogin, 8).Click();
+
+    /// <summary>Leaves the login screen for the welcome screen (Android: back).</summary>
+    public virtual void OpenWelcome() => SafeBack();
 
     public void TapSignUp()
     {

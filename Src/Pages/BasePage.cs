@@ -67,6 +67,56 @@ public abstract class BasePage
 
     protected string PageSourceLower() => PageSource().ToLowerInvariant();
 
+    protected bool KeyboardShown()
+    {
+        try
+        {
+            return Driver.IsKeyboardShown();
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// iOS: true (with the button) when the keyboard is up and the enabled button sits above it, so it can be
+    /// tapped without hiding the keyboard first (hide_keyboard presses "done", which may submit the form).
+    /// </summary>
+    protected bool IosButtonAboveKeyboard(By locator, out IWebElement button)
+    {
+        button = null!;
+        try
+        {
+            var keyboards = Driver.FindElements(new ByIosNSPredicate("type == 'XCUIElementTypeKeyboard'"));
+            var buttons = Driver.FindElements(locator);
+            if (keyboards.Count == 0 || buttons.Count == 0 || !buttons[0].Enabled)
+            {
+                return false;
+            }
+
+            button = buttons[0];
+            var bottom = button.Location.Y + button.Size.Height;
+            return button.Displayed && bottom > 0 && bottom <= keyboards[0].Location.Y;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Texts of the page (alert / validation copy) that are not in <paramref name="formTexts"/>, joined.</summary>
+    protected static string MessageTexts(string pageSource, IEnumerable<string> formTexts)
+    {
+        var form = new HashSet<string>(formTexts);
+        var texts = Regex
+            .Matches(pageSource, "(?:StaticText|TextView)\"?[^>]*?\\b(?:label|text)=\"([^\"]+)\"")
+            .Select(m => System.Net.WebUtility.HtmlDecode(m.Groups[1].Value).Trim())
+            .Where(t => t.Length > 0 && !form.Contains(t) && !t.All(c => c == '\u2022'))
+            .Distinct();
+        return string.Join(" | ", texts);
+    }
+
     protected static string? Attr(AppiumElement element, string name)
     {
         try
@@ -92,6 +142,14 @@ public abstract class BasePage
                 // stays up. Skip that guaranteed-failing call.
                 if (TestHost.Platform == MobilePlatform.Ios && !IosKeyboardHasDismissKey())
                 {
+                    return;
+                }
+
+                // Android: UiAutomator2 hideKeyboard takes ~3.7s (Appium log); with the IME shown, Back
+                // only closes the keyboard and returns in ~0.2s.
+                if (TestHost.Platform == MobilePlatform.Android)
+                {
+                    Driver.Navigate().Back();
                     return;
                 }
 
@@ -151,6 +209,12 @@ public abstract class BasePage
                 }
             }
 
+            return;
+        }
+
+        // UiScrollable takes ~4.4s on BrowserStack even when the text is already on screen ("Continue").
+        if (Present(AppiumBy.AndroidUIAutomator($"new UiSelector().textContains(\"{text}\")")))
+        {
             return;
         }
 
@@ -224,20 +288,114 @@ public abstract class BasePage
         }
         catch
         {
+            // BrowserStack Android runs Appium 1.22 without "mobile: clickGesture": W3C pointer tap works everywhere.
             try
             {
-                Driver.ExecuteScript("mobile: longClickGesture", new Dictionary<string, object>
-                {
-                    ["x"] = x,
-                    ["y"] = y,
-                    ["duration"] = 50,
-                });
+                var finger = new OpenQA.Selenium.Interactions.PointerInputDevice(
+                    OpenQA.Selenium.Interactions.PointerKind.Touch, "finger");
+                var tap = new OpenQA.Selenium.Interactions.ActionSequence(finger, 0);
+                tap.AddAction(finger.CreatePointerMove(
+                    OpenQA.Selenium.Interactions.CoordinateOrigin.Viewport, x, y, TimeSpan.Zero));
+                tap.AddAction(finger.CreatePointerDown(OpenQA.Selenium.Interactions.MouseButton.Left));
+                tap.AddAction(finger.CreatePause(TimeSpan.FromMilliseconds(60)));
+                tap.AddAction(finger.CreatePointerUp(OpenQA.Selenium.Interactions.MouseButton.Left));
+                Driver.PerformActions(new List<OpenQA.Selenium.Interactions.ActionSequence> { tap });
             }
             catch
             {
                 // Tap is best-effort when gesture APIs are unavailable.
             }
         }
+    }
+
+    /// <summary>Raw field value: iOS "value" (placeholder when empty), Android "text".</summary>
+    protected static string FieldValue(AppiumElement element)
+    {
+        if (TestHost.Platform == MobilePlatform.Ios)
+        {
+            var value = Attr(element, "value") ?? "";
+            var placeholder = Attr(element, "placeholderValue") ?? "";
+            return placeholder.Length > 0 && value == placeholder ? "" : value;
+        }
+
+        return Attr(element, "text") ?? "";
+    }
+
+    /// <summary>
+    /// True when a field value holds exactly <paramref name="expected"/>: either the plain text, or a
+    /// masked value with one bullet per character (Android may briefly show the last typed character).
+    /// </summary>
+    public static bool ValueMatches(string actual, string expected)
+    {
+        if (actual == expected)
+        {
+            return true;
+        }
+
+        if (actual.Length != expected.Length || !actual.Contains('\u2022'))
+        {
+            return false;
+        }
+
+        return actual.Where((c, i) => c != '\u2022' && expected[i] != c).Count() == 0;
+    }
+
+    /// <summary>Value the last <see cref="TypeVerified"/> call read back from its field.</summary>
+    public static string LastTypedValue { get; private set; } = "";
+
+    /// <summary>Focus, clear and type into a field, retrying until the committed value matches.</summary>
+    protected bool TypeVerified(By locator, string text, int attempts = 3)
+    {
+        LastTypedValue = "";
+        for (var attempt = 0; attempt < attempts; attempt++)
+        {
+            try
+            {
+                var element = Find(locator, 8);
+                try { element.Click(); } catch { /* focus best-effort */ }
+                element.Clear();
+                if (text.Length > 0)
+                {
+                    element.SendKeys(text);
+                }
+
+                var value = FieldValue(Find(locator, 4));
+                LastTypedValue = value;
+                if (text.Length == 0 ? value.Length == 0 : ValueMatches(value, text))
+                {
+                    return true;
+                }
+            }
+            catch
+            {
+                // retry
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>iOS navigation-bar back: the "chevron.left"/"Back" button, else its fixed top-left position.</summary>
+    protected void IosTapNavBack()
+    {
+        var back = new ByIosNSPredicate(
+            "type == 'XCUIElementTypeButton' AND (name == 'chevron.left' OR label == 'Back' OR name == 'Back')");
+        try
+        {
+            var buttons = Driver.FindElements(back);
+            if (buttons.Count > 0)
+            {
+                buttons[0].Click();
+                return;
+            }
+        }
+        catch
+        {
+            // fall back to coordinates
+        }
+
+        var size = Driver.Manage().Window.Size;
+        TapXy(size.Width * 26 / 402, size.Height * 92 / 874);
     }
 
     protected static (int X1, int Y1, int X2, int Y2)? ParseBounds(string? bounds)

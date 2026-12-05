@@ -2,7 +2,7 @@
   "run_profile": "stage.ios.browserstack",
   "platform": "ios",
   "execution": "browserstack",
-  "app": "bs://8ce5a5bb0ee0b58a5ed3190fb56a1da7a7ad2e21",
+  "app": "bs://74d6b5c5ad54c12f311f2528abd92d3c5071dbe6",
   "capabilities": {
     "platformName": "iOS",
     "appium:automationName": "XCUITest",
@@ -12,7 +12,8 @@
     "appium:waitForIdleTimeout": 0,
     "appium:reduceMotion": true,
     "appium:shouldUseCompactResponses": true,
-    "appium:settings[snapshotMaxDepth]": 30
+    "appium:settings[snapshotMaxDepth]": 30,
+    "appium:settings[animationCoolOffTimeout]": 0
   },
   "browserstack": {
     "buildName": "Shoppix iOS - Automation Suite",

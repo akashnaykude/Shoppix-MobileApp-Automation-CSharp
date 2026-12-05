@@ -6,6 +6,10 @@ using Shoppix.MobileApp.Automation.Support;
 
 namespace Shoppix.MobileApp.Automation.Pages;
 
+/// <param name="Ran">The on-device validation ran (its age-confirmation message is shown).</param>
+/// <param name="Kept">The create-password field holds every typed character (masked: same length).</param>
+public sealed record PasswordValidation(bool Ran, bool RuleMessageShown, bool MismatchShown, bool Kept);
+
 /// <summary>Port of src/pages/registration_page.py.</summary>
 public abstract class RegistrationPage : BasePage
 {
@@ -189,6 +193,84 @@ public abstract class RegistrationPage : BasePage
         var element = RFind(ReferralInput, 8);
         element.Clear();
         element.SendKeys(referralCode);
+    }
+
+    /// <summary>Lower-case text of the screen used for the validation messages.</summary>
+    protected virtual string ValidationTextLower() => PageSourceLower();
+
+    /// <summary>Create-password value as the field reports it (masked fields: one bullet per character).</summary>
+    public string CreatePasswordValue()
+    {
+        try
+        {
+            return FieldValue(RFind(CreatePasswordInput, 4));
+        }
+        catch
+        {
+            return "";
+        }
+    }
+
+    /// <summary>
+    /// Fills email, create and confirm password with the age checkbox unticked and taps Continue: only the on-device
+    /// validation runs (nothing is sent, so no account and no stage registration limit). The age message proves the
+    /// validation ran; the password rule message tells whether the password was rejected
+    /// (Android: inline "Your password must consist of...", iOS: "Please check your password").
+    /// </summary>
+    /// <param name="email">Typed (and the age checkbox unticked) only when given: later checks keep the form's email
+    /// and the unticked checkbox, so they need no scrolling.</param>
+    public PasswordValidation ValidatePasswordWithoutSubmitting(string? email, string password)
+    {
+        if (email is not null)
+        {
+            EnterEmail(email);
+        }
+
+        bool kept;
+        if (TestHost.Platform == MobilePlatform.Android)
+        {
+            // The index-based field locators count only on-screen EditTexts: after Continue the form stays scrolled
+            // down with the email off screen, so the masked fields are located by their password attribute instead
+            // (scrolling back up and down again cost ~5s per check).
+            var create = AppiumBy.XPath("(//android.widget.EditText[@password='true'])[1]");
+            TypeInto(create, password);
+            kept = ValueMatches(FieldValue(RFind(create, 4)), password);
+            TypeInto(AppiumBy.XPath("(//android.widget.EditText[@password='true'])[2]"), password);
+        }
+        else
+        {
+            EnterCreatePassword(password);
+            kept = ValueMatches(CreatePasswordValue(), password);
+            EnterConfirmPassword(password);
+        }
+
+        if (email is not null)
+        {
+            SetAgeCheckboxState(false);
+        }
+
+        TapContinue();
+        // The messages of the previous attempt are still shown until the new validation has re-rendered the form.
+        Thread.Sleep(400);
+
+        var src = "";
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        while (sw.Elapsed.TotalSeconds < 5)
+        {
+            src = ValidationTextLower();
+            if (src.Contains("please confirm"))
+            {
+                break;
+            }
+
+            Thread.Sleep(300);
+        }
+
+        return new PasswordValidation(
+            Ran: src.Contains("please confirm"),
+            RuleMessageShown: src.Contains("must consist of at least 8 characters") || src.Contains("please check your password"),
+            MismatchShown: src.Contains("passwords do not match") || src.Contains("confirm password are different"),
+            Kept: kept);
     }
 
     public virtual string GetEmailValue() => (Attr(RFind(EmailInput, 4), "text") ?? "").Trim();
@@ -892,6 +974,13 @@ public abstract class RegistrationPage : BasePage
     }
 
     public List<string> LastAccessibilityMissing() => new(_lastAccessibilityMissing);
+
+    private void TypeInto(By locator, string text)
+    {
+        var element = RFind(locator, 8);
+        element.Clear();
+        element.SendKeys(text);
+    }
 
     public virtual bool RestoreRegistrationTop(double timeout = 5)
     {

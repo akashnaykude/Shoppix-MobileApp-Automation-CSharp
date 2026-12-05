@@ -87,6 +87,30 @@ public abstract class HomePage : BasePage
 
     public bool IsHomeHeaderVisible(double timeout = 20) => IsVisible(HomeHeader, timeout);
 
+    /// <summary>Menu screen (opened from home): its Settings row plus the My Profile and Rewards rows.</summary>
+    public bool IsMenuDisplayed(double timeout = 8)
+    {
+        if (!IsVisible(SettingsRow, timeout))
+        {
+            return false;
+        }
+
+        var source = PageSourceLower();
+        return source.Contains("my profile") && source.Contains("rewards");
+    }
+
+    /// <summary>The menu's top-left back button.</summary>
+    public void TapMenuBack()
+    {
+        if (TestHost.Platform == MobilePlatform.Ios)
+        {
+            IosTapNavBack();
+            return;
+        }
+
+        FindClickable(AppiumBy.XPath("//android.widget.ImageView[@content-desc='Back']"), 8).Click();
+    }
+
     public bool IsTutorialVisible(double timeout = 2) => Present(TutorialSkip) || Present(TutorialTitle);
 
     public bool IsLoadingVisible(double timeout = 2)
@@ -113,6 +137,30 @@ public abstract class HomePage : BasePage
 
         var src = PageSourceLower();
         return src.Contains("too many requests") && src.Contains("please try again later");
+    }
+
+    /// <summary>
+    /// Token balance of the home "You've got N tokens" card (Android: three TextViews, iOS: one label);
+    /// null when it is not shown within <paramref name="timeout"/>.
+    /// </summary>
+    public int? TokenBalance(double timeout = 8)
+    {
+        var sw = Stopwatch.StartNew();
+        do
+        {
+            var texts = System.Text.RegularExpressions.Regex.Matches(PageSource(), "\\b(?:text|label)=\"([^\"]*)\"")
+                .Select(m => System.Net.WebUtility.HtmlDecode(m.Groups[1].Value).Replace('\u2019', '\''));
+            var match = System.Text.RegularExpressions.Regex.Match(string.Join(" ", texts), @"You've got\s+(\d[\d,]*)\s+tokens");
+            if (match.Success)
+            {
+                return int.Parse(match.Groups[1].Value.Replace(",", ""));
+            }
+
+            Thread.Sleep(500);
+        }
+        while (sw.Elapsed.TotalSeconds < timeout);
+
+        return null;
     }
 
     public bool IsHomeLikeState()
@@ -257,9 +305,25 @@ public abstract class HomePage : BasePage
 
     public void OpenSettingsFromHome()
     {
-        if (!Present(SettingsRow))
+        // A tap right after returning home (screen still refreshing) can be swallowed and the menu never opens
+        // (Android local run: 12s wait with no menu): tap the menu again instead of waiting it out. The menu can also just
+        // open slowly (BrowserStack Android: >4s), so the menu button is only tapped again while it is still on screen;
+        // waiting 20s for it on the opened menu timed out (run so_android_bs_run1).
+        for (var attempt = 0; attempt < 3 && !Present(SettingsRow); attempt++)
         {
-            FindClickable(MenuSettings, 20).Click();
+            if (attempt == 0)
+            {
+                FindClickable(MenuSettings, 20).Click();
+            }
+            else if (Present(MenuSettings))
+            {
+                FindClickable(MenuSettings, 4).Click();
+            }
+
+            if (IsVisible(SettingsRow, 6))
+            {
+                break;
+            }
         }
 
         FindClickable(SettingsRow, 12).Click();
@@ -327,14 +391,19 @@ public abstract class HomePage : BasePage
                     DismissKeyboardIfNeeded();
                 }
 
-                try
+                // During the transition after Continue the field is still there but the button is not:
+                // only wait for a button that is present (was a 4s wait on every cleanup).
+                if (Present(DeletePasswordContinueCta))
                 {
-                    FindClickable(DeletePasswordContinueCta, 4).Click();
-                    continue;
-                }
-                catch
-                {
-                    // retry loop
+                    try
+                    {
+                        FindClickable(DeletePasswordContinueCta, 4).Click();
+                        continue;
+                    }
+                    catch
+                    {
+                        // retry loop
+                    }
                 }
             }
 
