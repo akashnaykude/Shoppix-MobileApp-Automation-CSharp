@@ -26,7 +26,7 @@ locally or on BrowserStack; iOS runs on BrowserStack App Automate.
 `Features/FeatureExecutionOrder.cs` pins the end-to-end order the Python suite
 enforced via `conftest.py`:
 Welcome -> WaitingList (RegistrationFlowWithWaitingListEnabled) -> Registration -> Login
--> ForgotPassword -> Settings.
+-> ForgotPassword -> Settings -> Hamburger menu.
 
 ## Notes
 - APK is resolved from the latest dated folder under:
@@ -71,7 +71,7 @@ In short: BrowserStack = iOS unless the request explicitly says Android.
   `dotnet test --filter "Name=WelcomeScreenLoadsWithExpectedUIContent"`
 
 Feature categories available for `--filter "TestCategory=..."`:
-`welcome`, `waitlist_registration`, `registration`, `login`, `forgotpassword`, `settings`.
+`welcome`, `waitlist_registration`, `registration`, `login`, `forgotpassword`, `settings`, `menu`.
 
 ## Settings feature
 
@@ -122,6 +122,36 @@ Rule categories: `settings_options`, `login_password`, `change_password`, `chang
 - Optional: set `BROWSERSTACK_BUILD_NAME` (e.g. `$env:BROWSERSTACK_BUILD_NAME="Shoppix iOS - Change password"`)
   to give a targeted BrowserStack run its own build; the session is always named after what ran
   (e.g. `iOS - Settings screen: Change password`).
+
+## Hamburger menu feature
+
+`Features/Menu.feature` covers the menu screen (rows in order, toggle descriptions, the app version below Sign Out,
+back / Android back, background and resume, double tap), FAQ (expand / collapse, "Click here" full FAQ page and its
+sections), Tutorials (the How Shoppix works walkthrough, every How-To guide and the screen its button opens, Watch
+videos), Terms and Conditions / Privacy Policy (current and older versions) and the App Notifications / Send receipt
+via Wi-Fi toggles. Rule categories: `menu_screen`, `faq`, `tutorials`, `terms_privacy`, `menu_toggles`, `known_defects`.
+
+- Scenarios run on whichever account is logged in (the kept fresh account while it is logged in, else the `.env`
+  account). The toggles scenario switches both toggles, checks them after going home, a relaunch and a sign out +
+  login, and always switches them back (also when the scenario stops early). The camera is never granted: the camera
+  buttons are left with Cancel / Back.
+- `notifications_denied` (iOS only): BrowserStack blocks the iOS Settings app, so notifications can only be refused on
+  the permission prompt of the first login after the app is installed. Run it alone on a new session, otherwise it is
+  skipped: `$env:RUN_PROFILE="stage.ios.browserstack"; dotnet test --filter "TestCategory=notifications_denied"`
+- `known_defects`: one `@ignore` scenario per open app defect (How-To page titles, Android Shoppix challenge texts,
+  Android App Notifications vs blocked notifications, the Shoppix link of Terms / Privacy, the Weekly challenge day).
+  Remove `@ignore` from a scenario once its fix ships and run it on every target.
+- Run on all three targets, e.g.:
+  - `$env:RUN_PROFILE="stage.android.local"; dotnet test --filter "TestCategory=menu"`
+  - `$env:RUN_PROFILE="stage.ios.browserstack"; dotnet test --filter "TestCategory=menu&TestCategory!=android"`
+  - `$env:RUN_PROFILE="stage.android.browserstack"; dotnet test --filter "TestCategory=menu&TestCategory!=ios"`
+- BrowserStack Android (Samsung Galaxy S23 / Android 13) marks the WebView content of the web pages (full FAQ, Terms,
+  Privacy, video) as not visible to the user although it is on screen, so Appium leaves it out. When only the page title
+  is found, the steps turn on the UiAutomator2 setting `allowInvisibleElements` while the web page is open (texts are then
+  found by XPath, as UiSelector ignores that setting) and run the full content checks.
+- BrowserStack re-signs iOS apps without their push notification entitlement, so App Notifications stays off even
+  after "Allow": the toggles scenario then warns and checks only Send receipt via Wi-Fi (check App Notifications
+  manually on a real iPhone).
 
 ## Platform-specific checks (Android back)
 

@@ -10,6 +10,14 @@ namespace Shoppix.MobileApp.Automation.Core;
 /// </summary>
 public static class Waits
 {
+    /// <summary>
+    /// Set while Android includes elements not visible to the user (a WebView whose content the device marks invisible
+    /// although it is on screen): their "displayed" is always false, so a found element counts as displayed.
+    /// </summary>
+    public static bool InvisibleElementsIncluded { get; set; }
+
+    public static bool Displayed(IWebElement element) => InvisibleElementsIncluded || element.Displayed;
+
     private static WebDriverWait NewWait(AppiumDriver driver, double timeoutSeconds)
     {
         var wait = new WebDriverWait(driver, TimeSpan.FromSeconds(timeoutSeconds));
@@ -42,7 +50,7 @@ public static class Waits
             var element = elements[0];
             try
             {
-                return element.Displayed && element.Enabled ? (AppiumElement)element : null;
+                return Displayed(element) && element.Enabled ? (AppiumElement)element : null;
             }
             catch
             {
@@ -59,7 +67,7 @@ public static class Waits
             NewWait(driver, timeout).Until(d =>
             {
                 var elements = d.FindElements(locator);
-                return elements.Count > 0 && elements[0].Displayed;
+                return elements.Count > 0 && Displayed(elements[0]);
             });
             return true;
         }

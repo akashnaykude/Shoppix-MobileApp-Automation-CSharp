@@ -11,8 +11,15 @@ public static class StepHelpers
     public static string AppPackage => TestHost.AppPackage;
 
     /// <summary>
+    /// iOS: while true, the notification permission prompt of a login is refused ("Don't Allow") instead of allowed.
+    /// The prompt only shows on the first login after the app is installed.
+    /// </summary>
+    public static bool DenyIosNotificationPrompt { get; set; }
+
+    /// <summary>
     /// Accepts iOS system permission dialogs (e.g. the notification prompt shown
-    /// right after login) that would otherwise block reaching the app's own UI.
+    /// right after login) that would otherwise block reaching the app's own UI
+    /// (refuses them while <see cref="DenyIosNotificationPrompt"/> is set).
     /// No-op on Android. Only affects native system alerts, not app alerts.
     /// </summary>
     public static void AcceptSystemAlertsIfPresent(int rounds = 3)
@@ -26,7 +33,14 @@ public static class StepHelpers
         {
             try
             {
-                Driver.ExecuteScript("mobile: alert", new Dictionary<string, object> { ["action"] = "accept" });
+                if (DenyIosNotificationPrompt)
+                {
+                    Driver.ExecuteScript("mobile: alert", new Dictionary<string, object> { ["action"] = "dismiss" });
+                }
+                else
+                {
+                    AcceptIosAlert();
+                }
             }
             catch
             {
@@ -34,6 +48,23 @@ public static class StepHelpers
             }
 
             System.Threading.Thread.Sleep(500);
+        }
+    }
+
+    /// <summary>
+    /// Taps "Allow" by name; alerts without an "Allow" button get a plain accept. Throws when no alert is shown (without
+    /// a second call: two ~0.35s 404s per check in menu_ios_bs_run2).
+    /// </summary>
+    private static void AcceptIosAlert()
+    {
+        try
+        {
+            Driver.ExecuteScript("mobile: alert", new Dictionary<string, object> { ["action"] = "accept", ["buttonLabel"] = "Allow" });
+        }
+        catch (Exception ex) when (!ex.Message.Contains("no such alert", StringComparison.OrdinalIgnoreCase) &&
+                                   !ex.Message.Contains("modal dialog when one was not open", StringComparison.OrdinalIgnoreCase))
+        {
+            Driver.ExecuteScript("mobile: alert", new Dictionary<string, object> { ["action"] = "accept" });
         }
     }
 
