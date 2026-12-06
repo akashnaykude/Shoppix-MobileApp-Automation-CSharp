@@ -201,8 +201,16 @@ public sealed class WelcomeSteps
         foreach (var useSystemBack in TestHost.Platform == MobilePlatform.Android ? new[] { false, true } : new[] { false })
         {
             Welcome.TapEmailRegistrationIcon();
-            var registration = Registration.IsRegistrationScreenVisible(10);
-            var waitingList = !registration && PageFactory.WaitingList().IsWaitingListVisible(2);
+            // Both screens polled together: waiting for registration alone cost 10s per pass when the waiting list opens.
+            var registration = false;
+            var waitingList = false;
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            while (!registration && !waitingList && sw.Elapsed.TotalSeconds < 10)
+            {
+                registration = Registration.IsRegistrationScreenVisible(0.5);
+                waitingList = !registration && PageFactory.WaitingList().IsWaitingListVisible(0.5);
+            }
+
             if (!registration && !waitingList)
             {
                 _checks.Fail($"The email icon opened neither registration nor the waiting list (evidence {Welcome.SaveEvidence("welcome_email")})");

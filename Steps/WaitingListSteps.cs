@@ -46,6 +46,37 @@ public sealed class WaitingListSteps
 
     private static string UniqueEmail() => $"autowl_{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}@test.com";
 
+    /// <summary>
+    /// After a relaunch the app starts on welcome, or on login when an account logged in before (last email filled in):
+    /// both are polled together and login is left for welcome (waiting 15s for welcome alone cost ~15s, run
+    /// wl_android_local_run1).
+    /// </summary>
+    private static void ReachWelcomeAfterRelaunch()
+    {
+        var welcome = PageFactory.Welcome();
+        var login = PageFactory.Login();
+        var sw = Stopwatch.StartNew();
+        while (sw.Elapsed.TotalSeconds < 15)
+        {
+            if (welcome.IsWelcomeVisible(0.5))
+            {
+                return;
+            }
+
+            if (login.IsLoginScreenVisible(0.5))
+            {
+                if (TestHost.Platform == MobilePlatform.Android && Driver.IsKeyboardShown())
+                {
+                    SafeBack();
+                }
+
+                login.OpenWelcome();
+                welcome.IsWelcomeVisible(6);
+                return;
+            }
+        }
+    }
+
     private static string ConfiguredDuplicateEmail() =>
         (Environment.GetEnvironmentVariable("WAITLIST_DUPLICATE_EMAIL") ?? DefaultWaitlistDuplicateEmail).Trim().ToLowerInvariant();
 
@@ -189,7 +220,7 @@ public sealed class WaitingListSteps
             // re-navigating in-place after Done leaves the age dropdown in a state
             // where option taps silently no-op, so the age never gets selected.
             SoftRelaunchApp();
-            PageFactory.Welcome().IsWelcomeVisible(15);
+            ReachWelcomeAfterRelaunch();
             page = SubmitWaitlistForm(email);
             if (page.IsDuplicateAlertVisible(15))
             {
@@ -203,7 +234,7 @@ public sealed class WaitingListSteps
         Assert.That(page.IsSuccessAlertVisible(18), Is.True, "Could not seed waitlist email for duplicate scenario");
         page.TapDone();
         SoftRelaunchApp();
-        PageFactory.Welcome().IsWelcomeVisible(15);
+        ReachWelcomeAfterRelaunch();
         page = SubmitWaitlistForm(fallback);
         Assert.That(page.IsDuplicateAlertVisible(15), Is.True, "Duplicate alert not shown after fallback seeding");
         _seededWaitlistEmail = fallback;
@@ -234,7 +265,7 @@ public sealed class WaitingListSteps
         // back-navigation), which suppresses the age-range validation error. A fresh
         // launch guarantees an unselected age field so Continue raises every error.
         SoftRelaunchApp();
-        PageFactory.Welcome().IsWelcomeVisible(15);
+        ReachWelcomeAfterRelaunch();
 
         var page = EnsureWaitingListScreen();
         page.ResetForm();
@@ -343,7 +374,8 @@ public sealed class WaitingListSteps
         var page = WaitingList;
         foreach (var age in new[] { "18-24", "25-34", "35-44", "45-54", "55-64", "65+" })
         {
-            if (!page.IsAgeOptionsDisplayed(1))
+            // The dropdown closes after a selection: a no-wait presence check (a 1s wait per option cost ~6s).
+            if (!page.IsAgeOptionsDisplayed(0))
             {
                 page.OpenAgeDropdown();
             }
@@ -467,7 +499,38 @@ public sealed class WaitingListSteps
     public void WhenSubmitDuplicateEmailDouble()
     {
         var (email, _) = ResolveDuplicateEmail();
+        var page = WaitingList;
+        page.DismissStrayAlert();
+
+        // Android keeps the form filled after the duplicate alert: when it still holds the duplicate email, an age and the
+        // ticked consent, Continue is tapped twice without refilling it (refilling cost ~8s, run wl_android_bs_run3). iOS
+        // returns to welcome instead (RemainsOnScreenAfterDuplicateDismiss), so the form is refilled there (reading the
+        // empty form only cost ~19s, run wl_ios_bs_run5).
+        if (TestHost.Platform == MobilePlatform.Android && FormStillFilled(page, email))
+        {
+            page.TapContinueTwice();
+            return;
+        }
+
         SubmitWaitlistForm(email, doubleTap: true);
+    }
+
+    private static bool FormStillFilled(WaitingListPage page, string email)
+    {
+        try
+        {
+            var shownEmail = page.GetEmailValue();
+            var age = page.GetSelectedAge();
+            var consent = page.IsConsentChecked();
+            Console.WriteLine($"Form after the duplicate alert: email='{shownEmail}', age='{age}', consent={consent}");
+            return shownEmail.Equals(email, StringComparison.OrdinalIgnoreCase) && age.Length > 0 && consent;
+        }
+        catch (OpenQA.Selenium.WebDriverException ex)
+        {
+            // e.g. the email field scrolled out of the Android tree: refill the form
+            Console.WriteLine($"Form after the duplicate alert could not be read ({ex.GetType().Name}): refilling it");
+            return false;
+        }
     }
 
     [Then("duplicate waitlist alert should be displayed")]
