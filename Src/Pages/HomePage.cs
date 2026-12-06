@@ -198,8 +198,8 @@ public abstract class HomePage : BasePage
         }
     }
 
-    // Fast, deterministic accept of the iOS notification permission dialog: taps "Allow".
-    // Returns immediately when no alert is present (no slow polling/sleeps). No-op on Android.
+    // Fast, deterministic answer to the iOS notification permission dialog: taps "Allow" ("Don't Allow" while
+    // StepHelpers.DenyIosNotificationPrompt is set). Returns immediately when no alert is present. No-op on Android.
     private void AcceptNotificationAllowFast()
     {
         if (TestHost.Platform != MobilePlatform.Ios)
@@ -209,11 +209,9 @@ public abstract class HomePage : BasePage
 
         try
         {
-            Driver.ExecuteScript("mobile: alert", new Dictionary<string, object>
-            {
-                ["action"] = "accept",
-                ["buttonLabel"] = "Allow",
-            });
+            Driver.ExecuteScript("mobile: alert", StepHelpers.DenyIosNotificationPrompt
+                ? new Dictionary<string, object> { ["action"] = "dismiss" }
+                : new Dictionary<string, object> { ["action"] = "accept", ["buttonLabel"] = "Allow" });
         }
         catch
         {
@@ -248,29 +246,37 @@ public abstract class HomePage : BasePage
 
     public void OpenSettingsFromHome()
     {
+        OpenMenuFromHome();
+        FindClickable(SettingsRow, 12).Click();
+    }
+
+    /// <summary>Opens the hamburger menu from home (waits for its first row, <see cref="MenuOpenMarker"/>).</summary>
+    public void OpenMenuFromHome()
+    {
         // A tap right after returning home (screen still refreshing) can be swallowed and the menu never opens
         // (Android local run: 12s wait with no menu): tap the menu again instead of waiting it out. The menu can also just
         // open slowly (BrowserStack Android: >4s), so the menu button is only tapped again while it is still on screen;
         // waiting 20s for it on the opened menu timed out (run so_android_bs_run1).
-        for (var attempt = 0; attempt < 3 && !Present(SettingsRow); attempt++)
+        for (var attempt = 0; attempt < 3 && !Present(MenuOpenMarker); attempt++)
         {
             if (attempt == 0)
             {
-                FindClickable(MenuSettings, 20).Click();
+                ClickFresh(MenuSettings, 20);
             }
             else if (Present(MenuSettings))
             {
-                FindClickable(MenuSettings, 4).Click();
+                ClickFresh(MenuSettings, 4);
             }
 
-            if (IsVisible(SettingsRow, 6))
+            if (IsVisible(MenuOpenMarker, 6))
             {
                 break;
             }
         }
-
-        FindClickable(SettingsRow, 12).Click();
     }
+
+    /// <summary>Shown once the menu is open (the menu always opens at its top).</summary>
+    protected virtual By MenuOpenMarker => SettingsRow;
 
     /// <summary>
     /// Taps a settings-list row. Overridden on iOS where rows are StaticText/Cell

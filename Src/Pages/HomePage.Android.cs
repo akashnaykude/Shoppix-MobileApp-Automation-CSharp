@@ -23,6 +23,9 @@ public sealed class HomePageAndroid : HomePage
     protected override By SettingsRow => AppiumBy.XPath(
         "//android.widget.TextView[@text='Settings']/ancestor::android.view.View[@clickable='true'][1]");
 
+    // The ancestor XPath above takes ~630ms per lookup (run menu_android_local_run5); the first menu row ~150ms.
+    protected override By MenuOpenMarker => AppiumBy.AndroidUIAutomator("new UiSelector().text(\"My Profile\")");
+
     protected override By DeleteAccountRow => AppiumBy.XPath(
         "//android.widget.TextView[contains(translate(@text,'ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz'),'delete') and contains(translate(@text,'ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz'),'account')]/ancestor::android.view.View[@clickable='true'][1]");
 

@@ -27,6 +27,26 @@ public abstract class BasePage
 
     protected AppiumElement FindClickable(By locator, double timeout = 20) => Waits.FindClickable(Driver, locator, timeout);
 
+    /// <summary>
+    /// Finds and clicks; a screen that re-renders between find and click (home right after it appeared, run
+    /// menu_android_local_run6) makes the element stale, so it is found again (up to 3 times).
+    /// </summary>
+    protected void ClickFresh(By locator, double timeout = 20)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                FindClickable(locator, timeout).Click();
+                return;
+            }
+            catch (StaleElementReferenceException) when (attempt < 3)
+            {
+                Thread.Sleep(300);
+            }
+        }
+    }
+
     protected bool IsVisible(By locator, double timeout = 10) => Waits.IsVisible(Driver, locator, timeout);
 
     protected bool Present(By locator)
@@ -39,6 +59,24 @@ public abstract class BasePage
         {
             return false;
         }
+    }
+
+    /// <summary>Polls <paramref name="condition"/> until it holds or <paramref name="timeout"/> seconds passed (checked at least once).</summary>
+    protected static bool WaitForCondition(Func<bool> condition, double timeout)
+    {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        do
+        {
+            if (condition())
+            {
+                return true;
+            }
+
+            Thread.Sleep(300);
+        }
+        while (sw.Elapsed.TotalSeconds < timeout);
+
+        return false;
     }
 
     protected IReadOnlyList<AppiumElement> FindAll(By locator)
@@ -66,6 +104,152 @@ public abstract class BasePage
     }
 
     protected string PageSourceLower() => PageSource().ToLowerInvariant();
+
+    /// <summary>
+    /// Element showing exactly <paramref name="text"/> (Android text, iOS label / name), surrounding spaces ignored: iOS
+    /// labels may end with a space ("Passive ", "Click here "). Android uses a UiSelector (~140ms on the device vs ~350ms
+    /// for an XPath over the whole tree).
+    /// </summary>
+    protected static By ByText(string text)
+    {
+        if (TestHost.Platform == MobilePlatform.Ios)
+        {
+            return new ByIosNSPredicate(
+                $"label == {PredicateLiteral(text)} OR label == {PredicateLiteral(text + " ")} OR name == {PredicateLiteral(text)}");
+        }
+
+        // UiSelector never finds elements not visible to the user (allowInvisibleElements only applies to XPath).
+        if (Core.Waits.InvisibleElementsIncluded)
+        {
+            return AppiumBy.XPath($"//*[normalize-space(@text)={XPathLiteral(text.Trim())}]");
+        }
+
+        return AppiumBy.AndroidUIAutomator($"new UiSelector().textMatches(\"^\\s*\\Q{UiSelectorText(text)}\\E\\s*$\")");
+    }
+
+    private static string XPathLiteral(string text) =>
+        !text.Contains('\'') ? $"'{text}'"
+        : !text.Contains('"') ? $"\"{text}\""
+        : "concat('" + text.Replace("'", "', \"'\", '") + "')";
+
+    /// <summary>Element whose text (Android) / label (iOS) starts with <paramref name="prefix"/>.</summary>
+    protected static By ByTextStarting(string prefix) => TestHost.Platform == MobilePlatform.Ios
+        ? new ByIosNSPredicate($"label BEGINSWITH {PredicateLiteral(prefix)}")
+        : AppiumBy.AndroidUIAutomator($"new UiSelector().textStartsWith(\"{UiSelectorText(prefix)}\")");
+
+    private static string UiSelectorText(string text) => text.Replace("\"", "\\\"");
+
+    protected static string PredicateLiteral(string text) => "'" + text.Replace("\\", "\\\\").Replace("'", "\\'") + "'";
+
+    /// <summary>Visible texts of the page (Android text / content-desc, iOS label) in page order, HTML-decoded and trimmed.</summary>
+    protected List<string> PageTexts(string? source = null)
+    {
+        // Values containing a double quote are written with single quotes (text='... ("').
+        var pattern = TestHost.Platform == MobilePlatform.Ios
+            ? "<XCUIElementType\\w+[^>]*?\\blabel=(?:\"([^\"]*)\"|'([^']*)')[^>]*?\\bvisible=\"true\""
+            : "<[\\w.]+[^>]*?\\b(?:text|content-desc)=(?:\"([^\"]+)\"|'([^']+)')";
+        return Regex.Matches(source ?? PageSource(), pattern)
+            .Select(m => System.Net.WebUtility.HtmlDecode(m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value).Trim())
+            .Where(t => t.Length > 0)
+            .ToList();
+    }
+
+    /// <summary>
+    /// Android: the screen shows <paramref name="title"/> but its page source has no WebView. Some devices mark the
+    /// WebView content as not visible to the user although it is on screen, so UiAutomator2 leaves it out
+    /// (BrowserStack Samsung Galaxy S23 / Android 13: with allowInvisibleElements the full page is exposed with correct
+    /// bounds, artifacts/discovery/wd). Always false on iOS.
+    /// </summary>
+    public bool IsWebContentHiddenFromAutomation(string title)
+    {
+        if (TestHost.Platform != MobilePlatform.Android)
+        {
+            return false;
+        }
+
+        var source = PageSource();
+        return !source.Contains("android.webkit.WebView") && PageTexts(source).Contains(title);
+    }
+
+    /// <summary>Android: includes (or again leaves out) elements not marked visible to the user. No-op on iOS.</summary>
+    public void IncludeInvisibleElements(bool include)
+    {
+        if (TestHost.Platform == MobilePlatform.Android &&
+            Driver is OpenQA.Selenium.Appium.Android.Interfaces.IHasSettings settings)
+        {
+            settings.SetSetting("allowInvisibleElements", include);
+            Waits.InvisibleElementsIncluded = include;
+        }
+    }
+
+    /// <summary>True while the app under test is the foreground app (not Safari / Chrome / the launcher).</summary>
+    public bool IsAppInForeground()
+    {
+        try
+        {
+            return Driver.GetAppState(TestHost.AppPackage) == OpenQA.Selenium.Appium.Enums.AppState.RunningInForeground;
+        }
+        catch
+        {
+            return PageSource().Contains(TestHost.AppPackage);
+        }
+    }
+
+    /// <summary>Scrolls the current list or page back to its top.</summary>
+    protected void ScrollListToTop()
+    {
+        if (TestHost.Platform == MobilePlatform.Ios)
+        {
+            for (var i = 0; i < 3; i++)
+            {
+                try
+                {
+                    Driver.ExecuteScript("mobile: swipe", new Dictionary<string, object> { ["direction"] = "down" });
+                }
+                catch
+                {
+                    break;
+                }
+            }
+
+            return;
+        }
+
+        try
+        {
+            Driver.FindElement(AppiumBy.AndroidUIAutomator(
+                "new UiScrollable(new UiSelector().scrollable(true)).scrollToBeginning(10)"));
+        }
+        catch
+        {
+            // scrollToBeginning finds no element by design; the scroll still happened
+        }
+    }
+
+    /// <summary>Taps the centre of the element twice in quick succession.</summary>
+    protected void DoubleTapElement(By locator)
+    {
+        var element = Find(locator, 8);
+        var x = element.Location.X + element.Size.Width / 2;
+        var y = element.Location.Y + element.Size.Height / 2;
+        TapXy(x, y);
+        TapXy(x, y);
+    }
+
+    /// <summary>The top bar title: the topmost text below the status bar (Android TextView, iOS StaticText).</summary>
+    public string TopBarTitle()
+    {
+        var height = Driver.Manage().Window.Size.Height;
+        var texts = TestHost.Platform == MobilePlatform.Ios
+            ? FindAll(new ByIosNSPredicate("type == 'XCUIElementTypeStaticText' AND visible == 1"))
+            : FindAll(By.ClassName("android.widget.TextView"));
+        return texts
+            .Select(t => (Y: t.Location.Y, Text: (TestHost.Platform == MobilePlatform.Ios ? Attr(t, "label") : t.Text) ?? ""))
+            .Where(t => t.Y > height * 0.04 && t.Y < height * 0.14 && t.Text.Trim().Length > 0)
+            .OrderBy(t => t.Y)
+            .Select(t => t.Text.Trim())
+            .FirstOrDefault() ?? "";
+    }
 
     /// <summary>Saves the page source and a screenshot as evidence for a failed check; returns the file name (.xml/.png).</summary>
     public string SaveEvidence(string name)
@@ -206,6 +390,57 @@ public abstract class BasePage
         }
     }
 
+    /// <summary>
+    /// On screen: Android only has on-screen elements in its tree; iOS also keeps off-screen ones (visible=false).
+    /// </summary>
+    protected bool IsOnScreen(By locator) => TestHost.Platform == MobilePlatform.Ios
+        ? FindAll(locator).Any(e => e.Displayed)
+        : Present(locator);
+
+    /// <summary>
+    /// iOS: swipes the first element found by <paramref name="locator"/> (in the tree also when off screen) into view,
+    /// checking only that element after each swipe; true when it is then displayed. "mobile: scroll" with toVisible
+    /// answered 200 without scrolling (menu_ios_bs_run7).
+    /// </summary>
+    protected bool ScrollIntoViewIos(By locator, int maxSwipes = 4)
+    {
+        var element = FindAll(locator).FirstOrDefault();
+        if (element is null)
+        {
+            return false;
+        }
+
+        try
+        {
+            for (var i = 0; i <= maxSwipes; i++)
+            {
+                if (element.Displayed)
+                {
+                    if (i > 0)
+                    {
+                        Thread.Sleep(300);
+                    }
+
+                    return true;
+                }
+
+                if (i == maxSwipes)
+                {
+                    break;
+                }
+
+                var direction = element.Location.Y < 0 ? "down" : "up";
+                Driver.ExecuteScript("mobile: swipe", new Dictionary<string, object> { ["direction"] = direction });
+            }
+        }
+        catch (WebDriverException)
+        {
+            // stale or gone: the caller falls back
+        }
+
+        return false;
+    }
+
     protected void ScrollToText(string text)
     {
         if (TestHost.Platform == MobilePlatform.Ios)
@@ -277,6 +512,66 @@ public abstract class BasePage
         catch
         {
             // best-effort scroll
+        }
+    }
+
+    /// <summary>
+    /// Swipes up (quick flings) until <paramref name="locator"/> is on screen; false when it never showed. Measured on
+    /// Android: 1 swipe (~0.7s) reveals the menu toggles / the last How-To guide where UiScrollable.scrollIntoView takes
+    /// ~3s. A short pause lets the fling settle before the element is tapped.
+    /// </summary>
+    protected bool SwipeUpUntilShown(By locator, int maxSwipes = 3)
+    {
+        for (var i = 0; i <= maxSwipes; i++)
+        {
+            if (FindAll(locator).Any(e => e.Displayed))
+            {
+                if (i > 0)
+                {
+                    Thread.Sleep(400);
+                }
+
+                return true;
+            }
+
+            if (i < maxSwipes)
+            {
+                FastSwipeUp();
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Quick finger swipe up (content moves up) that lets the list fling. Android: a 150ms W3C swipe (~0.5s per call);
+    /// two reach the end of the long FAQ list, which UiScrollable cannot (it stops half-way) and scroll gestures
+    /// take ~1.8s each for. iOS: mobile: swipe.
+    /// </summary>
+    protected void FastSwipeUp()
+    {
+        try
+        {
+            if (TestHost.Platform == MobilePlatform.Ios)
+            {
+                Driver.ExecuteScript("mobile: swipe", new Dictionary<string, object> { ["direction"] = "up" });
+                return;
+            }
+
+            var size = Driver.Manage().Window.Size;
+            var finger = new OpenQA.Selenium.Interactions.PointerInputDevice(OpenQA.Selenium.Interactions.PointerKind.Touch, "finger");
+            var swipe = new OpenQA.Selenium.Interactions.ActionSequence(finger, 0);
+            swipe.AddAction(finger.CreatePointerMove(OpenQA.Selenium.Interactions.CoordinateOrigin.Viewport,
+                size.Width / 2, size.Height * 8 / 10, TimeSpan.Zero));
+            swipe.AddAction(finger.CreatePointerDown(OpenQA.Selenium.Interactions.MouseButton.Left));
+            swipe.AddAction(finger.CreatePointerMove(OpenQA.Selenium.Interactions.CoordinateOrigin.Viewport,
+                size.Width / 2, size.Height * 2 / 10, TimeSpan.FromMilliseconds(150)));
+            swipe.AddAction(finger.CreatePointerUp(OpenQA.Selenium.Interactions.MouseButton.Left));
+            Driver.PerformActions(new List<OpenQA.Selenium.Interactions.ActionSequence> { swipe });
+        }
+        catch
+        {
+            // best-effort swipe
         }
     }
 

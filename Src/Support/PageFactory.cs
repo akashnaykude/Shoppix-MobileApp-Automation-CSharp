@@ -43,4 +43,13 @@ public static class PageFactory
     /// <summary>Settings -> Delete account: the deactivate screens with the delete texts.</summary>
     public static DeactivateAccountPage DeleteAccount() =>
         Ios ? new DeactivateAccountPageIos(Driver, AccountAction.Delete) : new DeactivateAccountPageAndroid(Driver, AccountAction.Delete);
+
+    public static MenuPage Menu() => Ios ? new MenuPageIos(Driver) : new MenuPageAndroid(Driver);
+
+    public static FaqPage Faq() => Ios ? new FaqPageIos(Driver) : new FaqPageAndroid(Driver);
+
+    public static TutorialsPage Tutorials() => Ios ? new TutorialsPageIos(Driver) : new TutorialsPageAndroid(Driver);
+
+    public static LegalPage Legal(LegalDocument document) =>
+        Ios ? new LegalPageIos(Driver, document) : new LegalPageAndroid(Driver, document);
 }

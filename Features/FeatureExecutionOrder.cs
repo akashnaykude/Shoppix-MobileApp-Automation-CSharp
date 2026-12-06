@@ -5,7 +5,7 @@ namespace Shoppix.MobileApp.Automation.Features;
 // Forces the end-to-end feature execution order that the Python suite enforced
 // via conftest.py's pytest_collection_modifyitems:
 //   Welcome (10) -> WaitingList (20) -> Registration (30) -> Login (40)
-//   -> ForgotPassword (50) -> Settings (60).
+//   -> ForgotPassword (50) -> Settings (60) -> Hamburger menu (70).
 // The feature classes are generated as `partial` by Reqnroll, so the NUnit
 // [Order] attribute is attached here without touching the generated .feature.cs.
 
@@ -36,5 +36,10 @@ public partial class ForgotPasswordScreenFeature
 
 [Order(60)]
 public partial class SettingsScreenFeature
+{
+}
+
+[Order(70)]
+public partial class HamburgerMenuFeature
 {
 }
