@@ -50,9 +50,6 @@ public abstract class ForgotPasswordPage : BasePage
 
     public bool IsBackButtonVisible(double timeout = 6) => IsVisible(BackButton, timeout);
 
-    public bool DisplaysExpectedUiContent() =>
-        IsHeadingVisible() && IsDescriptionVisible() && IsEmailLabelVisible() && IsSendButtonVisible();
-
     public void EnterEmail(string email)
     {
         var element = Find(EmailInput, 15);

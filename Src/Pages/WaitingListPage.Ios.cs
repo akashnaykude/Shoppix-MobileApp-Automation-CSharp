@@ -434,46 +434,4 @@ public sealed class WaitingListPageIos : WaitingListPage
 
         return "";
     }
-
-    // Android exposes accessibility via content-desc; iOS exposes name/label on
-    // the Back button and logo image, plus the field labels in the source. The
-    // step reads this status dictionary directly.
-    public override Dictionary<string, bool> KeyElementsAccessibilityStatus()
-    {
-        var backOk = false;
-        try
-        {
-            var back = Find(BackButton, 5);
-            backOk = (Attr(back, "name") ?? Attr(back, "label") ?? "").Trim().Length > 0;
-        }
-        catch
-        {
-            // back button accessibility is best-effort
-        }
-
-        ScrollToTop();
-        var logoOk = true;
-        if (Present(Logo))
-        {
-            try
-            {
-                var logo = Find(Logo, 3);
-                logoOk = (Attr(logo, "name") ?? Attr(logo, "label") ?? "").Trim().Length > 0;
-            }
-            catch
-            {
-                logoOk = false;
-            }
-        }
-
-        var src = PageSourceLower();
-        var labelsPresent = new[] { "email", "postcode", "age range" }.All(src.Contains);
-
-        return new Dictionary<string, bool>
-        {
-            ["back_ok"] = backOk,
-            ["logo_ok"] = logoOk,
-            ["labels_present"] = labelsPresent,
-        };
-    }
 }

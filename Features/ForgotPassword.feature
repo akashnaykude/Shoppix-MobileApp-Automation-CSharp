@@ -1,36 +1,18 @@
-@forgotpassword
+﻿@forgotpassword
 Feature: Forgot password screen
 
-  # ---------- UI content (consolidated) ----------
-  @ui @smoke
-  Scenario: Forgot password screen displays all expected UI content
+  # Checks inside a scenario do not stop it: its last step reports every failed check.
+  # Platform behaviour differs by design: Android keeps Send disabled for an invalid email; iOS enables Send and shows
+  # an error when it is tapped. Empty email: Send disabled on both.
+
+  @ui @smoke @validation @functional
+  Scenario: Forgot password - Screen content, email validation, back navigation and an unregistered email
     Given user is on forgot password screen
     Then forgot password screen should display expected UI content
-
-  # ---------- Functional / validation ----------
-  # Platform behaviour differs by design: Android keeps Send disabled for an invalid email;
-  # iOS enables Send and shows an error when it is tapped. Empty email: Send disabled on both.
-  @validation
-  Scenario: Invalid or empty email cannot request a password reset
-    Given user is on forgot password screen
-    When user enters an invalid email for reset
-    Then invalid reset email should be rejected
-    When user leaves reset email field empty
-    Then user cant tap forgot password Send button
-
-  @functional
-  Scenario: Email field accepts a valid email on reset screen
-    Given user is on forgot password screen
-    When user enters a valid registered email for reset
-    Then forgot password email input should show entered value
-    And Send button should get enabled
-
-  @functional
-  Scenario: Reset with unregistered email is handled gracefully
-    Given user is on forgot password screen
-    When user enters an unregistered email for reset
-    And user taps forgot password Send button
-    Then unregistered reset email behavior should be handled
+    And an invalid or empty email should not request a password reset
+    And a registered email should be kept and enable Send
+    And back button and Android back should return to login
+    And an unregistered email should get the generic confirmation and Go to Login should open login
 
   @critical @slow_backend
   Scenario: User can reset password via emailed temporary password
@@ -43,16 +25,3 @@ Feature: Forgot password screen
     Then user should be logged in successfully
     When user logs out from home menu
     Then user should be on login screen
-
-  # ---------- Navigation ----------
-  @functional
-  Scenario: User can go back from forgot password screen to login
-    Given user is on forgot password screen
-    When user taps forgot password back button
-    Then login screen should be displayed
-
-  @android @functional
-  Scenario: Android back from forgot password returns to login
-    Given user is on forgot password screen
-    When user presses Android back
-    Then login screen should be displayed

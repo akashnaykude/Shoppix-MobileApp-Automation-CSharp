@@ -797,30 +797,71 @@ public sealed partial class SettingsSteps
 
     // ---------- Change password: after forgot password ----------
 
-    [When("user requests a password reset and logs in with the emailed temporary password")]
-    public void WhenResetAndLoginWithTemporaryPassword()
+    private const string ResetRequestedAtKey = "settings_reset_requested_at";
+    private const string PasswordBeforeResetKey = "settings_password_before_reset";
+    private const string TemporaryPasswordKey = "settings_temporary_password";
+
+    [When("user requests a password reset email")]
+    public void WhenRequestPasswordReset()
     {
         var account = Fresh!;
-        var temporary = AccountFlows.ResetPasswordViaEmail(account.Email);
+        var requestedAt = AccountFlows.RequestPasswordReset(account.Email);
+        Assert.That(requestedAt, Is.Not.Null, $"The password reset for {account.Email} could not be requested");
+        _context[ResetRequestedAtKey] = requestedAt!.Value;
+        _context[PasswordBeforeResetKey] = account.Password;
+    }
+
+    /// <summary>Runs while the reset email is on its way, so it costs no extra time.</summary>
+    [Then("the current password should still log in after the reset request")]
+    public void ThenPasswordBeforeResetStillLogsIn()
+    {
+        var account = Fresh!;
+        var before = _context.Get<string>(PasswordBeforeResetKey);
+        Check(AccountFlows.TryLogin(account.Email, before, out var detail),
+            $"After the reset request the current password {Show(before)} no longer logs in: {detail}");
+    }
+
+    [When("user logs in with the emailed temporary password")]
+    public void WhenLoginWithTemporaryPassword()
+    {
+        var account = Fresh!;
+        var temporary = AccountFlows.FetchTemporaryPassword(account.Email, _context.Get<DateTime>(ResetRequestedAtKey));
         Assert.That(temporary, Is.Not.Null.And.Not.Empty,
             $"Temporary password email for {account.Email} was not received or could not be parsed");
         account.Password = temporary!;
+        _context[TemporaryPasswordKey] = temporary!;
+        Console.WriteLine($"Temporary password received: {Show(temporary!)}");
         AccountFlows.LoginAs(account.Email, temporary!);
     }
 
     [When(@"user changes password from the temporary password to ""(.*)""")]
-    public void WhenChangeFromTemporaryPassword(string password)
-    {
-        AccountFlows.OpenChangePassword();
+    public void WhenChangeFromTemporaryPassword(string password) =>
         Assert.That(ChangePasswordTo(password, out var problem), Is.True, $"Password change from the temporary password failed: {problem}");
-    }
 
-    [Then(@"user should be signed out and able to log in with ""(.*)""")]
-    public void ThenSignedOutAndCanLogIn(string password)
+    /// <summary>
+    /// The rejected logins run before the successful one, so the account's failed-login count is reset right away (the
+    /// stage backend locks an account for 5 minutes after about three failed logins).
+    /// </summary>
+    [Then(@"user should be signed out and only ""(.*)"" should log in")]
+    public void ThenSignedOutAndOnlyNewPasswordLogsIn(string password)
     {
         var account = Fresh!;
-        Assert.That(PageFactory.Login().IsLoginScreenVisible(5) || PageFactory.Welcome().IsWelcomeVisible(2), Is.True,
+        Check(PageFactory.Login().IsLoginScreenVisible(5) || PageFactory.Welcome().IsWelcomeVisible(2),
             "User was not signed out after changing the password");
+
+        foreach (var (name, old) in new[]
+                 {
+                     ("temporary password", _context.Get<string>(TemporaryPasswordKey)),
+                     ("password from before the reset", _context.Get<string>(PasswordBeforeResetKey)),
+                 })
+        {
+            Check(!AccountFlows.TryLogin(account.Email, old, out var detail, reactivate: false),
+                $"The {name} {Show(old)} still logs in after the password was changed to {Show(password)}");
+            Check(detail.Contains("incorrect email or password", StringComparison.OrdinalIgnoreCase),
+                $"The {name} {Show(old)}: expected the invalid credentials alert, got {Show(detail)}");
+        }
+
         AccountFlows.LoginAs(account.Email, password);
+        AssertDeferredChecks();
     }
 }

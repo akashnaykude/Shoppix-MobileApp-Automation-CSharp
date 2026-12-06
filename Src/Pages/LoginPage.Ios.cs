@@ -126,41 +126,44 @@ public sealed class LoginPageIos : LoginPage
 
     public override void TapFacebookLogin() => Find(FacebookLogin, 8).Click();
 
+    // The base version scrolls by Android bounds, which iOS elements do not have; OpenWelcome is the iOS sign up tap.
+    public override void TapSignUp() => OpenWelcome();
+
     // After logout the login screen opens with the keyboard up on the email field (return key "Next",
     // which WDA cannot use to hide it), covering the "Sign up" link that leads to the welcome screen.
-    // Focusing the empty password field turns the return key into "Done", which closes the keyboard
-    // without submitting (verified on BrowserStack, 13.0.0). The link reports visible="false" and its
-    // button also holds "Don't have an account?", so its trailing "Sign up" word is tapped by coordinates.
+    // The link reports visible="false" and its button also holds "Don't have an account?", so its
+    // trailing "Sign up" word is tapped by coordinates.
     public override void OpenWelcome()
     {
-        if (KeyboardShown())
-        {
-            var password = Find(PasswordInput, 5);
-            password.Click();
-            password.Clear();
-            var done = Driver.FindElements(new ByIosNSPredicate(
-                "type IN {'XCUIElementTypeButton', 'XCUIElementTypeKey'} AND name ==[c] 'Done'"));
-            if (done.Count > 0)
-            {
-                done[0].Click();
-            }
-
-            var sw = System.Diagnostics.Stopwatch.StartNew();
-            while (KeyboardShown() && sw.Elapsed.TotalSeconds < 3)
-            {
-                Thread.Sleep(300);
-            }
-        }
-
+        HideKeyboard();
         var rect = Find(SignUpLink, 5).Rect;
         TapXy(rect.Right - 35, rect.Y + (rect.Height / 2));
     }
 
-    public override bool HasBasicAccessibilityLabels()
+    // The keyboard scrolls the screen up so the heading and logo report visible="false". Focusing the empty password field
+    // turns the return key into "Done", which closes the keyboard without submitting (verified on BrowserStack, 13.0.0).
+    public override void HideKeyboard()
     {
-        var src = PageSource();
-        string[] checks = { "shoppix_logo_auth", "Continue with Facebook", "Email", "Password", "Login" };
-        return checks.All(src.Contains);
+        if (!KeyboardShown())
+        {
+            return;
+        }
+
+        var password = Find(PasswordInput, 5);
+        password.Click();
+        password.Clear();
+        var done = Driver.FindElements(new ByIosNSPredicate(
+            "type IN {'XCUIElementTypeButton', 'XCUIElementTypeKey'} AND name ==[c] 'Done'"));
+        if (done.Count > 0)
+        {
+            done[0].Click();
+        }
+
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        while (KeyboardShown() && sw.Elapsed.TotalSeconds < 3)
+        {
+            Thread.Sleep(300);
+        }
     }
 
     public override string GetEmailValue()

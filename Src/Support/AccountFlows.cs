@@ -253,6 +253,9 @@ public static class AccountFlows
 
     public static bool TryReachLoginScreen() => TryReach(AppScreen.Login);
 
+    public static void EnsureWelcomeScreen() =>
+        Assert.That(TryReach(AppScreen.Welcome), Is.True, "Welcome screen could not be reached");
+
     /// <summary>
     /// Gets to the logged-out welcome or login screen. Home logs out; the other logged-out screen is
     /// left via "Login as existing user" (welcome -> login) or <see cref="LoginPage.OpenWelcome"/>.
@@ -874,7 +877,14 @@ public static class AccountFlows
     }
 
     /// <summary>Requests a password reset from the login screen and returns the emailed temporary password.</summary>
-    public static string? ResetPasswordViaEmail(string email)
+    public static string? ResetPasswordViaEmail(string email) =>
+        RequestPasswordReset(email) is { } requestedAt ? FetchTemporaryPassword(email, requestedAt) : null;
+
+    /// <summary>
+    /// Sends a password reset request from the login screen and returns to the login screen; returns the request time
+    /// (for <see cref="FetchTemporaryPassword"/>) or null when the request could not be sent.
+    /// </summary>
+    public static DateTime? RequestPasswordReset(string email)
     {
         if (!TryReachLoginScreen())
         {
@@ -900,6 +910,12 @@ public static class AccountFlows
             forgot.TapGoToLogin();
         }
 
+        return requestedAt;
+    }
+
+    /// <summary>The temporary password emailed to <paramref name="email"/> after <paramref name="requestedAt"/>, or null.</summary>
+    public static string? FetchTemporaryPassword(string email, DateTime requestedAt)
+    {
         if (string.IsNullOrWhiteSpace(TestHost.GmailAddress) || string.IsNullOrWhiteSpace(TestHost.GmailAppPassword))
         {
             return null;

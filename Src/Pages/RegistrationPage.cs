@@ -8,7 +8,7 @@ namespace Shoppix.MobileApp.Automation.Pages;
 
 /// <param name="Ran">The on-device validation ran (its age-confirmation message is shown).</param>
 /// <param name="Kept">The create-password field holds every typed character (masked: same length).</param>
-public sealed record PasswordValidation(bool Ran, bool RuleMessageShown, bool MismatchShown, bool Kept);
+public sealed record PasswordValidation(bool Ran, bool RuleMessageShown, bool Kept);
 
 /// <summary>Port of src/pages/registration_page.py.</summary>
 public abstract class RegistrationPage : BasePage
@@ -51,8 +51,6 @@ public abstract class RegistrationPage : BasePage
     protected virtual By AlreadyRegisteredMessage => Pending(nameof(AlreadyRegisteredMessage));
     protected virtual By OopsOkText => Pending(nameof(OopsOkText));
 
-    private List<string> _lastAccessibilityMissing = new();
-
     protected RegistrationPage(AppiumDriver driver) : base(driver)
     {
     }
@@ -94,6 +92,39 @@ public abstract class RegistrationPage : BasePage
 
     public bool IsRegistrationScreenVisible(double timeout = 10) =>
         RVisible(Heading, timeout) && RVisible(EmailLabel, timeout);
+
+    /// <summary>The top-left back button.</summary>
+    public void TapBack()
+    {
+        if (TestHost.Platform == MobilePlatform.Ios)
+        {
+            IosTapNavBack();
+            return;
+        }
+
+        RClickable(BackButton, 6).Click();
+    }
+
+    /// <summary>
+    /// Closes the keyboard so the whole form is visible: the keyboard's own dismiss key when it has one, else (iOS) a tap
+    /// on the empty navigation bar centre, the way the change password screen closes it.
+    /// </summary>
+    public void HideKeyboard()
+    {
+        DismissKeyboardIfNeeded();
+        if (TestHost.Platform != MobilePlatform.Ios || !KeyboardShown())
+        {
+            return;
+        }
+
+        var size = Driver.Manage().Window.Size;
+        TapXy(size.Width / 2, size.Height * 92 / 874);
+        var sw = Stopwatch.StartNew();
+        while (KeyboardShown() && sw.Elapsed.TotalSeconds < 2)
+        {
+            Thread.Sleep(300);
+        }
+    }
 
     public void ResetForm()
     {
@@ -198,6 +229,13 @@ public abstract class RegistrationPage : BasePage
     /// <summary>Lower-case text of the screen used for the validation messages.</summary>
     protected virtual string ValidationTextLower() => PageSourceLower();
 
+    /// <summary>Types the create password and tells whether the field kept every character.</summary>
+    protected virtual bool TypeCreatePasswordKept(string password)
+    {
+        EnterCreatePassword(password);
+        return ValueMatches(CreatePasswordValue(), password);
+    }
+
     /// <summary>Create-password value as the field reports it (masked fields: one bullet per character).</summary>
     public string CreatePasswordValue()
     {
@@ -212,10 +250,12 @@ public abstract class RegistrationPage : BasePage
     }
 
     /// <summary>
-    /// Fills email, create and confirm password with the age checkbox unticked and taps Continue: only the on-device
-    /// validation runs (nothing is sent, so no account and no stage registration limit). The age message proves the
-    /// validation ran; the password rule message tells whether the password was rejected
-    /// (Android: inline "Your password must consist of...", iOS: "Please check your password").
+    /// Fills email and create password with the age checkbox unticked and taps Continue: only the on-device validation runs
+    /// (nothing is sent, so no account and no stage registration limit). The age message proves the validation ran; the
+    /// password rule message under the create field tells whether the password was rejected (Android: inline "Your
+    /// password must consist of...", iOS: "Please check your password"). iOS leaves the confirm field alone: it only adds
+    /// a mismatch message there and cost ~2.5s per check (run wfr_ios_bs_run4); the real registration scenario types
+    /// special characters into it.
     /// </summary>
     /// <param name="email">Typed (and the age checkbox unticked) only when given: later checks keep the form's email
     /// and the unticked checkbox, so they need no scrolling.</param>
@@ -235,13 +275,13 @@ public abstract class RegistrationPage : BasePage
             var create = AppiumBy.XPath("(//android.widget.EditText[@password='true'])[1]");
             TypeInto(create, password);
             kept = ValueMatches(FieldValue(RFind(create, 4)), password);
+            // Android shows a password message for an empty or different confirm too (run reg_speed_android_bs_run1:
+            // every valid password looked rejected), so the confirm field gets the same password.
             TypeInto(AppiumBy.XPath("(//android.widget.EditText[@password='true'])[2]"), password);
         }
         else
         {
-            EnterCreatePassword(password);
-            kept = ValueMatches(CreatePasswordValue(), password);
-            EnterConfirmPassword(password);
+            kept = TypeCreatePasswordKept(password);
         }
 
         if (email is not null)
@@ -250,9 +290,47 @@ public abstract class RegistrationPage : BasePage
         }
 
         TapContinue();
+        var src = WaitForValidationText();
+        return new PasswordValidation(
+            Ran: src.Contains("please confirm"),
+            RuleMessageShown: src.Contains("must consist of at least 8 characters") || src.Contains("please check your password"),
+            Kept: kept);
+    }
+
+    /// <summary>
+    /// Fills email, create and confirm password with the age checkbox unticked and taps Continue: only the on-device
+    /// validation runs (nothing is sent). Returns the visible validation text (lower case); it contains the age message
+    /// ("please confirm ...") when the validation ran.
+    /// </summary>
+    public string SubmitWithoutAgeAndReadMessages(string email, string createPassword, string confirmPassword)
+    {
+        RestoreRegistrationTop(4);
+        EnterEmail(email);
+        if (TestHost.Platform == MobilePlatform.Android)
+        {
+            // By the password attribute: index locators shift once the form is scrolled (see ValidatePasswordWithoutSubmitting).
+            TypeInto(AppiumBy.XPath("(//android.widget.EditText[@password='true'])[1]"), createPassword);
+            TypeInto(AppiumBy.XPath("(//android.widget.EditText[@password='true'])[2]"), confirmPassword);
+        }
+        else
+        {
+            EnterCreatePassword(createPassword);
+            EnterConfirmPassword(confirmPassword);
+        }
+
+        SetAgeCheckboxState(false);
+        TapContinue();
+        var bottom = WaitForValidationText();
+        // The form stays scrolled down to Continue: the email message is off screen until it is scrolled back up.
+        RestoreRegistrationTop(4);
+        return bottom + "\n" + ValidationTextLower();
+    }
+
+    /// <summary>The visible validation text once the age message shows the on-device validation ran (at most 5s).</summary>
+    private string WaitForValidationText()
+    {
         // The messages of the previous attempt are still shown until the new validation has re-rendered the form.
         Thread.Sleep(400);
-
         var src = "";
         var sw = System.Diagnostics.Stopwatch.StartNew();
         while (sw.Elapsed.TotalSeconds < 5)
@@ -266,11 +344,7 @@ public abstract class RegistrationPage : BasePage
             Thread.Sleep(300);
         }
 
-        return new PasswordValidation(
-            Ran: src.Contains("please confirm"),
-            RuleMessageShown: src.Contains("must consist of at least 8 characters") || src.Contains("please check your password"),
-            MismatchShown: src.Contains("passwords do not match") || src.Contains("confirm password are different"),
-            Kept: kept);
+        return src;
     }
 
     public virtual string GetEmailValue() => (Attr(RFind(EmailInput, 4), "text") ?? "").Trim();
@@ -765,142 +839,10 @@ public abstract class RegistrationPage : BasePage
         }
     }
 
-    public bool IsContinueButtonEnabled()
-    {
-        ScrollToText("Continue");
-        try
-        {
-            var button = RFind(ContinueButton, 3);
-            var buttonEnabled = AttrLower(button, "enabled") == "true";
-            var buttonClickable = AttrLower(button, "clickable") == "true";
-            if (buttonEnabled && buttonClickable)
-            {
-                return true;
-            }
-        }
-        catch
-        {
-            // fall through
-        }
-
-        try
-        {
-            var cta = RFind(ContinueCta, 3);
-            return AttrLower(cta, "enabled") == "true";
-        }
-        catch
-        {
-            return false;
-        }
-    }
-
     public void TapFacebookRegistration()
     {
         ScrollToText("or register with");
         RClickable(FacebookButton, 8).Click();
-    }
-
-    public bool IsEmailFormatErrorVisible()
-    {
-        RestoreRegistrationTop(3);
-        if (RVisible(EmailInvalidError, 2))
-        {
-            return true;
-        }
-
-        var src = PageSourceLower();
-        // Android: "...invalid...email..."; iOS: "Please enter a valid email address".
-        return (src.Contains("invalid") && src.Contains("email")) || src.Contains("valid email address");
-    }
-
-    public bool IsEmailRequiredErrorVisible()
-    {
-        RestoreRegistrationTop(3);
-        if (RVisible(EmailRequiredError, 2))
-        {
-            return true;
-        }
-
-        var src = PageSourceLower();
-        // iOS surfaces the same "Please enter a valid email address" copy for an empty email.
-        return src.Contains("please enter an email") || src.Contains("please enter email")
-            || src.Contains("valid email address");
-    }
-
-    public bool IsPasswordStrengthErrorVisible()
-    {
-        if (RVisible(PasswordWeakError, 2) || RVisible(PasswordPolicyError, 2))
-        {
-            return true;
-        }
-
-        var src = PageSourceLower();
-        return src.Contains("please check your password") || src.Contains("at least 8 characters");
-    }
-
-    public bool IsPasswordMismatchErrorVisible()
-    {
-        if (RVisible(PasswordMismatchError, 2))
-        {
-            return true;
-        }
-
-        var src = PageSourceLower();
-        // Android: "...confirm password are different"; iOS: "Passwords do not match".
-        return src.Contains("confirm password are different") || src.Contains("passwords do not match");
-    }
-
-    public bool IsCreatePasswordRequiredErrorVisible()
-    {
-        var src = PageSourceLower();
-        if (src.Contains("please check your password"))
-        {
-            var val = (Attr(RFind(CreatePasswordInput, 3), "text") ?? "").Trim();
-            return val == "";
-        }
-
-        return false;
-    }
-
-    public bool IsConfirmPasswordRequiredErrorVisible()
-    {
-        var src = PageSourceLower();
-        if (src.Contains("confirm password") && src.Contains("different"))
-        {
-            return false;
-        }
-
-        try
-        {
-            var element = RFind(ConfirmPasswordInput, 3);
-            var invalid = AttrLower(element, "contentInvalid") == "true";
-            var val = (Attr(element, "text") ?? "").Trim();
-            return invalid && val == "";
-        }
-        catch
-        {
-            return false;
-        }
-    }
-
-    public bool IsReferralOptional()
-    {
-        var src = PageSourceLower();
-        return src.Contains("referral") && !src.Contains("invalid referral") && !src.Contains("please enter referral");
-    }
-
-    public bool IsConsentRequiredErrorVisible()
-    {
-        if (RVisible(ConsentRequiredError, 2))
-        {
-            return true;
-        }
-
-        var src = PageSourceLower();
-        // Android: "please confirm you are aged 18 or older";
-        // iOS: "Please confirm that you are 18 years of age or older and agree to...".
-        return src.Contains("please confirm you are aged 18 or older")
-            || src.Contains("18 years of age or older");
     }
 
     public virtual bool IsTermsAndConditionsTextVisible()
@@ -923,57 +865,11 @@ public abstract class RegistrationPage : BasePage
         return PageSource().Contains("Privacy Policy");
     }
 
+    // A backend answer: on BrowserStack it can still be loading after several seconds (run reg_speed_android_bs_run2).
     public virtual bool IsAlreadyRegisteredAlertVisible() =>
-        RVisible(OopsTitle, 3) && RVisible(AlreadyRegisteredMessage, 3);
+        RVisible(AlreadyRegisteredMessage, 20) && RVisible(OopsTitle, 2);
 
     public virtual void DismissAlreadyRegisteredAlert() => RClickable(OopsOkText, 5).Click();
-
-    public bool IsFacebookAuthFlowDisplayed()
-    {
-        if (IsAlreadyRegisteredAlertVisible())
-        {
-            return true;
-        }
-
-        var src = PageSourceLower();
-        if (src.Contains("facebook") && (src.Contains("continue") || src.Contains("log in")))
-        {
-            return true;
-        }
-
-        return !IsRegistrationScreenVisible(1);
-    }
-
-    public bool HasBasicAccessibilityLabels()
-    {
-        ScrollToText("Welcome to Shoppix");
-        var checks = new List<(string Name, bool Ok)>
-        {
-            ("back_button", IsBackButtonVisible(3)),
-            ("logo", IsLogoVisible(3)),
-            ("heading", IsHeadingVisible(3)),
-            ("email_label_or_placeholder", IsEmailLabelVisible(3) || IsEmailPlaceholderVisible(3)),
-            ("create_password_label_or_placeholder", IsCreatePasswordLabelVisible(3) || IsCreatePasswordPlaceholderVisible(3)),
-            ("confirm_password_label_or_placeholder", IsConfirmPasswordLabelVisible(3) || IsConfirmPasswordPlaceholderVisible(3)),
-        };
-
-        ScrollToText("Have a referral code");
-        checks.Add(("referral_label", IsReferralLabelVisible(3)));
-        checks.Add(("referral_placeholder", IsReferralPlaceholderVisible(3)));
-
-        ScrollToText("Continue");
-        checks.Add(("age_checkbox", IsAgeCheckboxVisible(3)));
-        checks.Add(("terms_text", RVisible(ConsentText, 3) || IsTermsAndConditionsTextVisible()));
-        checks.Add(("privacy_text", IsPrivacyPolicyTextVisible()));
-        checks.Add(("continue_button", IsContinueButtonVisible(3)));
-        checks.Add(("social_registration_text", IsSocialRegistrationTextVisible(3)));
-        checks.Add(("facebook_registration", IsFacebookRegistrationVisible(3)));
-
-        _lastAccessibilityMissing = checks.Where(c => !c.Ok).Select(c => c.Name).ToList();
-        return _lastAccessibilityMissing.Count == 0;
-    }
-
-    public List<string> LastAccessibilityMissing() => new(_lastAccessibilityMissing);
 
     private void TypeInto(By locator, string text)
     {

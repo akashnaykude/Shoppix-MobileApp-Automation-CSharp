@@ -1,6 +1,4 @@
-using System.Diagnostics;
 using NUnit.Framework;
-using OpenQA.Selenium;
 using Reqnroll;
 using Shoppix.MobileApp.Automation.Pages;
 using Shoppix.MobileApp.Automation.Support;
@@ -8,35 +6,58 @@ using static Shoppix.MobileApp.Automation.Support.StepHelpers;
 
 namespace Shoppix.MobileApp.Automation.Steps;
 
-/// <summary>Port of Steps/Login_steps.py (scoped to the Login feature).</summary>
+/// <summary>
+/// Login screen steps. Checks are recorded instead of failing at once (a failed step skips the rest of the scenario), and
+/// the last step of each scenario reports them all.
+/// </summary>
 [Binding]
 [Scope(Feature = "Login screen")]
 public sealed class LoginSteps
 {
-    private const string ToggleDummyPassword = "Toggle@123";
-    private const string ToggleKey = "toggle_dummy_password";
+    private const string DummyPassword = "Toggle@123";
+    private const string WrongPassword = "WrongPass@123";
+    private const string UnregisteredEmail = "unknown.user@shoppix.test";
 
-    private readonly ScenarioContext _context;
+    private readonly List<string> _failures = new();
+    private readonly List<(string Case, bool LoggedIn, string Detail)> _rejectedLogins = new();
+    private string _orientation = "";
 
-    public LoginSteps(ScenarioContext context) => _context = context;
+    private static LoginPage Login => PageFactory.Login();
+    private static HomePage Home => PageFactory.Home();
+    private static WelcomePage Welcome => PageFactory.Welcome();
 
-    private LoginPage Login => PageFactory.Login();
-    private HomePage Home => PageFactory.Home();
-    private WelcomePage Welcome => PageFactory.Welcome();
-
-    private string GetToggleDummy() => _context.TryGetValue(ToggleKey, out string value) ? value : "";
-
-    private bool TogglePasswordUntilState(LoginPage page, string dummyPassword, bool targetVisible, int maxTaps = 2)
+    private void Check(bool passed, string failure)
     {
-        for (var i = 0; i < maxTaps; i++)
+        if (!passed)
+        {
+            Console.WriteLine("CHECK FAILED: " + failure);
+            _failures.Add(failure);
+        }
+    }
+
+    private void AssertChecks() =>
+        Assert.That(_failures, Is.Empty, "Checks failed:" + Environment.NewLine + string.Join(Environment.NewLine, _failures));
+
+    private static bool OnLoginScreen(double timeout) => Login.IsLoginScreenShown(timeout);
+
+    /// <summary>Back on the login screen; when not, records it with evidence and gets there so the next check can run.</summary>
+    private void CheckBackOnLogin(string context)
+    {
+        if (OnLoginScreen(8))
+        {
+            return;
+        }
+
+        Check(false, $"{context}: the login screen was not displayed (evidence {Login.SaveEvidence("login_not_back")})");
+        Assert.That(AccountFlows.TryReachLoginScreen(), Is.True, "Login screen could not be reached");
+    }
+
+    private static bool TogglePasswordUntil(LoginPage page, bool visible)
+    {
+        for (var i = 0; i < 2; i++)
         {
             page.TapPasswordToggle();
-            if (targetVisible && page.WaitUntilPasswordVisibleAs(dummyPassword, 1.5))
-            {
-                return true;
-            }
-
-            if (!targetVisible && page.WaitUntilPasswordHiddenFrom(dummyPassword, 1.5))
+            if (visible ? page.WaitUntilPasswordVisibleAs(DummyPassword, 1.5) : page.WaitUntilPasswordHiddenFrom(DummyPassword, 1.5))
             {
                 return true;
             }
@@ -45,644 +66,309 @@ public sealed class LoginSteps
         return false;
     }
 
-    private string QuickScreenState()
-    {
-        string src;
-        try
-        {
-            src = (Driver.PageSource ?? "").ToLowerInvariant();
-        }
-        catch
-        {
-            return "unknown";
-        }
-
-        if (src.Contains("welcome back!") || src.Contains("enter your email"))
-        {
-            return "login";
-        }
-
-        if (src.Contains("forgot your password") || src.Contains("reset your password"))
-        {
-            return "auth_child";
-        }
-
-        if (src.Contains("sign up") || src.Contains("register"))
-        {
-            return "auth_child";
-        }
-
-        if (src.Contains("let's get started") || src.Contains("lets get started") || src.Contains("let\u2019s get started"))
-        {
-            return "welcome";
-        }
-
-        if (src.Contains("menu_action_setting") || src.Contains("img_header"))
-        {
-            return "home";
-        }
-
-        return "unknown";
-    }
-
-    private void EnsureLoginScreenWithoutRelaunch()
-    {
-        var page = Login;
-        var home = Home;
-
-        page.DismissOopsIfPresent();
-
-        var state = QuickScreenState();
-        if (state == "login")
-        {
-            return;
-        }
-
-        if (state == "auth_child")
-        {
-            SafeBack();
-            if (page.IsLoginScreenVisible(3))
-            {
-                return;
-            }
-        }
-
-        if (state == "home")
-        {
-            home.LogoutFromMenu();
-            return;
-        }
-
-        if (state == "welcome")
-        {
-            page.NavigateToLoginIfNeeded();
-            if (page.IsLoginScreenVisible(3))
-            {
-                return;
-            }
-        }
-
-        if (page.IsInvalidAlertVisible(1))
-        {
-            page.DismissInvalidAlert();
-        }
-
-        if (page.IsLoginScreenVisible(2))
-        {
-            return;
-        }
-
-        if (home.IsHomeHeaderVisible(2))
-        {
-            home.LogoutFromMenu();
-            if (page.IsLoginScreenVisible(6))
-            {
-                return;
-            }
-        }
-
-        page.NavigateToLoginIfNeeded();
-        if (page.IsLoginScreenVisible(4))
-        {
-            return;
-        }
-
-        for (var i = 0; i < 2; i++)
-        {
-            if (!SafeBack())
-            {
-                break;
-            }
-
-            state = QuickScreenState();
-            if (state == "login")
-            {
-                return;
-            }
-
-            if (state == "auth_child")
-            {
-                continue;
-            }
-
-            if (state == "welcome")
-            {
-                page.NavigateToLoginIfNeeded();
-                if (page.IsLoginScreenVisible(3))
-                {
-                    return;
-                }
-            }
-
-            if (state == "home")
-            {
-                home.LogoutFromMenu();
-                if (page.IsLoginScreenVisible(4))
-                {
-                    return;
-                }
-            }
-        }
-
-        SoftRelaunchApp();
-        try
-        {
-            page.NavigateToLoginIfNeeded();
-        }
-        catch (WebDriverException)
-        {
-            // best-effort
-        }
-    }
-
     [Given("user is on login screen")]
-    public void GivenUserIsOnLoginScreen()
+    public void GivenOnLoginScreen()
     {
-        EnsureLoginScreenWithoutRelaunch();
+        AccountFlows.EnsureLoginScreen();
+        Login.ResetForm();
+    }
+
+    // ---------- Content and on-device validation ----------
+
+    [Then("login screen should display expected UI content")]
+    public void ThenLoginContent()
+    {
         var page = Login;
+        // iOS: closing the keyboard ("Done") validates the empty fields, so this runs after the field checks.
+        page.HideKeyboard();
+        Check(page.IsLogoVisible(), "Login logo not visible");
+        Check(page.IsHeadingVisible(), "Login heading not visible");
+        Check(page.IsSubtitleVisible(), "Login subtitle not visible");
+        Check(page.IsEmailLabelVisible(), "Email field label not visible");
+        Check(page.IsEmailPlaceholderVisible(), "Email placeholder text not visible");
+        Check(page.IsPasswordLabelVisible(), "Password field label not visible");
+        Check(page.IsPasswordPlaceholderVisible(), "Password placeholder text not visible");
+        Check(page.IsPasswordToggleVisible(), "Password visibility toggle icon not visible");
+        Check(page.IsForgotPasswordVisible(), "Forgot password link not visible");
+        Check(page.IsLoginButtonVisible(), "Login button not visible");
+        Check(page.IsSocialLoginTextVisible(), "Social login section text not visible");
+        Check(page.IsFacebookLoginButtonVisible(), "Facebook login button not visible");
+        Check(page.IsSignUpLinkVisible(), "Sign up link not visible");
+    }
 
-        if (!page.IsLoginScreenVisible(3))
+    /// <summary>
+    /// A valid email is kept without a format message; with a password filled, an invalid email must block the login:
+    /// a disabled Login button (Android, probe 2026-12-06: no message is shown) or the format message, and a tap on Login
+    /// keeps the user on the login screen.
+    /// </summary>
+    [Then("email field should keep a valid email and an invalid email should block login")]
+    public void ThenEmailField()
+    {
+        var page = Login;
+        page.EnterEmail(TestHost.Email);
+        var shown = page.GetEmailValue();
+        Check(string.Equals(shown.Trim(), TestHost.Email.Trim(), StringComparison.OrdinalIgnoreCase),
+            $"Email field shows '{shown}' instead of '{TestHost.Email}'");
+        page.EnterPassword(DummyPassword);
+        if (page.HasEmailFormatError())
         {
-            SoftRelaunchApp();
-            try
-            {
-                page.NavigateToLoginIfNeeded();
-            }
-            catch
-            {
-                // best-effort
-            }
-
-            if (!page.IsLoginScreenVisible(4))
-            {
-                if (Home.IsHomeHeaderVisible(2))
-                {
-                    Home.LogoutFromMenu();
-                }
-            }
+            Check(false, $"A valid email shows the email format message (evidence {page.SaveEvidence("login_valid_email")})");
         }
+        Check(page.IsLoginButtonEnabled(), "The Login button is not enabled with a valid email and a password");
 
-        Assert.That(page.IsLoginScreenVisible(8), Is.True, "Login screen was not visible");
+        page.EnterEmail("invalid-email");
+        var enabled = page.IsLoginButtonEnabled();
+        page.TapLogin();
+        var message = page.IsEmailFormatErrorVisible(enabled ? 3 : 0.5);
+        Console.WriteLine($"Invalid email: Login button enabled={enabled}, format message={message}");
+        Check(!enabled || message, "An invalid email neither disables the Login button nor shows the email format message");
+        Check(OnLoginScreen(3) && !page.IsInvalidAlertVisible(1),
+            "Login with an invalid email format left the login screen or reached the server");
         page.ResetForm();
     }
 
-    [When("user logs out from home menu")]
-    public void WhenUserLogsOut() => Home.LogoutFromMenu();
-
-    [Then("user should be on login screen")]
-    public void ThenUserShouldBeOnLoginScreen() =>
-        Assert.That(Login.IsLoginScreenVisible(20), Is.True, "Login screen was not visible after sign out");
-
-    [When("user taps login button")]
-    public void WhenTapLoginButton() => Login.TapLogin();
-
-    [Then("login button should be disabled")]
-    public void ThenLoginButtonDisabled() =>
-        Assert.That(Login.IsLoginButtonEnabled(), Is.False, "Login button was enabled unexpectedly");
-
-    [Then("login screen should display expected UI content")]
-    public void ThenLoginDisplaysExpectedContent()
+    [Then("password should be masked and the visibility toggle should show and hide it")]
+    public void ThenPasswordToggle()
     {
         var page = Login;
-        Assert.Multiple(() =>
-        {
-            Assert.That(page.IsLogoVisible(), Is.True, "Login logo not visible");
-            Assert.That(page.IsHeadingVisible(), Is.True, "Login heading not visible");
-            Assert.That(page.IsSubtitleVisible(), Is.True, "Login subtitle not visible");
-            Assert.That(page.IsEmailLabelVisible(), Is.True, "Email field label not visible");
-            Assert.That(page.IsEmailPlaceholderVisible(), Is.True, "Email placeholder text not visible");
-            Assert.That(page.IsPasswordLabelVisible(), Is.True, "Password field label not visible");
-            Assert.That(page.IsPasswordPlaceholderVisible(), Is.True, "Password placeholder text not visible");
-            Assert.That(page.IsPasswordToggleVisible(), Is.True, "Password visibility toggle icon not visible");
-            Assert.That(page.IsForgotPasswordVisible(), Is.True, "Forgot password link not visible");
-            Assert.That(page.IsLoginButtonVisible(), Is.True, "Login button not visible");
-            Assert.That(page.IsSocialLoginTextVisible(), Is.True, "Social login section text not visible");
-            Assert.That(page.IsFacebookLoginButtonVisible(), Is.True, "Facebook login button not visible");
-            Assert.That(page.IsSignUpLinkVisible(), Is.True, "Sign up link not visible");
-        });
+        page.EnterPassword(DummyPassword);
+        Check(page.IsPasswordMasked(), "The typed password is not masked");
+        Check(TogglePasswordUntil(page, visible: true) && page.IsPasswordVisibleAs(DummyPassword),
+            "The visibility toggle did not show the typed password");
+        Check(TogglePasswordUntil(page, visible: false) && page.IsPasswordHiddenFrom(DummyPassword),
+            "The visibility toggle did not mask the password again");
+        page.ResetForm();
     }
 
-    [When("user enters valid email address")]
-    public void WhenEnterValidEmail() => Login.EnterEmail(TestHost.Email);
-
-    [Then("email input should show entered value")]
-    public void ThenEmailShowsEnteredValue()
-    {
-        var actual = Login.GetEmailValue();
-        Assert.That(actual.Trim().ToLowerInvariant(), Is.EqualTo(TestHost.Email.Trim().ToLowerInvariant()), "Entered email value not reflected");
-    }
-
-    [When("user enters invalid email address")]
-    public void WhenEnterInvalidEmail() => Login.EnterEmail("invalid-email");
-
-    [Then("email format validation message should be displayed")]
-    public void ThenEmailFormatValidation() => Assert.That(Login.IsEmailFormatErrorVisible(), Is.True, "Email format validation message not displayed");
-
-    [When("user enters valid password")]
-    public void WhenEnterValidPassword() => Login.EnterPassword(TestHost.Password);
-
-    [When("user enters dummy password for visibility check")]
-    public void WhenEnterDummyPassword()
-    {
-        Login.EnterPassword(ToggleDummyPassword);
-        _context[ToggleKey] = ToggleDummyPassword;
-    }
-
-    [Then("password input should show masked value")]
-    public void ThenPasswordMasked() => Assert.That(Login.IsPasswordMasked(), Is.True, "Password field is not masked");
-
-    [Then("password should be hidden by default")]
-    public void ThenPasswordHiddenByDefault() => Assert.That(Login.IsPasswordMasked(), Is.True, "Password is not hidden by default");
-
-    [When("user taps password visibility toggle icon")]
-    public void WhenTapPasswordToggle()
+    /// <summary>
+    /// With an empty field the Login button must be disabled (or show the field's required message) and a tap must keep
+    /// the user on the login screen; with both fields filled it must be enabled.
+    /// </summary>
+    [Then("login should be blocked while email or password is empty")]
+    public void ThenLoginBlockedWhileEmpty()
     {
         var page = Login;
-        var dummy = GetToggleDummy();
-        if (dummy.Length > 0)
+        foreach (var (context, email, password, required) in new (string, string, string, Func<bool>)[]
+                 {
+                     ("Both fields empty", "", "", () => false),
+                     ("Empty password", TestHost.Email, "", page.IsPasswordRequiredErrorVisible),
+                     ("Empty email", "", DummyPassword, page.IsEmailRequiredErrorVisible),
+                 })
         {
-            Assert.That(TogglePasswordUntilState(page, dummy, true), Is.True, "Unable to toggle password visibility ON");
-            return;
+            page.EnterEmail(email);
+            page.EnterPassword(password);
+            var enabled = page.IsLoginButtonEnabled();
+            page.TapLogin();
+            Check(!enabled || required(), $"{context}: the Login button is enabled and no required message is shown");
+            Check(OnLoginScreen(3) && !page.IsInvalidAlertVisible(1), $"{context}: tapping Login left the login screen");
         }
 
-        page.TapPasswordToggle();
+        page.ResetForm();
     }
 
-    [Then("password should be visible")]
-    public void ThenPasswordVisible()
-    {
-        var page = Login;
-        var dummy = GetToggleDummy();
-        if (dummy.Length == 0)
-        {
-            dummy = ToggleDummyPassword;
-        }
-
-        Assert.That(page.WaitUntilPasswordVisibleAs(dummy, 2), Is.True, "Password did not become visible");
-        Assert.That(page.IsPasswordVisibleAs(dummy), Is.True, "Password text did not match entered value when visibility was ON");
-    }
-
-    [When("user taps password visibility toggle icon again")]
-    public void WhenTapPasswordToggleAgain()
-    {
-        var page = Login;
-        var dummy = GetToggleDummy();
-        if (dummy.Length > 0)
-        {
-            Assert.That(TogglePasswordUntilState(page, dummy, false), Is.True, "Unable to toggle password visibility OFF");
-            return;
-        }
-
-        page.TapPasswordToggle();
-    }
-
-    [Then("password should be hidden")]
-    public void ThenPasswordHidden()
-    {
-        var page = Login;
-        var dummy = GetToggleDummy();
-        if (dummy.Length == 0)
-        {
-            dummy = ToggleDummyPassword;
-        }
-
-        Assert.That(page.WaitUntilPasswordHiddenFrom(dummy, 2), Is.True, "Password did not become hidden");
-        Assert.That(page.IsPasswordHiddenFrom(dummy), Is.True, "Password is still visible in plain text after toggle OFF");
-    }
-
-    [When("user leaves email field empty")]
-    public void WhenLeaveEmailEmpty() => Login.EnterEmail("");
-
-    [When("user leaves password field empty")]
-    public void WhenLeavePasswordEmpty() => Login.EnterPassword("");
-
-    [Then("login button should be enabled")]
-    public void ThenLoginButtonEnabled() => Assert.That(Login.IsLoginButtonEnabled(), Is.True, "Login button did not become enabled");
-
-    [Then("user should be logged in successfully")]
-    public void ThenUserLoggedIn()
-    {
-        var home = Home;
-        AcceptSystemAlertsIfPresent();
-        home.SkipTutorialIfPresent(10);
-        var deadline = Stopwatch.StartNew();
-        while (deadline.Elapsed.TotalSeconds < 60)
-        {
-            try
-            {
-                AcceptSystemAlertsIfPresent(1);
-                home.SkipTutorialIfPresent(2);
-                if (home.IsHomeDashboardVisible(2) || home.IsHomeLikeState())
-                {
-                    return;
-                }
-
-                home.DismissOopsIfPresent(1);
-            }
-            catch (WebDriverException)
-            {
-                // keep polling
-            }
-
-            Thread.Sleep(1000);
-        }
-
-        Assert.That(home.IsHomeDashboardVisible(5), Is.True, "Home header was not visible after successful login");
-    }
-
-    [When("user enters invalid password")]
-    public void WhenEnterInvalidPassword() => Login.EnterPassword("WrongPass@123");
-
-    [When("user enters unregistered email address")]
-    public void WhenEnterUnregisteredEmail() => Login.EnterEmail("unknown.user@shoppix.test");
-
-    [When("device orientation is changed")]
-    public void WhenOrientationChanged() => ChangeOrientation();
+    // ---------- Resilience ----------
 
     [When("app is sent to background")]
-    public void WhenAppSentToBackground() => BackgroundApp(1);
+    public void WhenAppBackground() => SendAppToBackground();
 
     [When("app is brought to foreground")]
-    public void WhenAppBroughtToForeground()
+    public void WhenAppForeground() => ResumeAppFromRecents();
+
+    [When("device orientation is changed")]
+    public void WhenOrientationChanged()
     {
-        Assert.That(string.IsNullOrEmpty(AppPackage), Is.False, "App package not available in capabilities");
-        ActivateApp();
+        _orientation = RotateToLandscape();
+        Console.WriteLine($"Orientation after rotating: {_orientation}");
     }
 
-    [Then("invalid credentials message should be displayed")]
-    public void ThenInvalidCredentialsMessage()
-    {
-        var data = TestHost.LoginData;
-        var (title, message) = Login.GetInvalidAlert(data.ExpectedInvalidMessages);
-        Assert.That(title, Is.EqualTo(data.ExpectedInvalidTitle), "Invalid credentials title mismatch");
-        Assert.That(data.ExpectedInvalidMessages, Does.Contain(message), "Invalid credentials message mismatch");
-        Login.DismissInvalidAlert();
-    }
-
-    [Then("email required validation message should be displayed")]
-    public void ThenEmailRequiredValidation()
+    private void CheckLoginContent(string context)
     {
         var page = Login;
-        if (page.IsEmailRequiredErrorVisible())
+        if (!OnLoginScreen(8))
         {
+            Check(false, $"{context}: the login screen was not displayed (evidence {page.SaveEvidence("login_" + context.Replace(' ', '_'))})");
             return;
         }
 
-        Assert.That(page.IsLoginScreenVisible(4), Is.True, "User moved away from login screen unexpectedly");
-        Assert.That(page.IsLoginButtonEnabled(), Is.False, "Expected login to be blocked when email is empty");
+        Check(page.IsLogoVisible(), $"{context}: login logo not visible");
+        Check(page.AreFieldLabelsVisible(), $"{context}: email and password labels not visible");
+        Check(page.IsLoginButtonVisible(), $"{context}: Login button not visible");
     }
 
-    [Then("password required validation message should be displayed")]
-    public void ThenPasswordRequiredValidation()
-    {
-        var page = Login;
-        if (page.IsPasswordRequiredErrorVisible())
-        {
-            return;
-        }
+    [Then("login screen should be displayed with its content")]
+    public void ThenLoginAfterResume() => CheckLoginContent("after background and resume");
 
-        Assert.That(page.IsLoginScreenVisible(4), Is.True, "User moved away from login screen unexpectedly");
-        Assert.That(page.IsLoginButtonEnabled(), Is.False, "Expected login to be blocked when password is empty");
+    [Then("login screen should be displayed with its content in landscape and back in portrait")]
+    public void ThenLoginAfterRotation()
+    {
+        CheckLoginContent($"in landscape ({_orientation})");
+        RotateToPortrait();
+        CheckLoginContent("back in portrait");
+        AssertChecks();
     }
 
-    [When("user taps forgot password link")]
-    public void WhenTapForgotPassword() => Login.TapForgotPassword();
+    // ---------- Server answers ----------
 
-    [Then("forgot password screen should be displayed")]
-    public void ThenForgotPasswordScreenDisplayed() =>
-        Assert.That(Login.IsForgotPasswordScreenVisible(), Is.True, "Forgot password screen not displayed");
-
-    [When("user taps Facebook login button")]
-    public void WhenTapFacebookLogin() => Login.TapFacebookLogin();
-
-    [Then("Facebook auth flow should be displayed")]
-    public void ThenFacebookAuthFlowDisplayed()
+    /// <summary>One failed login on the .env account per run: the stage backend locks an account after about three.</summary>
+    [When("user logs in with a wrong password and with an unregistered email")]
+    public void WhenWrongLogins()
     {
-        var page = Login;
-        if (page.DismissOopsIfPresent())
+        foreach (var (name, email, password) in new[]
+                 {
+                     ("Wrong password", TestHost.Email, WrongPassword),
+                     ("Unregistered email", UnregisteredEmail, TestHost.Password),
+                 })
         {
-            return;
-        }
-
-        Assert.That(page.IsLoginScreenVisible(2), Is.False, "Facebook auth flow did not open");
-        SafeBack();
-    }
-
-    [When("user cancels Facebook login")]
-    public void WhenCancelFacebookLogin()
-    {
-        var page = Login;
-        page.DismissOopsIfPresent();
-        if (page.IsLoginScreenVisible(1))
-        {
-            return;
-        }
-
-        // iOS has no hardware back; a clean relaunch aborts the OAuth flow, then
-        // navigate back to the login screen from Welcome.
-        if (TestHost.Platform == MobilePlatform.Ios)
-        {
-            SoftRelaunchApp();
-            page.NavigateToLoginIfNeeded();
-            return;
-        }
-
-        SafeBack();
-        page.NavigateToLoginIfNeeded();
-    }
-
-    [When("user taps sign up link")]
-    public void WhenTapSignUp() => Login.TapSignUp();
-
-    [Then("sign up screen should be displayed")]
-    public void ThenSignUpScreenDisplayed()
-    {
-        var page = Login;
-        if (page.IsSignUpScreenVisible())
-        {
-            return;
-        }
-
-        if (page.IsLoginScreenVisible(1))
-        {
-            page.TapSignUp();
-        }
-
-        if (page.IsLoginScreenVisible(1))
-        {
-            page.TapSignUp();
-        }
-
-        if (page.IsSignUpScreenVisible())
-        {
-            return;
-        }
-
-        if (!page.IsLoginScreenVisible(1))
-        {
-            return;
-        }
-
-        throw new AssertionException("Sign up screen not displayed");
-    }
-
-    [Then("login screen should be displayed correctly")]
-    public void ThenLoginDisplayedCorrectly()
-    {
-        var page = Login;
-        Assert.That(page.IsLoginScreenVisible(8), Is.True, "Login heading was not visible");
-        Assert.That(page.IsLogoVisible(), Is.True, "Login logo was not visible");
-        Assert.That(page.AreFieldLabelsVisible(), Is.True, "Login labels were not visible");
-    }
-
-    [Then("user should be navigated as per expected back behavior")]
-    public void ThenNavigatedPerBackBehavior()
-    {
-        var page = Login;
-        var welcome = Welcome;
-        var home = Home;
-
-        if (welcome.IsWelcomeVisible(3))
-        {
-            try
-            {
-                welcome.TapLoginAsExistingUser();
-            }
-            catch
-            {
-                page.NavigateToLoginIfNeeded();
-            }
-        }
-
-        if (!page.IsLoginScreenVisible(3))
-        {
-            var state = QuickScreenState();
-            if (state == "welcome")
-            {
-                try
-                {
-                    welcome.TapLoginAsExistingUser();
-                }
-                catch
-                {
-                    page.NavigateToLoginIfNeeded();
-                }
-            }
-            else if (state == "home")
-            {
-                home.LogoutFromMenu();
-            }
-            else
-            {
-                EnsureLoginScreenWithoutRelaunch();
-            }
-        }
-
-        Assert.That(page.IsLoginScreenVisible(6), Is.True, "Login screen was not visible at end of back behavior scenario");
-    }
-
-    [Then("all visible elements should have accessibility labels")]
-    public void ThenElementsHaveAccessibilityLabels() =>
-        Assert.That(Login.HasBasicAccessibilityLabels(), Is.True, "Some visible login elements are missing accessibility labels");
-
-    [When("user presses Android back")]
-    public void WhenPressAndroidBack()
-    {
-        SafeBack();
-
-        var page = Login;
-        if (page.IsLoginScreenVisible(1))
-        {
-            return;
-        }
-
-        var welcome = Welcome;
-        if (welcome.IsWelcomeVisible(1))
-        {
-            try
-            {
-                welcome.TapLoginAsExistingUser();
-                return;
-            }
-            catch
-            {
-                // fall through
-            }
-        }
-
-        if (QuickScreenState() == "auth_child")
-        {
-            SafeBack();
+            var loggedIn = AccountFlows.TryLogin(email, password, out var detail, reactivate: false);
+            Console.WriteLine($"{name}: {email} -> loggedIn={loggedIn} {detail}");
+            _rejectedLogins.Add((name, loggedIn, detail));
         }
     }
 
-    [Then("login screen should be displayed")]
-    public void ThenLoginScreenDisplayed()
+    [Then("each login should be rejected with the invalid credentials alert")]
+    public void ThenEachLoginRejected()
+    {
+        var messages = TestHost.LoginData.ExpectedInvalidMessages;
+        foreach (var (name, loggedIn, detail) in _rejectedLogins)
+        {
+            Check(!loggedIn, $"{name}: the login succeeded");
+            Check(messages.Any(m => detail.Contains(m.TrimEnd('.', ' '), StringComparison.OrdinalIgnoreCase)),
+                $"{name}: expected the invalid credentials alert ({string.Join(" / ", messages)}), got '{detail}'");
+        }
+    }
+
+    [When("user logs in with valid credentials")]
+    public void WhenValidLogin()
+    {
+        if (!AccountFlows.TryLogin(TestHost.Email, TestHost.Password, out var detail))
+        {
+            Check(false, $"Login with valid credentials failed: {detail}");
+        }
+    }
+
+    [Then("home screen should be displayed")]
+    public void ThenHome()
+    {
+        Assert.That(Home.IsHomeHeaderVisible(10), Is.True,
+            "Home was not displayed after login with valid credentials:" + Environment.NewLine + string.Join(Environment.NewLine, _failures));
+    }
+
+    [When("user logs out from home menu")]
+    public void WhenLogout() => Home.LogoutFromMenu();
+
+    [Then("login screen should be displayed after logout")]
+    public void ThenLoginAfterLogout()
+    {
+        if (!OnLoginScreen(20))
+        {
+            Check(false, $"Login screen was not displayed after logout (evidence {Login.SaveEvidence("login_after_logout")})");
+        }
+        AccountFlows.TryReachLoginScreen();
+        AssertChecks();
+    }
+
+    // ---------- Navigation ----------
+
+    [Then("forgot password link should open the forgot password screen and its back button should return to login")]
+    public void ThenForgotPasswordLink()
     {
         var page = Login;
-        if (page.IsLoginScreenVisible(1))
+        page.TapForgotPassword();
+        if (page.IsForgotPasswordScreenVisible())
         {
+            PageFactory.ForgotPassword().TapBack();
+            CheckBackOnLogin("Back from forgot password");
             return;
         }
 
-        var welcome = Welcome;
-        var home = Home;
+        Check(false, $"Forgot password link did not open the forgot password screen (evidence {page.SaveEvidence("login_forgot")})");
+        CheckBackOnLogin("Forgot password link");
+    }
 
-        for (var i = 0; i < 2; i++)
+    /// <summary>
+    /// The sign up link leads to the registration form (Android) or the welcome screen with the registration choices; both
+    /// are polled together so neither wait delays the other.
+    /// </summary>
+    [Then("sign up link should leave the login screen for sign up and the user should get back to login")]
+    public void ThenSignUpLink()
+    {
+        var page = Login;
+        var registration = PageFactory.Registration();
+        page.TapSignUp();
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var screen = "";
+        while (screen.Length == 0 && sw.Elapsed.TotalSeconds < 8)
         {
-            var state = QuickScreenState();
-            if (state == "login")
-            {
-                return;
-            }
+            screen = registration.IsRegistrationScreenVisible(0.5) ? "registration"
+                : Welcome.IsWelcomeVisible(0.5) ? "welcome" : "";
+        }
 
-            if (state == "welcome")
-            {
-                try
-                {
-                    welcome.TapLoginAsExistingUser();
-                }
-                catch
-                {
-                    page.NavigateToLoginIfNeeded();
-                }
-            }
-            else if (state == "auth_child")
+        Console.WriteLine($"Sign up opened: {(screen.Length > 0 ? screen : "nothing known")}");
+        if (screen == "welcome")
+        {
+            Welcome.TapLoginAsExistingUser();
+            CheckBackOnLogin("Login as existing user after sign up");
+            return;
+        }
+
+        if (screen == "registration")
+        {
+            if (TestHost.Platform == MobilePlatform.Android)
             {
                 SafeBack();
+                CheckBackOnLogin("Android back from registration after sign up");
+                return;
             }
-            else if (state == "home")
-            {
-                home.LogoutFromMenu();
-            }
-            else
+
+            Assert.That(AccountFlows.TryReachLoginScreen(), Is.True, "Login screen could not be reached from registration");
+            return;
+        }
+
+        Check(false, $"Sign up link opened neither the welcome nor the registration screen (evidence {page.SaveEvidence("login_signup")})");
+        CheckBackOnLogin("Sign up link");
+    }
+
+    /// <summary>The Facebook login is the same flow as from settings, so the settings page helpers detect and cancel it.</summary>
+    [Then("Facebook login should open and cancelling it should return to login")]
+    public void ThenFacebookLogin()
+    {
+        var page = Login;
+        var facebook = PageFactory.Settings();
+        page.TapFacebookLogin();
+        if (facebook.IsFacebookFlowShown())
+        {
+            facebook.CancelFacebook();
+            CheckBackOnLogin("After cancelling the Facebook login");
+            return;
+        }
+
+        Check(false, $"The Facebook login was not displayed (evidence {page.SaveEvidence("login_facebook")})");
+        CheckBackOnLogin("Facebook login");
+    }
+
+    [Then("Android back should open the welcome screen and login as existing user should return to login")]
+    public void ThenAndroidBack()
+    {
+        if (TestHost.Platform == MobilePlatform.Android)
+        {
+            if (Driver.IsKeyboardShown())
             {
                 SafeBack();
             }
 
-            if (page.IsLoginScreenVisible(1))
+            SafeBack();
+            if (Welcome.IsWelcomeVisible(6))
             {
-                return;
+                Welcome.TapLoginAsExistingUser();
+                CheckBackOnLogin("Login as existing user after Android back");
+            }
+            else
+            {
+                Check(false, $"Android back from login did not open the welcome screen (evidence {Login.SaveEvidence("login_back")})");
+                CheckBackOnLogin("Android back");
             }
         }
 
-        Assert.That(page.IsLoginScreenVisible(2), Is.True, "Login screen was not visible");
-    }
-
-    [Then("login screen should be displayed quickly")]
-    public void ThenLoginScreenDisplayedQuickly()
-    {
-        var page = Login;
-        if (page.IsLoginScreenVisible(1))
-        {
-            return;
-        }
-
-        if (QuickScreenState() == "auth_child")
-        {
-            SafeBack();
-        }
-
-        Assert.That(page.IsLoginScreenVisible(2), Is.True, "Login screen was not visible quickly after back");
+        AssertChecks();
     }
 }

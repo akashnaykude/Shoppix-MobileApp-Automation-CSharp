@@ -123,22 +123,6 @@ public abstract class HomePage : BasePage
         return PageSourceLower().Contains("loading...");
     }
 
-    public bool IsTooManyRequestsVisible(double timeout = 2)
-    {
-        if (!Present(OopsTitle))
-        {
-            return false;
-        }
-
-        if (Present(TooManyRequests))
-        {
-            return true;
-        }
-
-        var src = PageSourceLower();
-        return src.Contains("too many requests") && src.Contains("please try again later");
-    }
-
     /// <summary>
     /// Token balance of the home "You've got N tokens" card (Android: three TextViews, iOS: one label);
     /// null when it is not shown within <paramref name="timeout"/>.
@@ -212,47 +196,6 @@ public abstract class HomePage : BasePage
         {
             return false;
         }
-    }
-
-    public string WaitForPostRegistrationState(double timeout = 35)
-    {
-        // iOS shows a native "Would Like to Send You Notifications" dialog right after
-        // registration. Tap "Allow" fast and deterministically so it never blocks the flow.
-        AcceptNotificationAllowFast();
-
-        var sw = Stopwatch.StartNew();
-        while (sw.Elapsed.TotalSeconds < timeout)
-        {
-            if (TestHost.Platform == MobilePlatform.Ios)
-            {
-                AcceptNotificationAllowFast();
-            }
-
-            if (IsTooManyRequestsVisible())
-            {
-                return "rate_limited";
-            }
-
-            // Cheap locator checks first; IsHomeLikeState reads the full page source.
-            if (Present(HomeHeader))
-            {
-                return "home";
-            }
-
-            if (IsTutorialVisible())
-            {
-                return "tutorial";
-            }
-
-            if (IsHomeLikeState())
-            {
-                return "home";
-            }
-
-            Thread.Sleep(300);
-        }
-
-        return "unknown";
     }
 
     // Fast, deterministic accept of the iOS notification permission dialog: taps "Allow".
@@ -424,25 +367,6 @@ public abstract class HomePage : BasePage
         }
 
         return false;
-    }
-
-    public virtual bool CleanupNewlyRegisteredAccount(string password)
-    {
-        if (IsTutorialVisible(2))
-        {
-            if (!SkipTutorialIfPresent(25))
-            {
-                return false;
-            }
-        }
-
-        if (!IsHomeHeaderVisible(10))
-        {
-            return false;
-        }
-
-        OpenSettingsFromHome();
-        return DeleteAccountFromSettings(password);
     }
 
     public void LogoutFromMenu()
