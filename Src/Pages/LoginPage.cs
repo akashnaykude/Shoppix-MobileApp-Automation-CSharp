@@ -82,6 +82,22 @@ public abstract class LoginPage : BasePage
 
     public bool IsLoginScreenVisible(double timeout = 10) => IsVisible(WelcomeTitle, timeout);
 
+    /// <summary>
+    /// The login screen, with the iOS keyboard closed first: it scrolls the heading out of view (visible="false").
+    /// Closing it again after the wait covers a keyboard that only comes up once the screen has settled (e.g. after logout).
+    /// </summary>
+    public bool IsLoginScreenShown(double timeout = 8)
+    {
+        HideKeyboard();
+        if (IsLoginScreenVisible(timeout))
+        {
+            return true;
+        }
+
+        HideKeyboard();
+        return IsLoginScreenVisible(2);
+    }
+
     public bool AreFieldLabelsVisible() => IsVisible(EmailLabel, 6) && IsVisible(PasswordLabel, 6);
 
     public bool IsEmailFieldReady()
@@ -412,14 +428,24 @@ public abstract class LoginPage : BasePage
         return false;
     }
 
-    public void TapForgotPassword() => FindClickable(ForgotPassword, 8).Click();
+    public void TapForgotPassword()
+    {
+        // iOS: the keyboard can cover the link (e.g. right after returning to login).
+        HideKeyboard();
+        FindClickable(ForgotPassword, 8).Click();
+    }
 
     public virtual void TapFacebookLogin() => FindClickable(FacebookLogin, 8).Click();
 
     /// <summary>Leaves the login screen for the welcome screen (Android: back).</summary>
     public virtual void OpenWelcome() => SafeBack();
 
-    public void TapSignUp()
+    /// <summary>iOS: closes the keyboard so the whole login screen is visible. Android: nothing to do.</summary>
+    public virtual void HideKeyboard()
+    {
+    }
+
+    public virtual void TapSignUp()
     {
         DismissKeyboardIfNeeded();
 
@@ -489,27 +515,11 @@ public abstract class LoginPage : BasePage
         return descriptionVisible || backVisible;
     }
 
-    public bool IsSignUpScreenVisible()
-    {
-        if (IsLoginScreenVisible(1))
-        {
-            return false;
-        }
+    /// <summary>The email format message (Android shows none: it disables the Login button instead).</summary>
+    public bool IsEmailFormatErrorVisible(double timeout = 3) => IsVisible(InvalidEmailError, timeout);
 
-        var src = PageSourceLower();
-        return src.Contains("sign up") || src.Contains("register") || src.Contains("let's get started") || src.Contains("lets get started");
-    }
-
-    public bool IsEmailFormatErrorVisible()
-    {
-        if (IsVisible(InvalidEmailError, 3))
-        {
-            return true;
-        }
-
-        var src = PageSourceLower();
-        return src.Contains("invalid") && src.Contains("email");
-    }
+    /// <summary>The email format message on screen right now (visible, not just in the tree: iOS keeps hidden copies).</summary>
+    public bool HasEmailFormatError() => IsVisible(InvalidEmailError, 0.5);
 
     public bool IsEmailRequiredErrorVisible()
     {
@@ -578,12 +588,5 @@ public abstract class LoginPage : BasePage
         {
             return false;
         }
-    }
-
-    public virtual bool HasBasicAccessibilityLabels()
-    {
-        var src = PageSource();
-        string[] checks = { "Kantar Logo", "Connect with Facebook", "Email", "Password", "Login" };
-        return checks.Where(token => token.Length > 0).All(src.Contains);
     }
 }

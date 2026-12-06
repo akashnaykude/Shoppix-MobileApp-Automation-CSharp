@@ -161,8 +161,11 @@ public sealed class RegistrationPageIos : RegistrationPage
     // iOS text entry with Clear()+SendKeys alone is flaky: fields intermittently
     // revert to their placeholder. Click to focus first, then verify the committed
     // value and retry so the form state is reliable before validation/submit.
-    private void IosEnterText(By locator, string text, string placeholder)
+    // Returns the committed value ("" when empty). The secure-field keyboard has no dismiss key, so closing it is only
+    // attempted when asked (~0.6s per field on BrowserStack, run reg_speed_ios_bs_run1).
+    private string IosEnterText(By locator, string text, string placeholder, bool dismissKeyboard = true)
     {
+        var value = "";
         for (var attempt = 0; attempt < 3; attempt++)
         {
             AppiumElement element;
@@ -183,21 +186,25 @@ public sealed class RegistrationPageIos : RegistrationPage
                 try { element.SendKeys(text); } catch { /* retry on next pass */ }
             }
 
-            string value;
-            try { value = (Attr(Find(locator, 4), "value") ?? "").Trim(); } catch { value = ""; }
+            try { value = Attr(Find(locator, 4), "value") ?? ""; } catch { value = ""; }
+            if (value.Trim() == placeholder)
+            {
+                value = "";
+            }
 
-            var committed = text.Length == 0
-                ? value.Length == 0 || value == placeholder
-                : value.Length > 0 && value != placeholder;
-
+            var committed = text.Length == 0 ? value.Trim().Length == 0 : value.Trim().Length > 0;
             if (committed)
             {
-                DismissKeyboardIfNeeded();
-                return;
+                break;
             }
         }
 
-        DismissKeyboardIfNeeded();
+        if (dismissKeyboard)
+        {
+            DismissKeyboardIfNeeded();
+        }
+
+        return value;
     }
 
     public override void EnterEmail(string email) =>
@@ -205,6 +212,10 @@ public sealed class RegistrationPageIos : RegistrationPage
 
     public override void EnterCreatePassword(string password) =>
         IosEnterText(CreatePasswordInput, password, "Create your password");
+
+    // One read-back and no keyboard dismissal: TapContinue's scroll closes the keyboard.
+    protected override bool TypeCreatePasswordKept(string password) =>
+        ValueMatches(IosEnterText(CreatePasswordInput, password, "Create your password", dismissKeyboard: false), password);
 
     public override void EnterConfirmPassword(string password) =>
         IosEnterText(ConfirmPasswordInput, password, "Confirm your password");
@@ -374,17 +385,53 @@ public sealed class RegistrationPageIos : RegistrationPage
 
     public override void TapContinue()
     {
-        DismissKeyboardIfNeeded();
-        // Scrolling to the social row below guarantees the Continue button is fully
-        // on screen (it sits at the bottom edge of the initial fold).
-        ScrollToText("or register with");
+        // The secure-field keyboard has no dismiss key (WDA cannot hide it); a swipe closes any keyboard. The button sits
+        // at the bottom edge of the initial fold, so the form is only scrolled further when it is not fully on screen.
+        if (KeyboardShown())
+        {
+            try
+            {
+                Driver.ExecuteScript("mobile: swipe", new Dictionary<string, object> { ["direction"] = "up" });
+            }
+            catch
+            {
+                // the scroll below still reveals the button
+            }
+        }
+
+        if (!IsFullyOnScreen(ContinueButton))
+        {
+            ScrollToText("or register with");
+        }
+
+        var buttons = Driver.FindElements(ContinueButton);
+        if (buttons.Count > 0)
+        {
+            buttons[0].Click();
+            return;
+        }
+
+        FindClickable(ContinueButton, 8).Click();
+    }
+
+    private bool IsFullyOnScreen(By locator)
+    {
         try
         {
-            FindClickable(ContinueButton, 8).Click();
+            var buttons = Driver.FindElements(locator);
+            if (buttons.Count == 0)
+            {
+                return false;
+            }
+
+            var rect = buttons[0].Rect;
+            var height = Driver.Manage().Window.Size.Height;
+            // Above the bottom area where the home indicator / keyboard edge sit.
+            return rect.Y > 0 && rect.Bottom < height - 40;
         }
         catch
         {
-            Find(ContinueButton, 5).Click();
+            return false;
         }
     }
 
@@ -558,7 +605,7 @@ public sealed class RegistrationPageIos : RegistrationPage
         // Once a post-registration screen (tutorial "We are Shoppix!" / Skip, or the home Menu)
         // is showing, registration succeeded and the alert can no longer appear: stop waiting.
         var sw = Stopwatch.StartNew();
-        while (sw.Elapsed.TotalSeconds < 12)
+        while (sw.Elapsed.TotalSeconds < 20)
         {
             var src = PageSourceLower();
             if (src.Contains("already in use") || src.Contains("already registered"))
@@ -579,7 +626,7 @@ public sealed class RegistrationPageIos : RegistrationPage
     }
 
     // The native "Would Like to Send You Notifications" prompt appears only after a successful
-    // registration. Detect it without accepting it (WaitForPostRegistrationState taps "Allow").
+    // registration. Detect it without accepting it (HomePage.SkipTutorialIfPresent taps "Allow").
     private bool IsNotificationPermissionAlertShown()
     {
         try

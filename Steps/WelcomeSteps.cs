@@ -1,5 +1,4 @@
-using NUnit.Framework;
-using OpenQA.Selenium;
+﻿using NUnit.Framework;
 using Reqnroll;
 using Shoppix.MobileApp.Automation.Pages;
 using Shoppix.MobileApp.Automation.Support;
@@ -7,303 +6,231 @@ using static Shoppix.MobileApp.Automation.Support.StepHelpers;
 
 namespace Shoppix.MobileApp.Automation.Steps;
 
-/// <summary>Port of Steps/Welcome_steps.py (scoped to the Welcome feature).</summary>
+/// <summary>Welcome screen steps; checks are recorded (<see cref="SoftChecks"/>) and the last step reports them.</summary>
 [Binding]
 [Scope(Feature = "Welcome screen")]
 public sealed class WelcomeSteps
 {
-    private WelcomePage Welcome => PageFactory.Welcome();
-    private LoginPage Login => PageFactory.Login();
-    private HomePage Home => PageFactory.Home();
+    private readonly SoftChecks _checks;
+    private string _orientation = "";
 
-    private string QuickScreenState()
+    public WelcomeSteps(SoftChecks checks) => _checks = checks;
+
+    private static WelcomePage Welcome => PageFactory.Welcome();
+    private static LoginPage Login => PageFactory.Login();
+    private static RegistrationPage Registration => PageFactory.Registration();
+
+    /// <summary>Back on welcome; when not, records it with evidence and gets there so the next check can run.</summary>
+    private void CheckBackOnWelcome(string context)
     {
-        string src;
-        try
-        {
-            src = (Driver.PageSource ?? "").ToLowerInvariant();
-        }
-        catch
-        {
-            return "unknown";
-        }
-
-        if (src.Contains("let's get started") || src.Contains("lets get started") || src.Contains("let\u2019s get started"))
-        {
-            return "welcome";
-        }
-
-        if (src.Contains("welcome back!") || src.Contains("enter your email"))
-        {
-            return "login";
-        }
-
-        if (src.Contains("menu_action_setting") || src.Contains("img_header"))
-        {
-            return "home";
-        }
-
-        return "unknown";
-    }
-
-    private bool IsAnyKnownAppScreenVisible() =>
-        Welcome.IsWelcomeVisible(4) || Login.IsLoginScreenVisible(4) || Home.IsHomeHeaderVisible(4);
-
-    private void RecoverToWelcomeWithoutReinstall()
-    {
-        ActivateApp();
-
-        if (Welcome.IsWelcomeVisible(6))
+        if (Welcome.IsWelcomeVisible(8))
         {
             return;
         }
 
-        var state = QuickScreenState();
-        if (state == "welcome")
-        {
-            return;
-        }
-
-        if (state == "home")
-        {
-            Home.LogoutFromMenu();
-            if (Welcome.IsWelcomeVisible(4))
-            {
-                return;
-            }
-        }
-
-        if (state == "login")
-        {
-            if (!SafeBack())
-            {
-                SoftRelaunchApp();
-            }
-
-            if (Welcome.IsWelcomeVisible(4))
-            {
-                return;
-            }
-        }
-
-        for (var i = 0; i < 2; i++)
-        {
-            if (Welcome.IsWelcomeVisible(3))
-            {
-                return;
-            }
-
-            if (Home.IsHomeHeaderVisible(3))
-            {
-                Home.LogoutFromMenu();
-                continue;
-            }
-
-            if (Login.IsLoginScreenVisible(3))
-            {
-                SoftRelaunchApp();
-                continue;
-            }
-
-            SoftRelaunchApp();
-        }
-
-        Assert.That(Welcome.IsWelcomeVisible(10), Is.True, "Could not navigate back to welcome screen without reinstall");
+        _checks.Fail($"{context}: the welcome screen was not displayed (evidence {Welcome.SaveEvidence("welcome_not_back")})");
+        AccountFlows.EnsureWelcomeScreen();
     }
 
-    private void EnsureWelcomeScreenWithoutRelaunch()
+    /// <summary>From login back to welcome: Android system back (the keyboard takes the first one), iOS the sign up link.</summary>
+    private static void LeaveLoginForWelcome()
     {
-        if (QuickScreenState() == "welcome")
-        {
-            return;
-        }
-
-        if (Welcome.IsWelcomeVisible(2))
-        {
-            return;
-        }
-
-        try
-        {
-            RecoverToWelcomeWithoutReinstall();
-            return;
-        }
-        catch (AssertionException)
-        {
-            SoftRelaunchApp();
-            if (Login.IsLoginScreenVisible(3))
-            {
-                SafeBack();
-            }
-        }
-
-        if (!Welcome.IsWelcomeVisible(6))
-        {
-            throw new AssertionException("Could not navigate back to welcome screen without reinstall");
-        }
-    }
-
-    [Given("user is on welcome screen")]
-    public void GivenUserIsOnWelcomeScreen()
-    {
-        EnsureWelcomeScreenWithoutRelaunch();
-        Assert.That(Welcome.IsWelcomeVisible(10), Is.True, "Welcome screen was not visible");
-    }
-
-    [Then("welcome screen loads with expected UI content")]
-    public void ThenWelcomeLoadsWithExpectedContent()
-    {
-        var page = Welcome;
-        Assert.Multiple(() =>
-        {
-            Assert.That(page.IsLogoVisible(), Is.True, "Kantar logo should be visible");
-            Assert.That(page.IsHeadingVisible(), Is.True, "Welcome heading should be visible");
-            Assert.That(page.IsSubtitleVisible(), Is.True, "Welcome subtitle should be visible");
-            Assert.That(page.IsLoginCtaVisible(), Is.True, "Login as existing User should be visible");
-            Assert.That(page.IsOrRegisterTextVisible(), Is.True, "Register helper text should be visible");
-            Assert.That(page.IsFacebookIconVisible(), Is.True, "facebook icon button should be visible");
-            Assert.That(page.IsEmailIconVisible(), Is.True, "email icon button should be visible");
-            Assert.That(page.IsFooterVersionVisible(), Is.True, "version text should be visible");
-            Assert.That(page.IsFooterStageVisible(), Is.True, "environment label should be visible");
-        });
-    }
-
-    [When("user taps Login as existing User")]
-    public void WhenTapLoginAsExistingUser() => Welcome.TapLoginAsExistingUser();
-
-    [When("user taps Facebook registration icon")]
-    public void WhenTapFacebookRegistrationIcon() => Welcome.TapFacebookRegistrationIcon();
-
-    [When("user taps Email registration icon")]
-    public void WhenTapEmailRegistrationIcon() => Welcome.TapEmailRegistrationIcon();
-
-    [Then("login screen should be displayed")]
-    public void ThenLoginScreenDisplayed() =>
-        Assert.That(Login.IsLoginScreenVisible(12), Is.True, "Login screen was not visible");
-
-    [Then("Facebook login flow should be displayed")]
-    public void ThenFacebookLoginFlowDisplayed()
-    {
-        var page = Welcome;
-        if (page.DismissOopsDialogIfPresent(5))
-        {
-            return;
-        }
-
-        if (QuickScreenState() == "welcome")
-        {
-            Assert.That(page.IsWelcomeVisible(1), Is.False, "Facebook login flow did not open");
-        }
-
-        try
-        {
-            Driver.Navigate().Back();
-        }
-        catch
-        {
-            // keep stable
-        }
-    }
-
-    [Then("email registration flow should be displayed")]
-    public void ThenEmailRegistrationFlowDisplayed()
-    {
-        if (QuickScreenState() == "welcome")
-        {
-            Assert.That(Welcome.IsWelcomeVisible(1), Is.False, "Email registration flow did not open");
-        }
-    }
-
-    [When("user cancels Facebook login")]
-    public void WhenCancelFacebookLogin() => AbortToWelcome();
-
-    [When("user cancels email registration")]
-    public void WhenCancelEmailRegistration() => AbortToWelcome();
-
-    private void AbortToWelcome()
-    {
-        // iOS has no hardware/OS back, so SafeBack is a no-op there. A clean app
-        // relaunch reliably aborts any in-app or external (OAuth) flow back to Welcome.
         if (TestHost.Platform == MobilePlatform.Ios)
         {
-            SoftRelaunchApp();
-            Welcome.IsWelcomeVisible(15);
+            Login.OpenWelcome();
             return;
+        }
+
+        if (Driver.IsKeyboardShown())
+        {
+            SafeBack();
         }
 
         SafeBack();
     }
 
-    [Then("user should return to welcome screen")]
-    public void ThenUserReturnsToWelcome()
+    [Given("user is on welcome screen")]
+    public void GivenOnWelcome() => AccountFlows.EnsureWelcomeScreen();
+
+    [Then("welcome screen should display expected UI content")]
+    public void ThenWelcomeContent()
     {
-        EnsureWelcomeScreenWithoutRelaunch();
-        Assert.That(Welcome.IsWelcomeVisible(10), Is.True, "User did not return to welcome screen");
+        var page = Welcome;
+        _checks.Check(page.IsLogoVisible(), "Kantar logo not visible");
+        _checks.Check(page.IsHeadingVisible(), "Welcome heading not visible");
+        _checks.Check(page.IsSubtitleVisible(), "Welcome subtitle not visible");
+        _checks.Check(page.IsLoginCtaVisible(), "'Login as existing user' not visible");
+        _checks.Check(page.IsOrRegisterTextVisible(), "'or register with' text not visible");
+        _checks.Check(page.IsFacebookIconVisible(), "Facebook registration icon not visible");
+        _checks.Check(page.IsEmailIconVisible(), "Email registration icon not visible");
+        _checks.Check(page.IsFooterVersionVisible(), "Version text not visible");
+        _checks.Check(page.IsFooterStageVisible(), "Environment label not visible");
+        _checks.Check(page.HasAppleSignUp() == (TestHost.Platform == MobilePlatform.Ios),
+            TestHost.Platform == MobilePlatform.Ios ? "iOS welcome has no 'Sign up with Apple'" : "Android welcome offers an Apple sign up");
+    }
+
+    [Then("login as existing user should open login and the user should get back to welcome")]
+    public void ThenLoginAsExistingUser()
+    {
+        Welcome.TapLoginAsExistingUser();
+        if (!Login.IsLoginScreenShown(12))
+        {
+            _checks.Fail($"'Login as existing user' did not open login (evidence {Welcome.SaveEvidence("welcome_login")})");
+            AccountFlows.EnsureWelcomeScreen();
+            return;
+        }
+
+        LeaveLoginForWelcome();
+        CheckBackOnWelcome(TestHost.Platform == MobilePlatform.Ios ? "Sign up link from login" : "Android back from login");
+    }
+
+    /// <summary>
+    /// Login must open once: on Android a single back must return to welcome (a second login screen on the stack would
+    /// show login again).
+    /// </summary>
+    [Then("a quick double tap on login as existing user should open login only once")]
+    public void ThenDoubleTapOpensLoginOnce()
+    {
+        Welcome.DoubleTapLoginAsExistingUser();
+        if (!Login.IsLoginScreenShown(12))
+        {
+            _checks.Fail($"A double tap on 'Login as existing user' did not open login (evidence {Welcome.SaveEvidence("welcome_double_tap")})");
+            AccountFlows.EnsureWelcomeScreen();
+            return;
+        }
+
+        LeaveLoginForWelcome();
+        if (TestHost.Platform == MobilePlatform.Android && Login.IsLoginScreenVisible(2))
+        {
+            _checks.Fail("A double tap on 'Login as existing user' opened login twice: one back still shows login");
+        }
+
+        CheckBackOnWelcome("After the double tap and back");
     }
 
     [When("app is sent to background")]
-    public void WhenAppSentToBackground() => BackgroundApp(2);
+    public void WhenAppBackground() => SendAppToBackground();
 
     [When("app is brought to foreground")]
-    public void WhenAppBroughtToForeground()
-    {
-        Assert.That(string.IsNullOrEmpty(AppPackage), Is.False, "App package not available in capabilities");
-        ActivateApp();
-    }
+    public void WhenAppForeground() => ResumeAppFromRecents();
 
     [When("device orientation is changed")]
-    public void WhenDeviceOrientationChanged() => ChangeOrientation();
+    public void WhenOrientationChanged()
+    {
+        _orientation = RotateToLandscape();
+        Console.WriteLine($"Orientation after rotating: {_orientation}");
+    }
 
-    [Then("welcome screen should be displayed correctly")]
-    public void ThenWelcomeDisplayedCorrectly()
+    private void CheckWelcomeContent(string context)
     {
         var page = Welcome;
-        Assert.That(page.IsWelcomeVisible(10), Is.True, "Welcome screen heading was not visible");
-        Assert.That(page.IsCoreWelcomeContentVisible(), Is.True, "Welcome screen content was not displayed correctly");
+        if (!page.IsWelcomeVisible(8))
+        {
+            _checks.Fail($"{context}: the welcome screen was not displayed (evidence {page.SaveEvidence("welcome_" + context.Replace(' ', '_'))})");
+            return;
+        }
+
+        _checks.Check(page.IsCoreWelcomeContentVisible(), $"{context}: welcome content (logo, heading, subtitle, login, register text) not displayed");
     }
 
-    [When("user presses Android back")]
-    public void WhenPressAndroidBack()
+    [Then("welcome screen should be displayed with its content")]
+    public void ThenWelcomeAfterResume() => CheckWelcomeContent("after background and resume");
+
+    [Then("welcome screen should be displayed with its content in landscape and back in portrait")]
+    public void ThenWelcomeAfterRotation()
     {
-        try
-        {
-            Driver.Navigate().Back();
-        }
-        catch
-        {
-            // non-blocking
-        }
+        CheckWelcomeContent($"in landscape ({_orientation})");
+        RotateToPortrait();
+        CheckWelcomeContent("back in portrait");
     }
 
-    [Then("app should handle back press gracefully")]
-    public void ThenBackPressHandledGracefully()
+    /// <summary>Welcome is the root screen: Android back leaves the app (or stays on welcome), and the app reopens on welcome.</summary>
+    [Then("Android back on welcome should leave the app and reopening it should show welcome or login")]
+    public void ThenAndroidBackOnWelcome()
     {
-        ActivateApp();
-        Assert.That(IsAnyKnownAppScreenVisible(), Is.True, "App did not recover to a known screen after back press");
+        if (TestHost.Platform == MobilePlatform.Android)
+        {
+            SafeBack();
+            Thread.Sleep(1500);
+            string source;
+            try
+            {
+                source = Driver.PageSource ?? "";
+            }
+            catch
+            {
+                source = "";
+            }
+
+            var stillInApp = source.Contains($"package=\"{AppPackage}\"");
+            Console.WriteLine($"Android back on welcome: {(stillInApp ? "the app stayed in front" : "the app was left")}");
+            _checks.Check(!stillInApp || Welcome.IsWelcomeVisible(2),
+                () => $"Android back on welcome opened another app screen (evidence {Welcome.SaveEvidence("welcome_back")})");
+            ActivateApp();
+            // After a previous login the app may start on login with the last email filled in (run wfr_android_local_run1).
+            var reopened = Welcome.IsWelcomeVisible(15) ? "welcome" : Login.IsLoginScreenShown(3) ? "login" : "";
+            Console.WriteLine($"Reopened after Android back on: {(reopened.Length > 0 ? reopened : "an unknown screen")}");
+            _checks.Check(reopened.Length > 0,
+                () => $"Reopening the app after Android back showed neither welcome nor login (evidence {Welcome.SaveEvidence("welcome_reopen")})");
+        }
+
+        _checks.AssertAll();
     }
 
-    [When("user taps Login as existing User twice quickly")]
-    public void WhenTapLoginAsExistingUserTwice()
+    /// <summary>The Facebook login is the same flow as from settings, so the settings page helpers detect and cancel it.</summary>
+    [Then("Facebook registration should open and cancelling it should return to welcome")]
+    public void ThenFacebookRegistration()
     {
-        Welcome.TapLoginAsExistingUser();
-        if (Welcome.IsWelcomeVisible(2))
+        var facebook = PageFactory.Settings();
+        Welcome.TapFacebookRegistrationIcon();
+        if (facebook.IsFacebookFlowShown())
         {
-            Welcome.TapLoginAsExistingUser();
+            facebook.CancelFacebook();
+            CheckBackOnWelcome("After cancelling the Facebook registration");
+            return;
         }
-        else if (Login.IsLoginScreenVisible(3))
-        {
-            // already navigated
-        }
+
+        _checks.Fail($"The Facebook registration was not displayed (evidence {Welcome.SaveEvidence("welcome_facebook")})");
+        CheckBackOnWelcome("Facebook registration");
     }
 
-    [When("user presses Android back from login screen")]
-    public void WhenPressAndroidBackFromLogin() => SafeBack();
+    /// <summary>The email icon opens the registration form, or the waiting list form when the environment has it enabled.</summary>
+    [Then("email registration should open and its back button and Android back should return to welcome")]
+    public void ThenEmailRegistration()
+    {
+        foreach (var useSystemBack in TestHost.Platform == MobilePlatform.Android ? new[] { false, true } : new[] { false })
+        {
+            Welcome.TapEmailRegistrationIcon();
+            var registration = Registration.IsRegistrationScreenVisible(10);
+            var waitingList = !registration && PageFactory.WaitingList().IsWaitingListVisible(2);
+            if (!registration && !waitingList)
+            {
+                _checks.Fail($"The email icon opened neither registration nor the waiting list (evidence {Welcome.SaveEvidence("welcome_email")})");
+                AccountFlows.EnsureWelcomeScreen();
+                break;
+            }
 
-    [Then("welcome screen should be displayed again")]
-    public void ThenWelcomeDisplayedAgain() =>
-        Assert.That(Welcome.IsWelcomeVisible(10), Is.True, "Welcome screen was not visible after back");
+            if (useSystemBack)
+            {
+                if (Driver.IsKeyboardShown())
+                {
+                    SafeBack();
+                }
 
-    [Then("welcome screen should be displayed")]
-    public void ThenWelcomeDisplayed() =>
-        Assert.That(Welcome.IsWelcomeVisible(10), Is.True, "Welcome screen was not visible");
+                SafeBack();
+            }
+            else if (registration)
+            {
+                Registration.TapBack();
+            }
+            else
+            {
+                PageFactory.WaitingList().TapBack();
+            }
+
+            CheckBackOnWelcome($"{(useSystemBack ? "Android back" : "Back button")} from {(registration ? "registration" : "the waiting list")}");
+        }
+
+        _checks.AssertAll();
+    }
 }

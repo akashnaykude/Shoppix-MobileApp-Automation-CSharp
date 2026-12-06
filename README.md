@@ -123,25 +123,18 @@ Rule categories: `settings_options`, `login_password`, `change_password`, `chang
   to give a targeted BrowserStack run its own build; the session is always named after what ran
   (e.g. `iOS - Settings screen: Change password`).
 
-## Platform-specific scenarios (`@android`)
+## Platform-specific checks (Android back)
 
-Some scenarios exercise behaviour that only exists on Android — currently the
-hardware/Android **Back** button (iOS has no equivalent, so these are either
-impossible or meaningless on iOS). They are tagged `@android`, which Reqnroll
-maps to the NUnit category `android`.
+The hardware/Android **Back** button has no iOS equivalent. Instead of separate `@android` scenarios, the Android back
+checks run inside the bigger scenarios of each screen (Welcome, Login, Forgot password, Registration, Settings) and are
+skipped on iOS, so every scenario runs on both platforms. The `@android` tag / `TestCategory!=android` filter is still
+honoured if a future scenario only makes sense on Android:
 
-Exclude them when running on iOS so the run stays clean:
+- `$env:RUN_PROFILE="stage.ios.browserstack"; dotnet test --filter "TestCategory!=android"`
 
-- Full iOS run (BrowserStack), skipping Android-only scenarios:
-  `$env:RUN_PROFILE="stage.ios.browserstack"; dotnet test --filter "TestCategory!=android"`
-- Combine with another selector, e.g. only the Welcome feature on iOS:
-  `$env:RUN_PROFILE="stage.ios.browserstack"; dotnet test --filter "TestCategory=welcome&TestCategory!=android"`
+## Scenario layout
 
-Android runs need no change — they run every scenario, including `@android`.
-
-Scenarios currently tagged `@android`:
-- Welcome — *Back from login returns user to welcome*
-- Welcome — *Welcome screen supports back press without crashing*
-- Login — *Login screen back press behavior is handled correctly*
-- Forgot Password — *Android back from forgot password returns to login*
-- Registration — *Registration screen back press behavior is handled correctly*
+Each screen's checks are grouped into a few bigger scenarios (one visit of the screen checks everything possible
+there), which saves the navigation and app state setup of many small scenarios. Checks that must not stop a scenario
+are recorded (`Src/Support/SoftChecks.cs`) and reported together by the scenario's last step, with evidence (page
+source + screenshot) saved to `artifacts/screenshots` for failed checks.

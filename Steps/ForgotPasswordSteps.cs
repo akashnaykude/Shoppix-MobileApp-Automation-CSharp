@@ -9,7 +9,10 @@ using static Shoppix.MobileApp.Automation.Support.StepHelpers;
 
 namespace Shoppix.MobileApp.Automation.Steps;
 
-/// <summary>Steps for the Forgot password screen feature.</summary>
+/// <summary>
+/// Steps for the Forgot password screen feature. Checks are recorded (<see cref="SoftChecks"/>) and the last step of the
+/// scenario reports them.
+/// </summary>
 [Binding]
 [Scope(Feature = "Forgot password screen")]
 public sealed class ForgotPasswordSteps
@@ -19,14 +22,38 @@ public sealed class ForgotPasswordSteps
     private const string UnregisteredResetEmail = "unknown.user@shoppix.test";
 
     private readonly ScenarioContext _context;
+    private readonly SoftChecks _checks;
 
-    public ForgotPasswordSteps(ScenarioContext context) => _context = context;
+    public ForgotPasswordSteps(ScenarioContext context, SoftChecks checks)
+    {
+        _context = context;
+        _checks = checks;
+    }
 
-    private ForgotPasswordPage Forgot => PageFactory.ForgotPassword();
-    private LoginPage Login => PageFactory.Login();
-    private HomePage Home => PageFactory.Home();
+    private static ForgotPasswordPage Forgot => PageFactory.ForgotPassword();
+    private static LoginPage Login => PageFactory.Login();
+    private static HomePage Home => PageFactory.Home();
 
-    private string ResetEmail => TestHost.GmailAddress.Length > 0 ? TestHost.GmailAddress : TestHost.Email;
+    private static string ResetEmail => TestHost.GmailAddress.Length > 0 ? TestHost.GmailAddress : TestHost.Email;
+
+    private static void OpenForgotPassword()
+    {
+        AccountFlows.EnsureLoginScreen();
+        Login.TapForgotPassword();
+        Assert.That(Forgot.IsForgotPasswordScreenVisible(8), Is.True, "Forgot password screen was not displayed");
+    }
+
+    /// <summary>Back on login; when not, records it with evidence and gets there so the next check can run.</summary>
+    private void CheckBackOnLogin(string context)
+    {
+        if (Login.IsLoginScreenShown(8))
+        {
+            return;
+        }
+
+        _checks.Fail($"{context}: the login screen was not displayed (evidence {Forgot.SaveEvidence("forgot_not_back")})");
+        AccountFlows.EnsureLoginScreen();
+    }
 
     [Given("user is on forgot password screen")]
     public void GivenUserOnForgotPasswordScreen()
@@ -34,71 +61,107 @@ public sealed class ForgotPasswordSteps
         var forgot = Forgot;
         if (!forgot.IsForgotPasswordScreenVisible(1))
         {
-            var login = Login;
             if (forgot.IsConfirmationAlertVisible(1))
             {
                 forgot.TapGoToLogin();
             }
 
-            EnsureLoginScreen(login);
-            login.TapForgotPassword();
-            Assert.That(forgot.IsForgotPasswordScreenVisible(8), Is.True, "Forgot password screen was not displayed");
+            OpenForgotPassword();
         }
 
         forgot.ResetForm();
     }
 
-    private void EnsureLoginScreen(LoginPage login)
-    {
-        if (login.IsLoginScreenVisible(2))
-        {
-            return;
-        }
-
-        for (var i = 0; i < 3; i++)
-        {
-            if (login.IsLoginScreenVisible(1))
-            {
-                return;
-            }
-
-            login.NavigateToLoginIfNeeded();
-            if (login.IsLoginScreenVisible(2))
-            {
-                return;
-            }
-
-            SafeBack();
-        }
-
-        Assert.That(login.IsLoginScreenVisible(4), Is.True, "Could not return to login screen to open forgot password");
-    }
+    // ---------- Screen, validation and navigation ----------
 
     [Then("forgot password screen should display expected UI content")]
     public void ThenForgotDisplaysExpectedContent()
     {
         var page = Forgot;
-        Assert.Multiple(() =>
-        {
-            Assert.That(page.IsHeadingVisible(), Is.True, "Forgot password heading not visible");
-            Assert.That(page.IsDescriptionVisible(), Is.True, "Forgot password description text not visible");
-            Assert.That(page.IsEmailLabelVisible(), Is.True, "Forgot password email field label not visible");
-            Assert.That(page.IsEmailPlaceholderVisible(), Is.True, "Forgot password email placeholder not visible");
-            Assert.That(page.IsSendButtonVisible(), Is.True, "Forgot password Send button not visible");
-            Assert.That(page.IsBackButtonVisible(), Is.True, "Forgot password back button not visible");
-        });
+        _checks.Check(page.IsHeadingVisible(), "Forgot password heading not visible");
+        _checks.Check(page.IsDescriptionVisible(), "Forgot password description text not visible");
+        _checks.Check(page.IsEmailLabelVisible(), "Forgot password email field label not visible");
+        _checks.Check(page.IsEmailPlaceholderVisible(), "Forgot password email placeholder not visible");
+        _checks.Check(page.IsSendButtonVisible(), "Forgot password Send button not visible");
+        _checks.Check(page.IsBackButtonVisible(), "Forgot password back button not visible");
     }
 
-    [When("user enters an invalid email for reset")]
-    public void WhenEnterInvalidResetEmail() => Forgot.EnterEmail("invalid-email");
+    /// <summary>Android: Send stays disabled for an invalid email. iOS: Send is enabled and tapping it shows an error.</summary>
+    [Then("an invalid or empty email should not request a password reset")]
+    public void ThenInvalidOrEmptyEmailRejected()
+    {
+        var page = Forgot;
+        page.EnterEmail("invalid-email");
+        var rejected = page.IsInvalidEmailRejected(out var detail);
+        Console.WriteLine($"Invalid reset email ({TestHost.Platform}): {detail}");
+        _checks.Check(rejected, $"An invalid email was not rejected: {detail}");
+        if (page.IsConfirmationAlertVisible(1))
+        {
+            page.TapGoToLogin();
+            OpenForgotPassword();
+        }
 
-    [When("user leaves reset email field empty")]
-    public void WhenLeaveResetEmailEmpty() => Forgot.EnterEmail("");
+        page.EnterEmail("");
+        _checks.Check(!page.IsSendButtonEnabled(), "Send button is enabled for an empty email");
+    }
 
-    [When("user enters an unregistered email for reset")]
-    public void WhenEnterUnregisteredResetEmail() => Forgot.EnterEmail(UnregisteredResetEmail);
+    [Then("a registered email should be kept and enable Send")]
+    public void ThenRegisteredEmailEnablesSend()
+    {
+        Assert.That(string.IsNullOrWhiteSpace(ResetEmail), Is.False,
+            "Missing GMAIL_ADDRESS (or SHOPPIX_LOGIN_EMAIL) in .env for the forgot password scenario");
+        var page = Forgot;
+        page.EnterEmail(ResetEmail);
+        var shown = page.GetEmailValue();
+        _checks.Check(string.Equals(shown, ResetEmail.Trim(), StringComparison.OrdinalIgnoreCase),
+            $"Reset email field shows '{shown}' instead of '{ResetEmail}'");
+        _checks.Check(page.WaitUntilSendEnabled(6), "Send button did not become enabled for a valid email");
+    }
 
-    [When("user enters a valid registered email for reset")]
+    [Then("back button and Android back should return to login")]
+    public void ThenBackReturnsToLogin()
+    {
+        Forgot.TapBack();
+        CheckBackOnLogin("Back button from forgot password");
+
+        if (TestHost.Platform == MobilePlatform.Android)
+        {
+            OpenForgotPassword();
+            if (Driver.IsKeyboardShown())
+            {
+                SafeBack();
+            }
+
+            SafeBack();
+            CheckBackOnLogin("Android back from forgot password");
+        }
+
+        OpenForgotPassword();
+    }
+
+    /// <summary>The app must not reveal whether an email is registered: the same confirmation as for a registered one.</summary>
+    [Then("an unregistered email should get the generic confirmation and Go to Login should open login")]
+    public void ThenUnregisteredEmailConfirmation()
+    {
+        var page = Forgot;
+        page.EnterEmail(UnregisteredResetEmail);
+        _checks.Check(page.TapSend(), "Send could not be tapped for an unregistered email");
+        if (page.IsConfirmationAlertVisible())
+        {
+            page.TapGoToLogin();
+            CheckBackOnLogin("Go to Login after the reset confirmation");
+        }
+        else
+        {
+            _checks.Fail($"No generic confirmation for an unregistered email (evidence {page.SaveEvidence("forgot_unregistered")})");
+            AccountFlows.EnsureLoginScreen();
+        }
+
+        _checks.AssertAll();
+    }
+
+    // ---------- Reset with the emailed temporary password ----------
+
     [When("user enters a registered email for reset")]
     public void WhenEnterRegisteredResetEmail()
     {
@@ -106,32 +169,6 @@ public sealed class ForgotPasswordSteps
             "Missing GMAIL_ADDRESS (or SHOPPIX_LOGIN_EMAIL) in .env for the forgot password scenario");
         Forgot.EnterEmail(ResetEmail);
     }
-
-    [Then("user cant tap forgot password Send button")]
-    public void ThenCannotTapSendButton() =>
-        Assert.That(Forgot.IsSendButtonEnabled(), Is.False, "Send button was enabled for an empty email");
-
-    // Android: Send stays disabled for an invalid email. iOS: Send may be enabled, but tapping it
-    // must show an error and must not send a reset (see ForgotPasswordPageIos).
-    [Then("invalid reset email should be rejected")]
-    public void ThenInvalidResetEmailRejected()
-    {
-        var rejected = Forgot.IsInvalidEmailRejected(out var detail);
-        Console.WriteLine($"Invalid reset email ({TestHost.Platform}): {detail}");
-        Assert.That(rejected, Is.True, $"Invalid email was not rejected: {detail}");
-    }
-
-    [Then("forgot password email input should show entered value")]
-    public void ThenForgotEmailShowsEnteredValue()
-    {
-        var actual = Forgot.GetEmailValue();
-        Assert.That(actual.Trim().ToLowerInvariant(), Is.EqualTo(ResetEmail.Trim().ToLowerInvariant()),
-            "Entered reset email value not reflected");
-    }
-
-    [Then("Send button should get enabled")]
-    public void ThenSendButtonEnabled() =>
-        Assert.That(Forgot.WaitUntilSendEnabled(6), Is.True, "Send button did not become enabled for a valid email");
 
     [When("user taps forgot password Send button")]
     public void WhenTapSendButton()
@@ -143,11 +180,6 @@ public sealed class ForgotPasswordSteps
     [Then("reset link confirmation message should be displayed")]
     public void ThenResetConfirmationDisplayed() =>
         Assert.That(Forgot.IsConfirmationAlertVisible(), Is.True, "Reset confirmation message was not displayed");
-
-    [Then("unregistered reset email behavior should be handled")]
-    public void ThenUnregisteredResetHandled() =>
-        Assert.That(Forgot.IsConfirmationAlertVisible(), Is.True,
-            "Generic confirmation message was not displayed for an unregistered email");
 
     [When("user retrieves the temporary password from email")]
     public void WhenRetrieveTemporaryPassword()
@@ -183,8 +215,8 @@ public sealed class ForgotPasswordSteps
             forgot.TapGoToLogin();
         }
 
+        AccountFlows.EnsureLoginScreen();
         var login = Login;
-        EnsureLoginScreen(login);
         login.ResetForm();
         login.LoginWithCredentials(ResetEmail, tempPassword);
     }
@@ -220,29 +252,10 @@ public sealed class ForgotPasswordSteps
         Assert.That(home.IsHomeDashboardVisible(5), Is.True, "Home was not visible after login with temporary password");
     }
 
-    [When("user taps forgot password back button")]
-    public void WhenTapForgotBackButton() => Forgot.TapBack();
-
-    [When("user presses Android back")]
-    public void WhenPressAndroidBack() => SafeBack();
-
     [When("user logs out from home menu")]
     public void WhenUserLogsOut() => Home.LogoutFromMenu();
 
     [Then("user should be on login screen")]
     public void ThenUserShouldBeOnLoginScreen() =>
-        Assert.That(Login.IsLoginScreenVisible(20), Is.True, "Login screen was not visible after sign out");
-
-    [Then("login screen should be displayed")]
-    public void ThenLoginScreenDisplayed()
-    {
-        var login = Login;
-        if (login.IsLoginScreenVisible(2))
-        {
-            return;
-        }
-
-        EnsureLoginScreen(login);
-        Assert.That(login.IsLoginScreenVisible(4), Is.True, "Login screen was not displayed");
-    }
+        Assert.That(Login.IsLoginScreenShown(20), Is.True, "Login screen was not visible after sign out");
 }

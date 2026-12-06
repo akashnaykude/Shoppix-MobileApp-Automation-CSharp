@@ -1,6 +1,7 @@
 using OpenQA.Selenium;
 using OpenQA.Selenium.Appium;
 using OpenQA.Selenium.Appium.Android;
+using Shoppix.MobileApp.Automation.Support;
 
 namespace Shoppix.MobileApp.Automation.Pages;
 
@@ -30,6 +31,25 @@ public abstract class WelcomePage : BasePage
 
     public void TapLoginAsExistingUser() => FindClickable(LoginExistingUserCta, 12).Click();
 
+    /// <summary>Two taps on "Login as existing user" as fast as the driver allows (the second may hit a leaving screen).</summary>
+    public void DoubleTapLoginAsExistingUser()
+    {
+        var cta = FindClickable(LoginExistingUserCta, 12);
+        cta.Click();
+        try
+        {
+            cta.Click();
+        }
+        catch (WebDriverException)
+        {
+            // the screen already changed: only one tap landed
+        }
+    }
+
+    /// <summary>An Apple sign up option on screen (iOS: "Sign up with Apple"; Android: any "apple" text or description).</summary>
+    public bool HasAppleSignUp() =>
+        TestHost.Platform == MobilePlatform.Ios ? Present(AppleIcon) : PageSourceLower().Contains("apple");
+
     public void TapFacebookRegistrationIcon() => FindClickable(FacebookIcon, 12).Click();
 
     public void TapEmailRegistrationIcon() => FindClickable(EmailIcon, 12).Click();
@@ -58,34 +78,4 @@ public abstract class WelcomePage : BasePage
         && IsSubtitleVisible()
         && IsLoginCtaVisible()
         && IsOrRegisterTextVisible();
-
-    public bool IsOopsDialogVisible(double timeout = 2) => IsVisible(OopsTitle, timeout);
-
-    public bool DismissOopsDialogIfPresent(double timeout = 2)
-    {
-        if (!IsOopsDialogVisible(timeout))
-        {
-            return false;
-        }
-
-        try
-        {
-            FindClickable(OopsOkCta, 3).Click();
-            return true;
-        }
-        catch
-        {
-            // fall through to button variant
-        }
-
-        try
-        {
-            FindClickable(OopsOkButton, 3).Click();
-            return true;
-        }
-        catch
-        {
-            return false;
-        }
-    }
 }

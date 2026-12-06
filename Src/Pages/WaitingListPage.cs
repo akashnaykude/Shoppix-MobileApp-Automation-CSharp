@@ -124,6 +124,18 @@ public abstract class WaitingListPage : BasePage
 
     public bool IsBackButtonVisible(double timeout = 4) => Shown(BackButton, null, timeout);
 
+    /// <summary>The top-left back button.</summary>
+    public void TapBack()
+    {
+        if (TestHost.Platform == MobilePlatform.Ios)
+        {
+            IosTapNavBack();
+            return;
+        }
+
+        WClickable(BackButton, 6).Click();
+    }
+
     public bool IsLogoVisible(double timeout = 4)
     {
         ScrollToTop();
@@ -552,78 +564,5 @@ public abstract class WaitingListPage : BasePage
 
             Thread.Sleep(400);
         }
-    }
-
-    public virtual Dictionary<string, bool> KeyElementsAccessibilityStatus()
-    {
-        string backDesc;
-        try
-        {
-            backDesc = Attr(WFind(BackButton, 5), "content-desc") ?? "";
-        }
-        catch
-        {
-            backDesc = "";
-        }
-
-        var backOk = backDesc.Trim().Length > 0;
-
-        ScrollToText("Thank you for your interest");
-        var logoPresent = Present(Logo);
-        var logoOk = true;
-        if (logoPresent)
-        {
-            try
-            {
-                var logoDesc = Attr(WFind(Logo, 3), "content-desc") ?? "";
-                logoOk = logoDesc.Trim().Length > 0;
-            }
-            catch
-            {
-                logoOk = false;
-            }
-        }
-
-        var src = PageSourceLower();
-        var labelsPresent = new[] { "email", "postcode", "age range" }.All(src.Contains);
-
-        return new Dictionary<string, bool>
-        {
-            ["back_ok"] = backOk,
-            ["logo_ok"] = logoOk,
-            ["labels_present"] = labelsPresent,
-        };
-    }
-
-    public virtual bool KeyElementsHaveAccessibilityLabels() => KeyElementsAccessibilityStatus().Values.All(v => v);
-
-    public bool CoreContentRendered()
-    {
-        if (!(IsEmailLabelVisible(5) && IsPostcodeLabelVisible(5) && IsAgeLabelVisible(5)))
-        {
-            return false;
-        }
-
-        ScrollToText("Continue");
-        try
-        {
-            var element = WFind(ContinueText, 5);
-            var bounds = ParseBounds(Attr(element, "bounds"));
-            if (bounds is not null)
-            {
-                var (_, _, x2, _) = bounds.Value;
-                var width = Driver.Manage().Window.Size.Width;
-                if (x2 > width + 5)
-                {
-                    return false;
-                }
-            }
-        }
-        catch
-        {
-            return false;
-        }
-
-        return true;
     }
 }

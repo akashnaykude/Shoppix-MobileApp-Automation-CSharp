@@ -2,6 +2,9 @@
 bin/
 obj/
 
+## Reqnroll generated code-behind (regenerated on every build)
+*.feature.cs
+
 ## Secrets
 .env
 

@@ -67,6 +67,30 @@ public abstract class BasePage
 
     protected string PageSourceLower() => PageSource().ToLowerInvariant();
 
+    /// <summary>Saves the page source and a screenshot as evidence for a failed check; returns the file name (.xml/.png).</summary>
+    public string SaveEvidence(string name)
+    {
+        try
+        {
+            var file = Path.Combine(Hooks.FindProjectRoot(), "artifacts", "screenshots", $"{name}_{DateTime.Now:HHmmss}.xml");
+            File.WriteAllText(file, PageSource());
+            try
+            {
+                Driver.GetScreenshot().SaveAsFile(Path.ChangeExtension(file, ".png"));
+            }
+            catch
+            {
+                // the page source alone is still evidence
+            }
+
+            return Path.GetFileName(file);
+        }
+        catch
+        {
+            return "";
+        }
+    }
+
     protected bool KeyboardShown()
     {
         try

@@ -105,19 +105,84 @@ public static class StepHelpers
         }
     }
 
-    public static void ChangeOrientation()
+    /// <summary>
+    /// Sends the app to the background. Android: the Home key; resume it with <see cref="ResumeAppFromRecents"/>
+    /// (Appium's background command reopens it through the launcher icon intent, which shows home instead of the open screen).
+    /// </summary>
+    public static void SendAppToBackground()
     {
+        if (TestHost.Platform == MobilePlatform.Ios)
+        {
+            BackgroundApp(3);
+            return;
+        }
+
+        ((OpenQA.Selenium.Appium.Android.AndroidDriver)Driver).PressKeyCode(3);
+        Thread.Sleep(3000);
+    }
+
+    /// <summary>
+    /// Android: resumes the app from Recents (app switcher), the way a user returns to a running app; the launcher icon
+    /// reopens it on home instead (probe 2026-12-05). iOS: the app is already back after <see cref="SendAppToBackground"/>.
+    /// </summary>
+    public static void ResumeAppFromRecents()
+    {
+        if (TestHost.Platform == MobilePlatform.Android)
+        {
+            ((OpenQA.Selenium.Appium.Android.AndroidDriver)Driver).PressKeyCode(187);
+            Thread.Sleep(1500);
+            var card = Driver.FindElements(By.XPath(
+                "//*[@clickable='true' and (@content-desc='Shoppix' or @text='Shoppix' or starts-with(@content-desc,'Shoppix'))]"));
+            if (card.Count > 0)
+            {
+                card[0].Click();
+                Thread.Sleep(1500);
+                return;
+            }
+
+            Console.WriteLine("WARNING: the Shoppix card was not found in Recents; resuming through the launcher intent instead");
+        }
+
+        string source;
         try
         {
-            var rotatable = (IRotatable)Driver;
-            var original = rotatable.Orientation;
-            var target = original == ScreenOrientation.Portrait ? ScreenOrientation.Landscape : ScreenOrientation.Portrait;
-            rotatable.Orientation = target;
-            rotatable.Orientation = original;
+            source = Driver.PageSource ?? "";
         }
         catch
         {
-            // Device or app can lock orientation; keep scenario non-blocking.
+            source = "";
+        }
+
+        if (!source.Contains(AppPackage))
+        {
+            ActivateApp();
+        }
+    }
+
+    /// <summary>Rotates to landscape; returns the resulting orientation, or why it did not change (the app may lock portrait).</summary>
+    public static string RotateToLandscape()
+    {
+        var rotatable = (IRotatable)Driver;
+        try
+        {
+            rotatable.Orientation = ScreenOrientation.Landscape;
+            return rotatable.Orientation.ToString();
+        }
+        catch (Exception ex)
+        {
+            return $"not changed ({ex.Message.Split('\n')[0]})";
+        }
+    }
+
+    public static void RotateToPortrait()
+    {
+        try
+        {
+            ((IRotatable)Driver).Orientation = ScreenOrientation.Portrait;
+        }
+        catch
+        {
+            // already portrait / locked
         }
     }
 }

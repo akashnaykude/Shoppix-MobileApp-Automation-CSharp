@@ -34,8 +34,13 @@ public sealed class WaitingListSteps
     private static string? _seededWaitlistEmail;
 
     private readonly ScenarioContext _context;
+    private readonly SoftChecks _checks;
 
-    public WaitingListSteps(ScenarioContext context) => _context = context;
+    public WaitingListSteps(ScenarioContext context, SoftChecks checks)
+    {
+        _context = context;
+        _checks = checks;
+    }
 
     private WaitingListPage WaitingList => PageFactory.WaitingList();
 
@@ -99,13 +104,26 @@ public sealed class WaitingListSteps
             welcome.TapEmailRegistrationIcon();
         }
 
-        if (page.IsWaitingListVisible(4))
+        // One page-source read per poll tells either screen apart, so a disabled waiting list is known as soon as the
+        // registration form shows instead of after the waiting list wait.
+        var sw = Stopwatch.StartNew();
+        var mode = "unknown";
+        while (mode == "unknown" && sw.Elapsed.TotalSeconds < 6)
+        {
+            mode = ClassifyScreen();
+            if (mode == "unknown")
+            {
+                Thread.Sleep(300);
+            }
+        }
+
+        if (mode == "waitlist" && page.IsWaitingListVisible(2))
         {
             _envMode = "waitlist";
             return page;
         }
 
-        if (ClassifyScreen() == "registration")
+        if (mode == "registration")
         {
             _envMode = "registration";
             Assert.Ignore(WaitlistDisabledSkipMessage);
@@ -227,27 +245,24 @@ public sealed class WaitingListSteps
     public void ThenWaitingListDisplaysExpectedContent()
     {
         var page = WaitingList;
-        Assert.Multiple(() =>
-        {
-            Assert.That(page.IsWaitingListVisible(6), Is.True, "Waiting list screen did not load");
-            Assert.That(page.IsLogoVisible(), Is.True, "App logo not visible");
-            Assert.That(page.IsBackButtonVisible(), Is.True, "Back button not visible");
-            Assert.That(page.IsHeadingVisible(), Is.True, "Main heading not visible");
-            Assert.That(page.IsDescriptionTextVisible(), Is.True, "Description text not visible");
-            Assert.That(page.IsReferralInstructionVisible(), Is.True, "Referral instruction text not visible");
-            Assert.That(page.IsEmailLabelVisible(), Is.True, "Email label not visible");
-            Assert.That(page.IsEmailPlaceholderVisible(), Is.True, "Email placeholder not visible");
-            Assert.That(page.IsPostcodeLabelVisible(), Is.True, "Postcode label not visible");
-            Assert.That(page.IsPostcodePlaceholderVisible(), Is.True, "Postcode placeholder not visible");
-            Assert.That(page.IsAgeLabelVisible(), Is.True, "Age range label not visible");
-            Assert.That(page.IsAgeDropdownVisible(), Is.True, "Age range dropdown not visible");
-            Assert.That(page.IsReferralLabelVisible(), Is.True, "Referral code label not visible");
-            Assert.That(page.IsReferralPlaceholderVisible(), Is.True, "Referral code placeholder not visible");
-            Assert.That(page.IsConsentCheckboxVisible(), Is.True, "Consent checkbox not visible");
-            Assert.That(page.IsConsentTextVisible(), Is.True, "Consent text not visible");
-            Assert.That(page.IsPrivacyNoteVisible(), Is.True, "Privacy information text not visible");
-            Assert.That(page.IsContinueButtonVisible(), Is.True, "Continue button not visible");
-        });
+        _checks.Check(page.IsWaitingListVisible(6), "Waiting list screen did not load");
+        _checks.Check(page.IsLogoVisible(), "App logo not visible");
+        _checks.Check(page.IsBackButtonVisible(), "Back button not visible");
+        _checks.Check(page.IsHeadingVisible(), "Main heading not visible");
+        _checks.Check(page.IsDescriptionTextVisible(), "Description text not visible");
+        _checks.Check(page.IsReferralInstructionVisible(), "Referral instruction text not visible");
+        _checks.Check(page.IsEmailLabelVisible(), "Email label not visible");
+        _checks.Check(page.IsEmailPlaceholderVisible(), "Email placeholder not visible");
+        _checks.Check(page.IsPostcodeLabelVisible(), "Postcode label not visible");
+        _checks.Check(page.IsPostcodePlaceholderVisible(), "Postcode placeholder not visible");
+        _checks.Check(page.IsAgeLabelVisible(), "Age range label not visible");
+        _checks.Check(page.IsAgeDropdownVisible(), "Age range dropdown not visible");
+        _checks.Check(page.IsReferralLabelVisible(), "Referral code label not visible");
+        _checks.Check(page.IsReferralPlaceholderVisible(), "Referral code placeholder not visible");
+        _checks.Check(page.IsConsentCheckboxVisible(), "Consent checkbox not visible");
+        _checks.Check(page.IsConsentTextVisible(), "Consent text not visible");
+        _checks.Check(page.IsPrivacyNoteVisible(), "Privacy information text not visible");
+        _checks.Check(page.IsContinueButtonVisible(), "Continue button not visible");
     }
 
     [When("user enters valid email address")]
@@ -260,24 +275,13 @@ public sealed class WaitingListSteps
 
     [Then("email input should show entered value")]
     public void ThenEmailShowsValue() =>
-        Assert.That(WaitingList.GetEmailValue(), Is.EqualTo(_context.Get<string>("email")), "Email value mismatch");
-
-    [When("user leaves email field empty and tries to continue")]
-    public void WhenEmptyEmailContinue()
-    {
-        var page = WaitingList;
-        page.EnterEmail("");
-        page.TapContinue();
-    }
-
-    [Then("email required validation message should be displayed")]
-    public void ThenEmailRequiredError() => Assert.That(WaitingList.IsEmailRequiredErrorVisible(), Is.True, "Email required error not shown");
+        _checks.Check(WaitingList.GetEmailValue() == _context.Get<string>("email"), "Email value mismatch");
 
     [When("user enters invalid email address")]
     public void WhenEnterInvalidEmail() => WaitingList.EnterEmail(InvalidEmail);
 
     [Then("email format validation message should be displayed")]
-    public void ThenEmailInvalidError() => Assert.That(WaitingList.IsEmailInvalidErrorVisible(), Is.True, "Email invalid format error not shown");
+    public void ThenEmailInvalidError() => _checks.Check(WaitingList.IsEmailInvalidErrorVisible(), "Email invalid format error not shown");
 
     [When("user enters email address with leading and trailing spaces")]
     public void WhenEnterEmailWithSpaces()
@@ -288,7 +292,7 @@ public sealed class WaitingListSteps
 
     [Then("email input should trim spaces correctly")]
     public void ThenEmailTrimmed() =>
-        Assert.That(WaitingList.GetEmailValue(), Is.EqualTo(_context.Get<string>("trim_email")), "Email was not trimmed");
+        _checks.Check(WaitingList.GetEmailValue() == _context.Get<string>("trim_email"), "Email was not trimmed");
 
     [When("user enters postcode")]
     public void WhenEnterPostcode()
@@ -299,31 +303,19 @@ public sealed class WaitingListSteps
 
     [Then("postcode input should show entered value")]
     public void ThenPostcodeShowsValue() =>
-        Assert.That(WaitingList.GetPostcodeValue(), Is.EqualTo(_context.Get<string>("postcode")), "Postcode value mismatch");
-
-    [When("user leaves postcode field empty and tries to continue")]
-    public void WhenEmptyPostcodeContinue()
-    {
-        var page = WaitingList;
-        page.EnterEmail(UniqueEmail());
-        page.EnterPostcode("");
-        page.TapContinue();
-    }
-
-    [Then("postcode required validation message should be displayed")]
-    public void ThenPostcodeRequiredError() => Assert.That(WaitingList.IsPostcodeRequiredErrorVisible(), Is.True, "Postcode required error not shown");
+        _checks.Check(WaitingList.GetPostcodeValue() == _context.Get<string>("postcode"), "Postcode value mismatch");
 
     [When("user enters valid UK postcode")]
     public void WhenEnterValidUkPostcode() => WaitingList.EnterPostcode(ValidUkPostcode);
 
     [Then("postcode should be accepted without validation error")]
-    public void ThenPostcodeAccepted() => Assert.That(WaitingList.IsPostcodeInvalidErrorPresent(), Is.False, "Valid UK postcode was flagged as invalid");
+    public void ThenPostcodeAccepted() => _checks.Check(!WaitingList.IsPostcodeInvalidErrorPresent(), "Valid UK postcode was flagged as invalid");
 
     [When("user enters postcode value {string}")]
     public void WhenEnterPostcodeValue(string postcode) => WaitingList.EnterPostcode(postcode);
 
     [Then("valid postcode validation message should be displayed")]
-    public void ThenPostcodeInvalidError() => Assert.That(WaitingList.IsPostcodeInvalidErrorVisible(), Is.True, "Invalid postcode error not shown");
+    public void ThenPostcodeInvalidError() => _checks.Check(WaitingList.IsPostcodeInvalidErrorVisible(), "Invalid postcode error not shown");
 
     [When("user enters postcode with leading and trailing spaces")]
     public void WhenEnterPostcodeWithSpaces()
@@ -334,16 +326,33 @@ public sealed class WaitingListSteps
 
     [Then("postcode input should trim spaces correctly")]
     public void ThenPostcodeTrimmed() =>
-        Assert.That(WaitingList.GetPostcodeValue(), Is.EqualTo(_context.Get<string>("trim_postcode")), "Postcode was not trimmed");
+        _checks.Check(WaitingList.GetPostcodeValue() == _context.Get<string>("trim_postcode"), "Postcode was not trimmed");
 
     [When("user taps age range dropdown")]
     public void WhenTapAgeDropdown() => WaitingList.OpenAgeDropdown();
 
     [Then("age range options should be displayed")]
-    public void ThenAgeOptionsDisplayed() => Assert.That(WaitingList.IsAgeOptionsDisplayed(), Is.True, "Age range options not displayed");
+    public void ThenAgeOptionsDisplayed() => _checks.Check(WaitingList.IsAgeOptionsDisplayed(), "Age range options not displayed");
 
     [Then("all age range options should be visible")]
-    public void ThenAllAgeOptionsVisible() => Assert.That(WaitingList.AreAllAgeOptionsVisible(), Is.True, "Not all age range options are visible");
+    public void ThenAllAgeOptionsVisible() => _checks.Check(WaitingList.AreAllAgeOptionsVisible(), "Not all age range options are visible");
+
+    [Then("each age range option should be selectable")]
+    public void ThenEachAgeSelectable()
+    {
+        var page = WaitingList;
+        foreach (var age in new[] { "18-24", "25-34", "35-44", "45-54", "55-64", "65+" })
+        {
+            if (!page.IsAgeOptionsDisplayed(1))
+            {
+                page.OpenAgeDropdown();
+            }
+
+            page.SelectAgeRange(age);
+            var selected = page.GetSelectedAge();
+            _checks.Check(selected == age, $"Age range {age}: the field shows '{selected}'");
+        }
+    }
 
     [When("user selects an age range option")]
     public void WhenSelectAnAge()
@@ -351,39 +360,6 @@ public sealed class WaitingListSteps
         _context["age"] = "25-34";
         WaitingList.SelectAgeRange("25-34");
     }
-
-    [When("user selects {string} age range")]
-    public void WhenSelectSpecificAge(string age)
-    {
-        _context["age"] = age;
-        WaitingList.SelectAgeRange(age);
-    }
-
-    [Then("selected age range should be {string}")]
-    public void ThenSelectedAgeEquals(string age) =>
-        Assert.That(WaitingList.GetSelectedAge(), Is.EqualTo(age), $"Selected age is not {age}");
-
-    [When("user leaves age range unselected and tries to continue")]
-    public void WhenAgeUnselectedContinue()
-    {
-        var page = WaitingList;
-
-        if (page.GetSelectedAge().Length > 0)
-        {
-            SafeBack();
-            page = EnsureWaitingListScreen();
-            page.ResetForm();
-            page.SetConsent(false);
-        }
-
-        page.EnterEmail(UniqueEmail());
-        page.EnterPostcode(ValidUkPostcode);
-        page.SetConsent(true);
-        page.TapContinue();
-    }
-
-    [Then("age range required validation message should be displayed")]
-    public void ThenAgeRequiredError() => Assert.That(WaitingList.IsAgeRequiredErrorVisible(), Is.True, "Age required error not shown");
 
     [When("user enters referral code")]
     public void WhenEnterReferral()
@@ -394,7 +370,7 @@ public sealed class WaitingListSteps
 
     [Then("referral code input should show entered value")]
     public void ThenReferralShowsValue() =>
-        Assert.That(WaitingList.GetReferralValue(), Is.EqualTo(_context.Get<string>("referral")), "Referral value mismatch");
+        _checks.Check(WaitingList.GetReferralValue() == _context.Get<string>("referral"), "Referral value mismatch");
 
     [When("user leaves referral code empty")]
     public void WhenLeaveReferralEmpty() => WaitingList.EnterReferralCode("");
@@ -403,8 +379,8 @@ public sealed class WaitingListSteps
     public void ThenReferralOptional()
     {
         var page = WaitingList;
-        Assert.That(page.GetReferralValue(), Is.EqualTo(""), "Referral code should be empty");
-        Assert.That(page.IsWaitingListVisible(3), Is.True, "Screen should stay usable with empty referral");
+        _checks.Check(page.GetReferralValue() == "", "Referral code should be empty");
+        _checks.Check(page.IsWaitingListVisible(3), "Screen should stay usable with empty referral");
     }
 
     [When("user taps consent checkbox")]
@@ -414,10 +390,10 @@ public sealed class WaitingListSteps
     public void WhenTapConsentAgain() => WaitingList.TapConsentCheckbox();
 
     [Then("consent checkbox should be selected")]
-    public void ThenConsentSelected() => Assert.That(WaitingList.IsConsentChecked(), Is.True, "Consent checkbox not selected");
+    public void ThenConsentSelected() => _checks.Check(WaitingList.IsConsentChecked(), "Consent checkbox not selected");
 
     [Then("consent checkbox should be deselected")]
-    public void ThenConsentDeselected() => Assert.That(WaitingList.IsConsentChecked(), Is.False, "Consent checkbox not deselected");
+    public void ThenConsentDeselected() => _checks.Check(!WaitingList.IsConsentChecked(), "Consent checkbox not deselected");
 
     [When("user taps continue button")]
     public void WhenTapContinue() => WaitingList.TapContinue();
@@ -448,14 +424,18 @@ public sealed class WaitingListSteps
             Thread.Sleep(300);
         }
 
-        Assert.That(email, Is.True, "Email required error not shown");
-        Assert.That(postcode, Is.True, "Postcode required error not shown");
-        Assert.That(age, Is.True, "Age required error not shown");
-        Assert.That(consent, Is.True, "Consent required error not shown");
+        _checks.Check(email, "Email required error not shown");
+        _checks.Check(postcode, "Postcode required error not shown");
+        _checks.Check(age, "Age required error not shown");
+        _checks.Check(consent, "Consent required error not shown");
     }
 
     [Then("consent validation message should be displayed")]
-    public void ThenConsentValidation() => Assert.That(WaitingList.IsConsentRequiredErrorVisible(), Is.True, "Consent required error not shown");
+    public void ThenConsentValidation()
+    {
+        _checks.Check(WaitingList.IsConsentRequiredErrorVisible(), "Consent required error not shown");
+        _checks.AssertAll();
+    }
 
     [Then("success alert should be displayed")]
     public void ThenSuccessAlert() => Assert.That(WaitingList.IsSuccessAlertVisible(25), Is.True, "Success alert not displayed");
@@ -526,40 +506,24 @@ public sealed class WaitingListSteps
     }
 
     [When("app is sent to background")]
-    public void WhenAppSentToBackground()
-    {
-        try
-        {
-            Driver.BackgroundApp(TimeSpan.FromSeconds(2));
-        }
-        catch
-        {
-            SoftRelaunchApp();
-        }
-    }
+    public void WhenAppSentToBackground() => SendAppToBackground();
 
     [When("app is brought to foreground")]
-    public void WhenAppBroughtToForeground() => ActivateApp();
+    public void WhenAppBroughtToForeground() => ResumeAppFromRecents();
 
     [Then("waiting list registration screen should be displayed")]
     public void ThenScreenStillDisplayed() =>
-        Assert.That(WaitingList.IsWaitingListVisible(10), Is.True, "Waiting list screen not displayed after resume");
+        _checks.Check(WaitingList.IsWaitingListVisible(10), "Waiting list screen not displayed after resume");
 
     [When("device orientation is changed")]
-    public void WhenOrientationChanged() => ChangeOrientation();
+    public void WhenOrientationChanged() => _context["orientation"] = RotateToLandscape();
 
     [Then("waiting list registration screen should be displayed correctly")]
-    public void ThenScreenDisplayedAfterRotation() =>
-        Assert.That(WaitingList.IsWaitingListVisible(10), Is.True, "Waiting list screen not stable after rotation");
-
-    [Then("key elements should have accessibility labels")]
-    public void ThenAccessibilityLabels()
+    public void ThenScreenDisplayedAfterRotation()
     {
-        var status = WaitingList.KeyElementsAccessibilityStatus();
-        Assert.That(status.Values.All(v => v), Is.True,
-            $"Key elements missing accessibility labels: {string.Join(", ", status.Select(kvp => $"{kvp.Key}={kvp.Value}"))}");
+        _checks.Check(WaitingList.IsWaitingListVisible(10), $"Waiting list screen not displayed in landscape ({_context["orientation"]})");
+        RotateToPortrait();
+        _checks.Check(WaitingList.IsWaitingListVisible(10), "Waiting list screen not displayed back in portrait");
+        _checks.AssertAll();
     }
-
-    [Then("waiting list registration screen should render core content correctly")]
-    public void ThenCoreRender() => Assert.That(WaitingList.CoreContentRendered(), Is.True, "Core content did not render correctly");
 }

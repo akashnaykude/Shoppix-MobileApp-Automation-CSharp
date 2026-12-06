@@ -134,13 +134,20 @@ Feature: Settings screen
         | {space}Edge Pass1*{space}   |
       Then every special character password should be accepted and work for login
 
-    # [fresh]
+    # [fresh] The password from before the reset keeps working until the password is changed.
     @critical @functional @slow_backend
     Scenario: Change password - User can set a new password after logging in with a forgot password temporary password
       Given a fresh account is registered and user is logged out
-      When user requests a password reset and logs in with the emailed temporary password
-      And user changes password from the temporary password to "Reset*Pass1"
-      Then user should be signed out and able to log in with "Reset*Pass1"
+      When user requests a password reset email
+      Then the current password should still log in after the reset request
+      When user logs in with the emailed temporary password
+      # The full password rules are covered by "New password rules are enforced"; one case shows they apply here too.
+      And user tries to change to each invalid new password
+        | case                 | password    |
+        | no special character | ResetPass12 |
+      Then each invalid new password should be rejected with the password rule message
+      When user changes password from the temporary password to "Reset*Pass1"
+      Then user should be signed out and only "Reset*Pass1" should log in
 
   @change_email
   Rule: Change email - The current password is not validated when changing email

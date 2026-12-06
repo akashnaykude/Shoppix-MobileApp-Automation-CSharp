@@ -1,3 +1,6 @@
 {
-  "dotnet.defaultSolution": "Shoppix.MobileApp.Automation.sln"
+  "dotnet.defaultSolution": "Shoppix.MobileApp.Automation.sln",
+  "files.exclude": {
+    "**/*.feature.cs": true
+  }
 }

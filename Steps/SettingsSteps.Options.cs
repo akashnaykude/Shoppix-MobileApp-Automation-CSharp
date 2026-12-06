@@ -132,9 +132,13 @@ public sealed partial class SettingsSteps
     public void WhenTapFacebookOption() => Assert.That(Settings.TapOption(SettingsOption.Facebook), Is.True, "Facebook option not available");
 
     [Then("Facebook auth flow should be displayed")]
-    public void ThenFacebookFlowShown() =>
-        Assert.That(Settings.IsFacebookFlowShown(), Is.True,
-            $"The Facebook login was not displayed (evidence {Settings.SaveEvidence("settings_facebook")})");
+    public void ThenFacebookFlowShown()
+    {
+        if (!Settings.IsFacebookFlowShown())
+        {
+            Assert.Fail($"The Facebook login was not displayed (evidence {Settings.SaveEvidence("settings_facebook")})");
+        }
+    }
 
     [When("user cancels Facebook login")]
     public void WhenCancelFacebook() => Settings.CancelFacebook();
@@ -174,8 +178,13 @@ public sealed partial class SettingsSteps
     public void WhenTapSettingsBack() => Settings.TapBack();
 
     [Then("menu should be displayed")]
-    public void ThenMenuDisplayed() =>
-        Assert.That(PageFactory.Home().IsMenuDisplayed(), Is.True, $"Menu was not displayed (evidence {Settings.SaveEvidence("menu")})");
+    public void ThenMenuDisplayed()
+    {
+        if (!PageFactory.Home().IsMenuDisplayed())
+        {
+            Assert.Fail($"Menu was not displayed (evidence {Settings.SaveEvidence("menu")})");
+        }
+    }
 
     [When("user taps menu back button")]
     public void WhenTapMenuBack() => PageFactory.Home().TapMenuBack();
@@ -183,83 +192,26 @@ public sealed partial class SettingsSteps
     [Then("home screen should be displayed")]
     public void ThenHomeDisplayed()
     {
-        Check(PageFactory.Home().IsHomeHeaderVisible(10), $"Home was not displayed (evidence {Settings.SaveEvidence("home")})");
+        if (!PageFactory.Home().IsHomeHeaderVisible(10))
+        {
+            Check(false, $"Home was not displayed (evidence {Settings.SaveEvidence("home")})");
+        }
+
         AssertDeferredChecks();
     }
 
     // ---------- Resilience ----------
 
     [When("app is sent to background")]
-    public void WhenAppBackground()
-    {
-        if (TestHost.Platform == MobilePlatform.Ios)
-        {
-            BackgroundApp(3);
-            return;
-        }
+    public void WhenAppBackground() => SendAppToBackground();
 
-        // Android: Home, then the app is resumed by the next step (Appium's background command would reopen it through
-        // the launcher icon intent, which shows home instead of the open screen: see WhenAppForeground).
-        ((OpenQA.Selenium.Appium.Android.AndroidDriver)Driver).PressKeyCode(3);
-        Thread.Sleep(3000);
-    }
-
-    /// <summary>
-    /// Android: resumes Shoppix from Recents (app switcher), the way a user returns to a running app; the launcher icon
-    /// (Appium activateApp / background) reopens it on home instead (probe 2026-12-05, recorded as a finding).
-    /// </summary>
     [When("app is brought to foreground")]
-    public void WhenAppForeground()
-    {
-        if (TestHost.Platform == MobilePlatform.Android)
-        {
-            ((OpenQA.Selenium.Appium.Android.AndroidDriver)Driver).PressKeyCode(187);
-            Thread.Sleep(1500);
-            var card = Driver.FindElements(OpenQA.Selenium.By.XPath(
-                "//*[@clickable='true' and (@content-desc='Shoppix' or @text='Shoppix' or starts-with(@content-desc,'Shoppix'))]"));
-            if (card.Count > 0)
-            {
-                card[0].Click();
-                Thread.Sleep(1500);
-                return;
-            }
-
-            Console.WriteLine("WARNING: the Shoppix card was not found in Recents; resuming through the launcher intent instead");
-        }
-
-        if (!PageSource().Contains(AppPackage))
-        {
-            ActivateApp();
-        }
-    }
-
-    private static string PageSource()
-    {
-        try
-        {
-            return Driver.PageSource ?? "";
-        }
-        catch
-        {
-            return "";
-        }
-    }
+    public void WhenAppForeground() => ResumeAppFromRecents();
 
     [When("device orientation is changed")]
     public void WhenOrientationChanged()
     {
-        var rotatable = (OpenQA.Selenium.IRotatable)Driver;
-        try
-        {
-            rotatable.Orientation = OpenQA.Selenium.ScreenOrientation.Landscape;
-            _context["settings_orientation"] = rotatable.Orientation.ToString();
-        }
-        catch (Exception ex)
-        {
-            // The app may lock portrait: then the screen just has to stay usable.
-            _context["settings_orientation"] = $"not changed ({ex.Message.Split('\n')[0]})";
-        }
-
+        _context["settings_orientation"] = RotateToLandscape();
         Console.WriteLine($"Orientation after rotating: {_context["settings_orientation"]}");
     }
 
@@ -268,15 +220,7 @@ public sealed partial class SettingsSteps
     {
         var shownRotated = Settings.IsDisplayed(6);
         var evidence = shownRotated ? "" : Settings.SaveEvidence("settings_rotated");
-        try
-        {
-            ((OpenQA.Selenium.IRotatable)Driver).Orientation = OpenQA.Selenium.ScreenOrientation.Portrait;
-        }
-        catch
-        {
-            // already portrait / locked
-        }
-
+        RotateToPortrait();
         Check(shownRotated, $"Settings screen not displayed after rotating ({_context["settings_orientation"]}; evidence {evidence})");
         Check(Settings.IsDisplayed(6), "Settings screen not displayed after rotating back to portrait");
     }
