@@ -364,14 +364,29 @@ public abstract class WaitingListPage : BasePage
 
     public void TapConsentCheckbox()
     {
+        // A focused field's keyboard (e.g. referral, focused by the age option tap) hides the checkbox and Continue.
+        DismissKeyboardIfNeeded();
         ScrollToText("consent to Worldpanel");
+        if (!Present(ConsentCheckbox))
+        {
+            // Not in the tree yet (e.g. the age dropdown still closing, run wl_android_local_run3): scroll further down.
+            ScrollToText("Continue");
+        }
+
         try
         {
             WClickable(ConsentCheckbox, 5).Click();
         }
         catch
         {
-            TapElementCenter(WFind(ConsentCheckbox, 4));
+            try
+            {
+                TapElementCenter(WFind(ConsentCheckbox, 4));
+            }
+            catch
+            {
+                // SetConsent checks the state and taps again
+            }
         }
     }
 
@@ -392,6 +407,7 @@ public abstract class WaitingListPage : BasePage
 
     public void TapContinue()
     {
+        DismissKeyboardIfNeeded();
         ScrollToText("Continue");
         try
         {
@@ -405,6 +421,7 @@ public abstract class WaitingListPage : BasePage
 
     public void TapContinueTwice()
     {
+        DismissKeyboardIfNeeded();
         ScrollToText("Continue");
         var element = WClickable(ContinueCta, 6);
         element.Click();
