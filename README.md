@@ -138,8 +138,9 @@ via Wi-Fi toggles. Rule categories: `menu_screen`, `faq`, `tutorials`, `terms_pr
 - `notifications_denied` (iOS only): BrowserStack blocks the iOS Settings app, so notifications can only be refused on
   the permission prompt of the first login after the app is installed. Run it alone on a new session, otherwise it is
   skipped: `$env:RUN_PROFILE="stage.ios.browserstack"; dotnet test --filter "TestCategory=notifications_denied"`
-- `known_defects`: one `@ignore` scenario per open app defect (How-To page titles, Android Shoppix challenge texts,
-  Android App Notifications vs blocked notifications, the Shoppix link of Terms / Privacy, the Weekly challenge day).
+- `known_defects`: one scenario per app defect. Open defects are `@ignore` (Android App Notifications vs blocked
+  notifications, the Shoppix link of Terms / Privacy); fixed ones run as regression checks (How-To page titles, Android
+  Shoppix challenge texts, the Weekly challenge day and days left).
   Remove `@ignore` from a scenario once its fix ships and run it on every target.
 - Run on all three targets, e.g.:
   - `$env:RUN_PROFILE="stage.android.local"; dotnet test --filter "TestCategory=menu"`
@@ -150,8 +151,8 @@ via Wi-Fi toggles. Rule categories: `menu_screen`, `faq`, `tutorials`, `terms_pr
   is found, the steps turn on the UiAutomator2 setting `allowInvisibleElements` while the web page is open (texts are then
   found by XPath, as UiSelector ignores that setting) and run the full content checks.
 - BrowserStack re-signs iOS apps without their push notification entitlement, so App Notifications stays off even
-  after "Allow": the toggles scenario then warns and checks only Send receipt via Wi-Fi (check App Notifications
-  manually on a real iPhone).
+  after "Allow": the toggles scenario then checks only Send receipt via Wi-Fi (App Notifications is checked manually on
+  a real iPhone).
 
 ## Platform-specific checks (Android back)
 

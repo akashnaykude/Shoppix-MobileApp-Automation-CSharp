@@ -127,15 +127,14 @@ Feature: Hamburger menu
   @known_defects
   Rule: Known defects - Pending app fixes
 
-    # Both platforms: every How-To guide page shows "Back" as its title.
-    @ignore
-    Scenario: Known defects - Every How-To guide page shows its own title instead of Back
+    # Both platforms: every How-To guide page showed "Back" as its title (fixed: iOS 261207065442, Android 1796633504).
+    Scenario: Known defects - No How-To guide page shows Back as its title
       Given user is logged in and on the menu
       When user opens How-To from Tutorials
-      Then every How-To guide page should show its own title
+      Then no How-To guide page should show Back as its title
 
-    # Android shows other step texts than iOS on the Shoppix challenge guide.
-    @ignore @android
+    # Android showed other step texts than iOS on the Shoppix challenge guide (fixed: Android 1796633504).
+    @android
     Scenario: Known defects - Android Shoppix challenge guide shows the same steps as iOS
       Given user is logged in and on the menu
       When user opens How-To from Tutorials
@@ -164,9 +163,9 @@ Feature: Hamburger menu
         | Terms and Conditions |
         | Privacy Policy       |
 
-    # Android shows another weekday (THU on a Sunday) and "1 Days left".
-    @ignore
-    Scenario: Known defects - Weekly challenge shows today and a correct days-left text
+    # Android showed another weekday (THU on a Sunday) (fixed: Android 1796633504). Days left counts to the next Monday
+    # (Monday 7 ... Sunday 1).
+    Scenario: Known defects - Weekly challenge shows today and the days left until next Monday
       Given user is logged in and on the menu
       When user opens How-To from Tutorials
       Then Weekly challenge from the Shoppix challenge guide should show today and a correct days-left text

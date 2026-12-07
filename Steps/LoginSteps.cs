@@ -70,6 +70,16 @@ public sealed class LoginSteps
     public void GivenOnLoginScreen()
     {
         AccountFlows.EnsureLoginScreen();
+
+        // iOS keeps validation messages until the next submit, and closing the keyboard with Done validates the empty
+        // fields: a message left by an earlier scenario is cleared with one rejected login of an unregistered email.
+        if (TestHost.Platform == MobilePlatform.Ios && Login.HasEmailFormatError())
+        {
+            AccountFlows.TryLogin(UnregisteredEmail, DummyPassword, out var detail, reactivate: false);
+            Console.WriteLine($"Stale login validation message cleared by submitting {UnregisteredEmail}: {detail}");
+            AccountFlows.EnsureLoginScreen();
+        }
+
         Login.ResetForm();
     }
 

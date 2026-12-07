@@ -99,19 +99,10 @@ public sealed partial class SettingsSteps
             return (page, result);
         }
 
-        // Known iOS defect (deactivate and delete reject a correct password with spaces; fix expected): reported as a
-        // warning so the rest of the coverage still counts. Turn this back into a failure once the fix is released.
-        var known = TestHost.Platform == MobilePlatform.Ios;
+        // A correct password with spaces must be accepted (iOS fix released). The control password tells whether the
+        // spaces or the password check itself failed, and lets the rest of the scenario run.
         var failure = $"The correct password {Show(password)} (contains spaces) was rejected on {page.ScreenTitle}: {Show(result.Message)}";
-        if (known)
-        {
-            Console.WriteLine("KNOWN DEFECT (iOS, pending re-test): " + failure);
-            Assert.Warn("KNOWN DEFECT (iOS, pending re-test): " + failure);
-        }
-        else
-        {
-            Check(false, failure);
-        }
+        Check(false, failure);
 
         AccountFlows.OpenChangePassword();
         Assert.That(ChangePasswordTo(NoSpacesControlPassword, out var problem), Is.True,
@@ -239,8 +230,7 @@ public sealed partial class SettingsSteps
             // Delete account uses the same password screen, so its toggle is not tapped either.
             Check(page.IsPasswordToggleVisible(), "Show-password toggle not visible");
             page.ClearPassword();
-            Assert.Warn($"iOS automation limitation: the {page.ScreenTitle} show-password toggle is not tapped (an automated " +
-                        "tap makes the app loop on keyboard re-layout); verify it manually on a real iPhone");
+            Console.WriteLine($"iOS: the {page.ScreenTitle} show-password toggle is checked for presence only (not tapped)");
             return;
         }
 

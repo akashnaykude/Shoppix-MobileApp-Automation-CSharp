@@ -49,14 +49,12 @@ public sealed partial class MenuSteps
     /// <summary>
     /// The logged-in account: the kept fresh account while it is logged in (no account switch), else the .env account.
     /// </summary>
+    /// <summary>
+    /// The .env account: a newly registered account lists only 7 How-To guides (no Passive / Shoppix challenge), so the
+    /// menu checks never reuse the fresh account a Settings scenario may have left logged in.
+    /// </summary>
     private static (string Email, string Password) SessionAccount()
     {
-        if (FreshAccountPool.Load() is { } pooled &&
-            string.Equals(AccountFlows.LoggedInEmail, pooled.Email, StringComparison.OrdinalIgnoreCase))
-        {
-            return (pooled.Email, pooled.Password);
-        }
-
         Assert.That(string.IsNullOrEmpty(TestHost.Email) || string.IsNullOrEmpty(TestHost.Password), Is.False,
             "Missing SHOPPIX_LOGIN_EMAIL / SHOPPIX_LOGIN_PASSWORD in .env");
         return (TestHost.Email, TestHost.Password);
@@ -206,10 +204,19 @@ public sealed partial class MenuSteps
             {
                 // iOS with notifications refused: after the notifications_denied scenario, or on BrowserStack, whose
                 // re-signing removes the app's push notification entitlement (App Notifications stays off after "Allow").
+                // This toggle is checked manually on a real iPhone; the other toggle is still checked.
                 Menu.CancelNotificationPermissionDialog();
-                Assert.Warn($"{Label(toggle)}: Shoppix notifications are not available on this phone (BrowserStack iOS re-signs " +
-                            "the app without its push notification entitlement), so switching it on asks for the phone settings; " +
-                            "this toggle is not checked further in this scenario (check it manually on a real iPhone)");
+                var message = $"{Label(toggle)}: Shoppix notifications are not available on this phone, so switching it on " +
+                              "asks for the phone settings; this toggle is not checked further in this scenario";
+                if (TestHost.Platform == MobilePlatform.Ios)
+                {
+                    Console.WriteLine("iOS: " + message);
+                }
+                else
+                {
+                    Assert.Warn(message);
+                }
+
                 continue;
             }
 

@@ -11,7 +11,8 @@ Feature: Settings screen
   @settings_options
   Rule: Settings options - Settings screen content and navigation to every option
 
-    # [any] iOS: the option texts are not readable by automation (warning); each option is opened instead.
+    # [any] iOS: the option texts are not readable by automation; each option is opened instead. The Apple sheet needs an
+    # Apple ID (none on BrowserStack): only the option and the screen after the tap are checked.
     @ui @smoke @functional
     Scenario: Settings options - Every option is shown, opens its screen and back returns to settings
       Given user is logged in and on settings screen
@@ -176,7 +177,7 @@ Feature: Settings screen
       Given user is logged in and on change email screen
       Then change email confirm password field should keep every character typed
 
-    # [fresh] Known Android defect: a wrong password forces a logout.
+    # [fresh]
     @validation
     Scenario: Change email - Already registered email and wrong password are rejected
       Given a fresh account is registered and user is on change email screen
@@ -207,7 +208,7 @@ Feature: Settings screen
       Given user is logged in and on deactivate account screen
       Then deactivate account screen should display expected UI content
 
-    # [any] iOS: the show-password toggle is not tapped (automation limitation, warning).
+    # [any] iOS: the show-password toggle is checked for presence only, not tapped (automation limitation).
     @validation
     Scenario: Deactivate account - Password field keeps every character, toggles visibility and blocks an empty password
       Given user is logged in and on deactivate account screen
@@ -239,7 +240,7 @@ Feature: Settings screen
       Then deactivate alert should close without logging out
       And the account should still be active at the next login
 
-    # [fresh] Known iOS defect (fix pending): a correct password with spaces is rejected; warning + control password.
+    # [fresh]
     @critical @functional
     Scenario: Deactivate account - Account can be deactivated with a special character password and reactivated
       Given a fresh account with password "{space}Shop Pass1*~{space}" is on deactivate account screen
@@ -269,7 +270,7 @@ Feature: Settings screen
       Given user is logged in and on delete account screen
       Then delete account screen should display expected UI content
 
-    # [any] iOS: the show-password toggle is not tapped (automation limitation, warning).
+    # [any] iOS: the show-password toggle is checked for presence only, not tapped (automation limitation).
     @validation
     Scenario: Delete account - Password field keeps every character, toggles visibility and blocks an empty password
       Given user is logged in and on delete account screen
@@ -302,7 +303,7 @@ Feature: Settings screen
       And the account should still be active at the next login
 
     # [fresh] Runs last of this Rule (title order). The email is registered again with the same password and becomes the
-    # kept fresh account. Known iOS defect (fix pending): a correct password with spaces is rejected; warning + control.
+    # kept fresh account.
     @critical @functional
     Scenario: Delete account - Your account with a special character password is deleted permanently and its email can be registered again
       Given a fresh account with password "{space}Shop Pass1*~{space}" is on delete account screen
