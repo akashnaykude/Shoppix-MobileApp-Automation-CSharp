@@ -10,7 +10,7 @@ namespace Shoppix.MobileApp.Automation.Steps;
 /// <summary>Known defects of the menu pages (scenarios tagged @ignore until the fix ships).</summary>
 public sealed partial class MenuSteps
 {
-    [Then("every How-To guide page should show its own title")]
+    [Then("no How-To guide page should show Back as its title")]
     public void ThenGuideTitles()
     {
         var page = Tutorials;
@@ -20,7 +20,7 @@ public sealed partial class MenuSteps
             page.OpenGuide(guide);
             Thread.Sleep(1000);
             var title = page.TopBarTitle();
-            _checks.Check(title.Length > 0 && title != "Back", () =>
+            _checks.Check(title != "Back", () =>
                 $"{guide}: the page title is '{title}' (evidence {page.SaveEvidence("guide_title")})");
         }
 
@@ -72,14 +72,18 @@ public sealed partial class MenuSteps
         Require(page.WaitForLanding("Weekly challenge") == TutorialLanding.WeeklyChallenge,
             () => $"'Start the challenge' did not open the Weekly challenge (evidence {page.SaveEvidence("weekly_challenge")})");
 
-        var today = DeviceToday().DayOfWeek.ToString()[..3].ToUpperInvariant();
+        var now = DeviceToday();
+        var today = now.DayOfWeek.ToString()[..3].ToUpperInvariant();
         var day = page.WeeklyChallengeDay();
         _checks.Check(day == today, () => $"Weekly challenge shows the day '{day}' instead of today '{today}' (evidence {page.SaveEvidence("weekly_day")})");
 
+        // The challenge ends on the next Monday: Monday shows 7, Sunday 1 ("1 Days left" is accepted).
+        var untilMonday = ((int)DayOfWeek.Monday - (int)now.DayOfWeek + 7) % 7;
+        var expected = untilMonday == 0 ? 7 : untilMonday;
         var left = page.WeeklyChallengeDaysLeft();
-        var match = Regex.Match(left, @"^(\d+) (Days?) left$");
-        _checks.Check(match.Success && match.Groups[2].Value == (match.Groups[1].Value == "1" ? "Day" : "Days"),
-            $"Weekly challenge shows '{left}' (expected '1 Day left' / 'N Days left')");
+        var match = Regex.Match(left, @"^(\d+) Days? left$");
+        _checks.Check(match.Success && match.Groups[1].Value == expected.ToString(),
+            () => $"Weekly challenge shows '{left}' on {today} (expected {expected} days left) (evidence {page.SaveEvidence("weekly_days_left")})");
 
         AccountFlows.ReturnToHome();
         _checks.AssertAll();

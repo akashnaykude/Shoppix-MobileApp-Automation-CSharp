@@ -47,7 +47,8 @@ public abstract class ChangePasswordPage : BasePage
         {
             "may not be equal to the old password", "must be different from your current password",
         }),
-        (ChangePasswordOutcome.WrongOldPassword, new[] { "incorrect password" }),
+        // Android 1796633504: "Incorrect current password".
+        (ChangePasswordOutcome.WrongOldPassword, new[] { "incorrect password", "incorrect current password" }),
         (ChangePasswordOutcome.RuleRejected, new[] { "does not meet requirements" }),
         (ChangePasswordOutcome.Mismatch, new[] { "do not match", "don't match", "does not match", "are different" }),
     };
