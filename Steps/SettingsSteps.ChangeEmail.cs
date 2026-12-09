@@ -143,6 +143,18 @@ public sealed partial class SettingsSteps
         foreach (var email in InvalidEmails)
         {
             page.EnterNewEmail(email);
+            if (TestHost.Platform == MobilePlatform.Android)
+            {
+                // Android validates only on submit, with an alert.
+                var submitted = SubmitChangeEmail(page, $"with invalid email {Show(email)}", 8);
+                if (submitted.Outcome != ChangeEmailOutcome.InvalidEmail)
+                {
+                    Failures.Add($"{Show(email)}: expected the {Show(ChangeEmailPage.InvalidEmailMessage)} alert, got {submitted.Outcome} {Show(submitted.Message)}");
+                }
+
+                continue;
+            }
+
             var shown = false;
             for (var i = 0; i < 4 && !shown; i++)
             {
@@ -157,6 +169,12 @@ public sealed partial class SettingsSteps
             {
                 Failures.Add($"{Show(email)}: no {Show(ChangeEmailPage.InvalidEmailMessage)} message (shown: {Show(page.CurrentMessages())})");
             }
+        }
+
+        if (TestHost.Platform == MobilePlatform.Android)
+        {
+            _context[InvalidEmailResultKey] = new ChangeEmailResult(ChangeEmailOutcome.InvalidEmail, "");
+            return;
         }
 
         // The button is enabled with an invalid address (iOS discovery): submitting must not go through.
@@ -191,7 +209,8 @@ public sealed partial class SettingsSteps
         }
 
         var result = SubmitChangeEmail(page, "with an empty new email", 8);
-        Check(result.Outcome is ChangeEmailOutcome.None or ChangeEmailOutcome.InvalidEmail && page.IsDisplayed(3),
+        Check(result.Outcome is ChangeEmailOutcome.None or ChangeEmailOutcome.InvalidEmail or ChangeEmailOutcome.EmptyEmail
+                && page.IsDisplayed(3),
             $"Change email with an empty new email should not be submitted, got {result.Outcome} {Show(result.Message)}");
     }
 

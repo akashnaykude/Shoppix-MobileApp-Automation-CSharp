@@ -12,6 +12,7 @@ public enum ChangeEmailOutcome
     Success,
     SameEmail,
     InvalidEmail,
+    EmptyEmail,
     AlreadyRegistered,
     WrongPassword,
     OtherAlert,
@@ -28,7 +29,8 @@ public abstract class ChangeEmailPage : BasePage
 {
     // Message texts per outcome (lower case, matched against the page source). Known copies:
     // iOS same email "New and Existing email addresses are the same." | Android alert "The new email address is
-    // the same as your current one. ..." | invalid "Please enter a valid email address(.)" | success Android
+    // the same as your current one. ..." | invalid "Please enter a valid email address(.)" (iOS inline while
+    // typing, Android alert on submit) | empty Android alert "Email is required" | success Android
     // "Email Updated / Your email has been updated successfully.", iOS alert "Email changed / Please check your
     // email inbox, ..." | wrong password iOS "Something went wrong / Incorrect password entered..." / Android
     // forced logout | already registered Android "This email is already in use", iOS alert "Something went
@@ -42,6 +44,7 @@ public abstract class ChangeEmailPage : BasePage
         (ChangeEmailOutcome.WrongPassword, new[] { "incorrect password" }),
         (ChangeEmailOutcome.AlreadyRegistered, new[] { "already in use", "already registered", "already exists" }),
         (ChangeEmailOutcome.InvalidEmail, new[] { "valid email address" }),
+        (ChangeEmailOutcome.EmptyEmail, new[] { "email is required" }),
     };
 
     public const string InvalidEmailMessage = "Please enter a valid email address";
