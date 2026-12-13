@@ -207,6 +207,32 @@ public static class AccountFlows
         Thread.Sleep(600);
     }
 
+    /// <summary>
+    /// After a relaunch: waits while the app still shows its splash (no known screen yet) instead of stepping back on it
+    /// (run dm_and_yd4: ReturnToHome pressed Back on the splash, ~3 s a relaunch), then returns to home as usual.
+    /// </summary>
+    public static bool ReturnToHomeAfterRelaunch(double timeout = 20)
+    {
+        var sw = Stopwatch.StartNew();
+        while (sw.Elapsed.TotalSeconds < timeout)
+        {
+            var screen = Detect(out _);
+            if (screen == AppScreen.Home)
+            {
+                return true;
+            }
+
+            if (screen != AppScreen.Other)
+            {
+                break;
+            }
+
+            Thread.Sleep(200);
+        }
+
+        return ReturnToHome();
+    }
+
     /// <summary>Navigates back until the home screen is shown. False when the app is logged out.</summary>
     public static bool ReturnToHome()
     {
@@ -384,7 +410,8 @@ public static class AccountFlows
                 // keep polling
             }
 
-            Thread.Sleep(500);
+            // One page-source read is the poll (~0.2 s on the device): a short pause finds home sooner (was 500 ms).
+            Thread.Sleep(200);
         }
 
         return Detect(out _) == AppScreen.Home;
@@ -573,7 +600,7 @@ public static class AccountFlows
                 return screen.ToString();
             }
 
-            Thread.Sleep(500);
+            Thread.Sleep(200);
         }
         while (sw.Elapsed.TotalSeconds < timeout);
 

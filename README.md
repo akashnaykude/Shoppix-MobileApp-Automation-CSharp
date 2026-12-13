@@ -26,7 +26,8 @@ locally or on BrowserStack; iOS runs on BrowserStack App Automate.
 `Features/FeatureExecutionOrder.cs` pins the end-to-end order the Python suite
 enforced via `conftest.py`:
 Welcome -> WaitingList (RegistrationFlowWithWaitingListEnabled) -> Registration -> Login
--> ForgotPassword -> Settings -> Hamburger menu.
+-> ForgotPassword -> Settings -> Hamburger menu -> My Profile (`Features/Demographics/DemographicsExecutionOrder.cs`:
+My Profile, Your details, Household, Employment, Pets, Shopping details).
 
 ## Notes
 - APK is resolved from the latest dated folder under:
@@ -71,7 +72,8 @@ In short: BrowserStack = iOS unless the request explicitly says Android.
   `dotnet test --filter "Name=WelcomeScreenLoadsWithExpectedUIContent"`
 
 Feature categories available for `--filter "TestCategory=..."`:
-`welcome`, `waitlist_registration`, `registration`, `login`, `forgotpassword`, `settings`, `menu`.
+`welcome`, `waitlist_registration`, `registration`, `login`, `forgotpassword`, `settings`, `menu`, `my_profile`
+(per section: `your_details`, `household`, `employment`, `pets`, `shopping_details`).
 
 ## Settings feature
 
@@ -153,6 +155,28 @@ via Wi-Fi toggles. Rule categories: `menu_screen`, `faq`, `tutorials`, `terms_pr
 - BrowserStack re-signs iOS apps without their push notification entitlement, so App Notifications stays off even
   after "Allow": the toggles scenario then checks only Send receipt via Wi-Fi (App Notifications is checked manually on
   a real iPhone).
+
+## My Profile (Demographics) feature
+
+`Features/Demographics/` has one feature per My Profile part: `MyProfile.feature` (the screen: banner, privacy note,
+sections and their locked / completed state, the new-account journey, Employment reconfirm), `YourDetails.feature`,
+`Household.feature`, `Employment.feature`, `Pets.feature` and `ShoppingDetails.feature`. Steps are partials of
+`Steps/Demographics/DemographicsSteps*.cs` (scoped to `@my_profile`), pages are `Src/Pages/Demographics/*Page.cs` with
+`.Android.cs` / `.Ios.cs` locators.
+
+- Accounts: the profile account of each run target (`artifacts/state/demographics_account.<RUN_PROFILE>.json`, gitignored,
+  never the `.env` account), so Android and iOS can run at the same time. Its household needs a partner and a child.
+  The new-account journey registers its own account and deletes it afterwards (skipped while the waiting list is on).
+- Saved answers: each section's answers are read the first time a run opens it and kept in
+  `artifacts/state/demographics_<section>.<RUN_PROFILE>.json`. A run that finds different answers puts the baseline back
+  first, and every scenario that saves a section puts its answers back afterwards (also when it fails).
+- Speed: the Android pages read one page source per check (Next/Done state, question values, option cards), wait for the
+  screen to settle instead of fixed sleeps, drag only while content goes on below the screen and use a fast fling before
+  `scrollToBeginning`. Android shows choice and check box selection only as a teal tick (read from a screenshot).
+- `known_defects`: one `@ignore` scenario per open app defect; remove `@ignore` once the fix ships and run it on every target.
+- Run, e.g.:
+  - `$env:RUN_PROFILE="stage.android.local"; dotnet test --filter "TestCategory=my_profile"`
+  - `$env:RUN_PROFILE="stage.ios.browserstack"; dotnet test --filter "TestCategory=my_profile&TestCategory!=android"`
 
 ## Platform-specific checks (Android back)
 

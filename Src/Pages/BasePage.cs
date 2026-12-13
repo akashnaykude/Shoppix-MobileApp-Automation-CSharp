@@ -61,7 +61,10 @@ public abstract class BasePage
         }
     }
 
-    /// <summary>Polls <paramref name="condition"/> until it holds or <paramref name="timeout"/> seconds passed (checked at least once).</summary>
+    /// <summary>
+    /// Polls <paramref name="condition"/> until it holds or <paramref name="timeout"/> seconds passed (checked at least once).
+    /// Conditions read the device (~0.1-0.2 s a read), so a short pause between reads is enough (was 300 ms).
+    /// </summary>
     protected static bool WaitForCondition(Func<bool> condition, double timeout)
     {
         var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -72,7 +75,7 @@ public abstract class BasePage
                 return true;
             }
 
-            Thread.Sleep(300);
+            Thread.Sleep(100);
         }
         while (sw.Elapsed.TotalSeconds < timeout);
 
@@ -543,6 +546,58 @@ public abstract class BasePage
         return false;
     }
 
+    /// <summary>Like <see cref="SwipeUpUntilShown"/>, swiping back towards the top of the list.</summary>
+    protected bool SwipeDownUntilShown(By locator, int maxSwipes = 3)
+    {
+        for (var i = 0; i <= maxSwipes; i++)
+        {
+            if (FindAll(locator).Any(e => e.Displayed))
+            {
+                if (i > 0)
+                {
+                    Thread.Sleep(400);
+                }
+
+                return true;
+            }
+
+            if (i < maxSwipes)
+            {
+                FastSwipeDown();
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Quick finger swipe down (content moves down, towards the top of the list).</summary>
+    protected void FastSwipeDown()
+    {
+        try
+        {
+            if (TestHost.Platform == MobilePlatform.Ios)
+            {
+                Driver.ExecuteScript("mobile: swipe", new Dictionary<string, object> { ["direction"] = "down" });
+                return;
+            }
+
+            var size = Driver.Manage().Window.Size;
+            var finger = new OpenQA.Selenium.Interactions.PointerInputDevice(OpenQA.Selenium.Interactions.PointerKind.Touch, "finger");
+            var swipe = new OpenQA.Selenium.Interactions.ActionSequence(finger, 0);
+            swipe.AddAction(finger.CreatePointerMove(OpenQA.Selenium.Interactions.CoordinateOrigin.Viewport,
+                size.Width / 2, size.Height * 3 / 10, TimeSpan.Zero));
+            swipe.AddAction(finger.CreatePointerDown(OpenQA.Selenium.Interactions.MouseButton.Left));
+            swipe.AddAction(finger.CreatePointerMove(OpenQA.Selenium.Interactions.CoordinateOrigin.Viewport,
+                size.Width / 2, size.Height * 8 / 10, TimeSpan.FromMilliseconds(150)));
+            swipe.AddAction(finger.CreatePointerUp(OpenQA.Selenium.Interactions.MouseButton.Left));
+            Driver.PerformActions(new List<OpenQA.Selenium.Interactions.ActionSequence> { swipe });
+        }
+        catch
+        {
+            // best-effort swipe
+        }
+    }
+
     /// <summary>
     /// Quick finger swipe up (content moves up) that lets the list fling. Android: a 150ms W3C swipe (~0.5s per call);
     /// two reach the end of the long FAQ list, which UiScrollable cannot (it stops half-way) and scroll gestures
@@ -663,7 +718,8 @@ public abstract class BasePage
     public static string LastTypedValue { get; private set; } = "";
 
     /// <summary>Focus, clear and type into a field, retrying until the committed value matches.</summary>
-    protected bool TypeVerified(By locator, string text, int attempts = 3)
+    /// <param name="focus">False: no click first (Android sets the text without focus, so no keyboard opens).</param>
+    protected bool TypeVerified(By locator, string text, int attempts = 3, bool focus = true)
     {
         LastTypedValue = "";
         for (var attempt = 0; attempt < attempts; attempt++)
@@ -671,7 +727,11 @@ public abstract class BasePage
             try
             {
                 var element = Find(locator, 8);
-                try { element.Click(); } catch { /* focus best-effort */ }
+                if (focus)
+                {
+                    try { element.Click(); } catch { /* focus best-effort */ }
+                }
+
                 element.Clear();
                 if (text.Length > 0)
                 {

@@ -1,8 +1,6 @@
 ﻿@welcome
 Feature: Welcome screen
 
-  # Checks inside a scenario do not stop it: its last step reports every failed check.
-
   @ui @smoke @functional @resilience
   Scenario: Welcome - Screen content, login as existing user and back, background, resume, rotation and Android back
     Given user is on welcome screen

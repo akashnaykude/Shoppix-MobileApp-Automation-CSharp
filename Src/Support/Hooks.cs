@@ -135,6 +135,14 @@ public sealed class Hooks
     }
 
     /// <summary>
+    /// Start time of every step (UTC, the clock of the Appium logs) so a speed audit can count the Appium commands of
+    /// each step (artifacts/tools/bslog.py).
+    /// </summary>
+    [BeforeStep]
+    public void NoteStepStart(ScenarioContext scenario) =>
+        Console.WriteLine($"@step {DateTime.UtcNow:yyyy-MM-dd HH:mm:ss.fff} {scenario.StepContext.StepInfo.Text}");
+
+    /// <summary>
     /// An app crash (e.g. iOS Deactivate show-password toggle, BrowserStack run da_ios_bs_run1) must not fail every
     /// later scenario: bring the app back when it is not in the foreground.
     /// </summary>
@@ -383,6 +391,11 @@ public sealed class Hooks
             if (!string.IsNullOrEmpty(profile.BrowserStack.ProjectName))
             {
                 bstackOptions["projectName"] = profile.BrowserStack.ProjectName;
+            }
+
+            if (!string.IsNullOrEmpty(profile.BrowserStack.AppiumVersion))
+            {
+                bstackOptions["appiumVersion"] = profile.BrowserStack.AppiumVersion;
             }
         }
 

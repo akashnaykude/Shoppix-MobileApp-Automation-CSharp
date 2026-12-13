@@ -16,10 +16,10 @@ public sealed class WelcomePageAndroid : WelcomePage
     protected override By Subtitle => AppiumBy.XPath(
         "//android.widget.TextView[contains(@text, 'Submit receipts') and contains(@text, 'earn rewards')]");
 
-    protected override By LoginExistingUserText => AppiumBy.XPath("//android.widget.TextView[@text='Login as existing User']");
+    protected override By LoginExistingUserText => AppiumBy.XPath("//android.widget.TextView[@text='Login as existing User' or @text='Login as existing user']");
 
     protected override By LoginExistingUserCta => AppiumBy.XPath(
-        "//android.widget.TextView[@text='Login as existing User']/ancestor::android.view.View[@clickable='true'][1]");
+        "//android.widget.TextView[@text='Login as existing User' or @text='Login as existing user']/ancestor::android.view.View[@clickable='true'][1]");
 
     protected override By OrRegisterText => AppiumBy.XPath("//android.widget.TextView[@text='or register with:']");
 
