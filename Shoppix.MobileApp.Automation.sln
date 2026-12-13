@@ -5,6 +5,10 @@ VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Shoppix.MobileApp.Automation", "Shoppix.MobileApp.Automation.csproj", "{38910A3B-E5F1-4A13-A353-1AC09EA123AC}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Tools", "Tools", "{07C2787E-EAC7-C090-1BA3-A61EC2A24D84}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ManageShoppix", "Tools\ManageShoppix\ManageShoppix.csproj", "{66D2D355-57FE-4E98-9A68-688A76C81845}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -27,8 +31,23 @@ Global
 		{38910A3B-E5F1-4A13-A353-1AC09EA123AC}.Release|x64.Build.0 = Release|Any CPU
 		{38910A3B-E5F1-4A13-A353-1AC09EA123AC}.Release|x86.ActiveCfg = Release|Any CPU
 		{38910A3B-E5F1-4A13-A353-1AC09EA123AC}.Release|x86.Build.0 = Release|Any CPU
+		{66D2D355-57FE-4E98-9A68-688A76C81845}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{66D2D355-57FE-4E98-9A68-688A76C81845}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{66D2D355-57FE-4E98-9A68-688A76C81845}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{66D2D355-57FE-4E98-9A68-688A76C81845}.Debug|x64.Build.0 = Debug|Any CPU
+		{66D2D355-57FE-4E98-9A68-688A76C81845}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{66D2D355-57FE-4E98-9A68-688A76C81845}.Debug|x86.Build.0 = Debug|Any CPU
+		{66D2D355-57FE-4E98-9A68-688A76C81845}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{66D2D355-57FE-4E98-9A68-688A76C81845}.Release|Any CPU.Build.0 = Release|Any CPU
+		{66D2D355-57FE-4E98-9A68-688A76C81845}.Release|x64.ActiveCfg = Release|Any CPU
+		{66D2D355-57FE-4E98-9A68-688A76C81845}.Release|x64.Build.0 = Release|Any CPU
+		{66D2D355-57FE-4E98-9A68-688A76C81845}.Release|x86.ActiveCfg = Release|Any CPU
+		{66D2D355-57FE-4E98-9A68-688A76C81845}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{66D2D355-57FE-4E98-9A68-688A76C81845} = {07C2787E-EAC7-C090-1BA3-A61EC2A24D84}
 	EndGlobalSection
 EndGlobal

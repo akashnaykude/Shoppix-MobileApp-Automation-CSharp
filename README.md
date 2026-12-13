@@ -17,6 +17,8 @@ locally or on BrowserStack; iOS runs on BrowserStack App Automate.
 - `Src/Core/`: config loader, driver factory, APK/activity resolvers
 - `Src/Pages/`: page objects (`BasePage` holds shared waits/gestures); platform-specific locators live in `*.Ios.cs` / `*.Android.cs` subclasses resolved by `Src/Support/PageFactory.cs`
 - `Src/Support/`: lifecycle hooks, shared session state, step helpers
+- `Src/ManageShoppix/`: API client for the Manage Shoppix admin website (surveys; later vouchers, waiting list...)
+- `Tools/ManageShoppix/`: console tool on top of that client (`Tools/manage-shoppix.ps1`)
 - `Configs/Profiles/`: execution profiles
 - `Data/Login/`: test data
 - `artifacts/screenshots/`: failure screenshots + page source
@@ -74,6 +76,25 @@ In short: BrowserStack = iOS unless the request explicitly says Android.
 Feature categories available for `--filter "TestCategory=..."`:
 `welcome`, `waitlist_registration`, `registration`, `login`, `forgotpassword`, `settings`, `menu`, `my_profile`
 (per section: `your_details`, `household`, `employment`, `pets`, `shopping_details`).
+
+## Manage Shoppix tool (assign surveys)
+
+Manage Shoppix (`https://stage-shoppix-manage.azurewebsites.net`) is the admin website. Launching a survey there puts it
+in the app's Survey tab (completing it gives scratch cards). The tool calls the website's own API
+(`stage-shoppix-apim.azure-api.net/api`), so no clicking:
+
+- `.\Tools\manage-shoppix.ps1 assign-survey`: deactivates the active copy of survey 5498, validates and adds it again
+  ("Survey for automation by AkashNaykude", 10 tokens, expiry in 3 days, 1 day / 1 hour / 1 minute, push on),
+  refreshes users, waits for `UsersListRefreshed` and launches it (about 10 s). Options: `--qb`, `--name`,
+  `--tokens 1-100`, `--expiry-days`, `--no-push`, `--keep-active`.
+- `.\Tools\manage-shoppix.ps1 surveys --qb 5498`: list surveys and their status / user count.
+- `.\Tools\manage-shoppix.ps1 deactivate --qb 5498`, `.\Tools\manage-shoppix.ps1 login`, `... help`.
+
+Login: set `MANAGE_SHOPPIX_EMAIL` / `MANAGE_SHOPPIX_PASSWORD` in `.env`. The tool logs in with Chrome (headless) only to
+get an API token (valid ~1 h, cached in `artifacts/state/manage_shoppix_token.json`). The Chrome profile is kept in
+`artifacts/state/manage_shoppix_chrome`, so later logins are silent (~12 s). When Microsoft asks for MFA (first run or
+after that session expires), the tool prints the number to approve in Microsoft Authenticator; add `--show-browser` to
+see the window.
 
 ## Settings feature
 
