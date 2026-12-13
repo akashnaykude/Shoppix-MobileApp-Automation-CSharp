@@ -10,6 +10,9 @@ public sealed class ManageShoppixSettings
     public required string TokenCachePath { get; init; }
     public required string BrowserProfileDir { get; init; }
     public bool ShowBrowser { get; init; }
+    public required string TivianUrl { get; init; }
+    public required string TivianBrowserProfileDir { get; init; }
+    public required string TivianEmailCounterPath { get; init; }
 
     public static ManageShoppixSettings FromEnvironment(string repoRoot, bool showBrowser = false)
     {
@@ -29,6 +32,9 @@ public sealed class ManageShoppixSettings
             TokenCachePath = Path.Combine(state, "manage_shoppix_token.json"),
             BrowserProfileDir = Path.Combine(state, "manage_shoppix_chrome"),
             ShowBrowser = showBrowser,
+            TivianUrl = Get("TIVIAN_URL", "https://test.surveys.shoppixapp.com").TrimEnd('/'),
+            TivianBrowserProfileDir = Path.Combine(state, "tivian_chrome"),
+            TivianEmailCounterPath = Path.Combine(state, "tivian_email_counter.txt"),
         };
     }
 

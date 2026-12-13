@@ -143,66 +143,7 @@ public sealed class ManageShoppixAuth
             return shownMfaNumber;
         }
 
-        var mfaNumber = page.Locator("#idRichContext_DisplaySign:visible");
-        if (await mfaNumber.CountAsync() > 0)
-        {
-            var number = (await mfaNumber.InnerTextAsync()).Trim();
-            // "Don't ask again for N days" is only shown when the tenant allows remembering MFA.
-            var rememberMfa = page.Locator("#idChkBx_SAOTCAS_TD:visible");
-            if (await rememberMfa.CountAsync() > 0 && !await rememberMfa.IsCheckedAsync())
-            {
-                await rememberMfa.CheckAsync();
-            }
-
-            if (number != shownMfaNumber)
-            {
-                _log($">>> MFA: open Microsoft Authenticator and enter number {number} (waiting up to 4 min) <<<");
-            }
-
-            return number;
-        }
-
-        if (await page.Locator("input[type=email]:visible").CountAsync() > 0)
-        {
-            await page.FillAsync("input[type=email]:visible", _settings.Email);
-            await page.Keyboard.PressAsync("Enter");
-            return shownMfaNumber;
-        }
-
-        var accountTile = page.Locator($"[data-test-id='{_settings.Email}']:visible");
-        if (await accountTile.CountAsync() > 0)
-        {
-            await accountTile.First.ClickAsync();
-            return shownMfaNumber;
-        }
-
-        var usePassword = page.GetByText("Use my password");
-        if (await usePassword.CountAsync() > 0 && await usePassword.First.IsVisibleAsync())
-        {
-            await usePassword.First.ClickAsync();
-            return shownMfaNumber;
-        }
-
-        if (await page.Locator("input[type=password]:visible").CountAsync() > 0)
-        {
-            await page.FillAsync("input[type=password]:visible", _settings.Password);
-            await page.Keyboard.PressAsync("Enter");
-            return shownMfaNumber;
-        }
-
-        if (await page.GetByText("Stay signed in?").CountAsync() > 0)
-        {
-            var dontShowAgain = page.Locator("#KmsiCheckboxField:visible");
-            if (await dontShowAgain.CountAsync() > 0 && !await dontShowAgain.IsCheckedAsync())
-            {
-                await dontShowAgain.CheckAsync();
-            }
-
-            _log("Microsoft 'Stay signed in?': Yes (keeps the session, so later logins skip MFA).");
-            await page.ClickAsync("#idSIButton9");
-        }
-
-        return shownMfaNumber;
+        return await MicrosoftLogin.StepAsync(page, _settings.Email, _settings.Password, shownMfaNumber, _log);
     }
 
     private static DateTimeOffset TokenExpiry(string jwt)

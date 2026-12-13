@@ -13,7 +13,13 @@ var command = argList[0].ToLowerInvariant();
 var root = ManageShoppixSettings.FindRepoRoot(Directory.GetCurrentDirectory());
 var settings = ManageShoppixSettings.FromEnvironment(root, showBrowser: HasFlag("--show-browser"));
 using var client = new ManageShoppixClient(settings, message => Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] {message}"));
-var qb = int.Parse(Option("--qb") ?? "5498", CultureInfo.InvariantCulture);
+var appIds = OptionAll("--appid");
+var qb = int.Parse(Option("--qb") ?? (appIds.Count > 0 ? "5465" : "5498"), CultureInfo.InvariantCulture);
+if (qb is not (5465 or 5498))
+{
+    Console.Error.WriteLine("Only surveys 5465 and 5498 may be used.");
+    return 2;
+}
 
 try
 {
@@ -43,10 +49,25 @@ try
                 throw new ArgumentException("--tokens must be 1-100 and --expiry-days 1-30.");
             }
 
+            if (appIds.Count > 0)
+            {
+                var count = int.Parse(Option("--count") ?? "5", CultureInfo.InvariantCulture);
+                if (qb != TivianParticipants.AllowedProjectId || count is < 1 or > 50
+                    || appIds.Any(id => !Guid.TryParse(id, out _)))
+                {
+                    throw new ArgumentException("--appid needs survey 5465, a GUID app user id and --count 1-50.");
+                }
+
+                // Tivian login runs while Manage Shoppix deactivates 5465; Tivian changes start only after both are done.
+                await using var tivian = new TivianParticipants(settings, client.Log);
+                await Task.WhenAll(tivian.LoginAsync(), DeactivateActiveAsync());
+                await tivian.ReplaceAllAsync(appIds, count);
+            }
+
             await client.Surveys.AssignAsync(new AssignSurveyOptions
             {
                 QuestbackSurveyId = qb,
-                InAppName = Option("--name") ?? "Survey for automation by AkashNaykude",
+                InAppName = Option("--name") ?? (qb == 5465 ? "Shoppix Naykude Dummy Survey" : "Survey for automation by AkashNaykude"),
                 Tokens = tokens,
                 Expiry = DateTime.Now.AddDays(expiryDays),
                 SendPushNotifications = !HasFlag("--no-push"),
@@ -55,13 +76,7 @@ try
             break;
 
         case "deactivate":
-            foreach (var active in (await client.Surveys.ListAsync())
-                         .Where(s => s.QuestbackSurveyId == qb && s.Status != SurveysApi.Deactivated))
-            {
-                await client.Surveys.DeactivateAsync(active.Id);
-                client.Log($"Deactivated {qb} ({active.Status}, created {active.DateCreated:yyyy-MM-dd HH:mm}).");
-            }
-
+            await DeactivateActiveAsync();
             break;
 
         default:
@@ -73,10 +88,20 @@ try
     return 0;
 }
 catch (Exception e) when (e is InvalidOperationException or HttpRequestException or TimeoutException or ArgumentException
-                               or FormatException)
+                               or FormatException or Microsoft.Playwright.PlaywrightException)
 {
     Console.Error.WriteLine($"FAILED: {e.Message}");
     return 1;
+}
+
+async Task DeactivateActiveAsync()
+{
+    foreach (var active in (await client.Surveys.ListAsync())
+                 .Where(s => s.QuestbackSurveyId == qb && s.Status != SurveysApi.Deactivated))
+    {
+        await client.Surveys.DeactivateAsync(active.Id);
+        client.Log($"Deactivated {qb} ({active.Status}, created {active.DateCreated:yyyy-MM-dd HH:mm}).");
+    }
 }
 
 string? Option(string name)
@@ -87,11 +112,20 @@ string? Option(string name)
 
 bool HasFlag(string name) => argList.Contains(name);
 
+List<string> OptionAll(string name) =>
+    argList.Select((a, i) => (a, i)).Where(x => x.a == name && x.i + 1 < argList.Count)
+        .SelectMany(x => argList[x.i + 1].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .ToList();
+
 static void PrintHelp() => Console.WriteLine("""
     Manage Shoppix tool (stage). Usage: .\Tools\manage-shoppix.ps1 <command> [options]
 
       assign-survey   Deactivate the active copy, add the survey again, refresh users and launch it.
                       --qb 5498  --name "..."  --tokens 10 (1-100)  --expiry-days 3  --no-push  --keep-active
+                      --appid <id>[,<id2>] --count 5 : survey 5465 for these app users. Deletes ALL Tivian 5465
+                      participants, adds <count> per app id (akashnaykude<N>@test.com, tester), then assigns.
+                      Only surveys 5465 and 5498 may be used.
       surveys         List surveys (newest first).  --qb 5498  --top 10
       deactivate      Deactivate the active copy of a survey.  --qb 5498
       login           Log in again (MFA number is printed if Microsoft asks for it).

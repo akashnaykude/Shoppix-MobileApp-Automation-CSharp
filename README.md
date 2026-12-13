@@ -88,7 +88,16 @@ in the app's Survey tab (completing it gives scratch cards). The tool calls the 
   refreshes users, waits for `UsersListRefreshed` and launches it (about 10 s). Options: `--qb`, `--name`,
   `--tokens 1-100`, `--expiry-days`, `--no-push`, `--keep-active`.
 - `.\Tools\manage-shoppix.ps1 surveys --qb 5498`: list surveys and their status / user count.
+- `.\Tools\manage-shoppix.ps1 assign-survey --appid <app user id>[,<id2>] --count 10`: gives these app users `count`
+  surveys each at once (default 5). It deactivates survey 5465 in Manage Shoppix, deletes **all** participants of the
+  Tivian project 5465 "Shoppix Naykude Dummy Survey" (`test.surveys.shoppixapp.com`), adds `count` tester participants
+  per app id (`akashnaykude<N>@test.com`, N from `artifacts/state/tivian_email_counter.txt`, never reused), checks the
+  list, then adds / refreshes / launches 5465 (about 20-30 s for 10; the Tivian part ~7 s posts its forms directly with the
+  logged-in browser's cookies). `--appid` can be repeated.
 - `.\Tools\manage-shoppix.ps1 deactivate --qb 5498`, `.\Tools\manage-shoppix.ps1 login`, `... help`.
+
+Only surveys 5465 and 5498 may be used. Tivian belongs to another organisation: the tool only touches project 5465.
+Tivian logs in with the same Microsoft account through Okta; its Chrome profile is `artifacts/state/tivian_chrome`.
 
 Login: set `MANAGE_SHOPPIX_EMAIL` / `MANAGE_SHOPPIX_PASSWORD` in `.env`. The tool logs in with Chrome (headless) only to
 get an API token (valid ~1 h, cached in `artifacts/state/manage_shoppix_token.json`). The Chrome profile is kept in
