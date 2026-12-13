@@ -1,5 +1,6 @@
 using OpenQA.Selenium.Appium;
 using Shoppix.MobileApp.Automation.Pages;
+using Shoppix.MobileApp.Automation.Pages.Demographics;
 
 namespace Shoppix.MobileApp.Automation.Support;
 
@@ -52,4 +53,16 @@ public static class PageFactory
 
     public static LegalPage Legal(LegalDocument document) =>
         Ios ? new LegalPageIos(Driver, document) : new LegalPageAndroid(Driver, document);
+
+    public static MyProfilePage MyProfile() => Ios ? new MyProfilePageIos(Driver) : new MyProfilePageAndroid(Driver);
+
+    public static YourDetailsPage YourDetails() => Ios ? new YourDetailsPageIos(Driver) : new YourDetailsPageAndroid(Driver);
+
+    public static HouseholdPage Household() => Ios ? new HouseholdPageIos(Driver) : new HouseholdPageAndroid(Driver);
+
+    public static EmploymentPage Employment() => Ios ? new EmploymentPageIos(Driver) : new EmploymentPageAndroid(Driver);
+
+    public static PetsPage Pets() => Ios ? new PetsPageIos(Driver) : new PetsPageAndroid(Driver);
+
+    public static ShoppingDetailsPage ShoppingDetails() => Ios ? new ShoppingDetailsPageIos(Driver) : new ShoppingDetailsPageAndroid(Driver);
 }

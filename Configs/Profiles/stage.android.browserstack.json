@@ -12,6 +12,7 @@
   },
   "browserstack": {
     "buildName": "Shoppix Phase 2 - Android cloud wiring",
-    "projectName": "Shoppix Mobile Automation"
+    "projectName": "Shoppix Mobile Automation",
+    "appiumVersion": "2.19.0"
   }
 }

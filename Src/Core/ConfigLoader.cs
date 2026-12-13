@@ -13,6 +13,9 @@ public sealed class BrowserStackConfig
 {
     public string BuildName { get; set; } = "";
     public string ProjectName { get; set; } = "";
+
+    /// <summary>BrowserStack Appium server version ("" = BrowserStack's default).</summary>
+    public string AppiumVersion { get; set; } = "";
 }
 
 /// <summary>
@@ -70,6 +73,7 @@ public static class ConfigLoader
             {
                 BuildName = bstack.TryGetProperty("buildName", out var bn) ? bn.GetString() ?? "" : "",
                 ProjectName = bstack.TryGetProperty("projectName", out var pn) ? pn.GetString() ?? "" : "",
+                AppiumVersion = bstack.TryGetProperty("appiumVersion", out var av) ? av.GetString() ?? "" : "",
             };
         }
 

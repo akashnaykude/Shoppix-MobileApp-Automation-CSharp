@@ -1,11 +1,13 @@
-using NUnit.Framework;
+﻿using NUnit.Framework;
 
 namespace Shoppix.MobileApp.Automation.Features;
 
 // Forces the end-to-end feature execution order that the Python suite enforced
 // via conftest.py's pytest_collection_modifyitems:
 //   Welcome (10) -> WaitingList (20) -> Registration (30) -> Login (40)
-//   -> ForgotPassword (50) -> Settings (60) -> Hamburger menu (70).
+//   -> ForgotPassword (50) -> Settings (60) -> Hamburger menu (70)
+//   -> My Profile (80) -> Your details (81) -> Household (82) -> Employment (83)
+//   -> Pets (84) -> Shopping details (85) (see Demographics/DemographicsExecutionOrder.cs).
 // The feature classes are generated as `partial` by Reqnroll, so the NUnit
 // [Order] attribute is attached here without touching the generated .feature.cs.
 

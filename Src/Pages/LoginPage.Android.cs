@@ -29,7 +29,7 @@ public sealed class LoginPageAndroid : LoginPage
         "//android.widget.TextView[@text='Login']/ancestor::android.view.View[@clickable='true'][1]");
 
     protected override By WelcomeLoginCta => AppiumBy.XPath(
-        "//android.widget.TextView[@text='Login as existing User']/ancestor::android.view.View[@clickable='true'][1]");
+        "//android.widget.TextView[@text='Login as existing User' or @text='Login as existing user']/ancestor::android.view.View[@clickable='true'][1]");
 
     protected override By AlertTitle => AppiumBy.XPath("//android.widget.TextView[@text='Sorry']");
 
