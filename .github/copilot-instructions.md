@@ -77,3 +77,13 @@ Execution time is the biggest problem of this suite. Speed is the first rule for
 - On long work, give short progress updates; never stay silent for an hour.
 - Commit, push and merge only when the user asks.
 - Reply to the user in short Hinglish.
+
+## Tivian survey site (test.surveys.shoppixapp.com) - outside organisation
+
+- Tivian is not our website. The only project we may use is **5465 "Shoppix Naykude Dummy Survey"** (the permanent
+  default). Never open, read, modify, delete or otherwise touch any other project.
+- Inside 5465, do nothing beyond what the user approved: participant administration for survey assignment (delete all
+  participants at the start of each run, then add the requested ones).
+- Manage Shoppix may only use QB 5465 and 5498 (both ours, used as the situation needs); never touch other surveys.
+- Never open GET action links (`act=change_status`, `act=copy`, `act=createversion`, `proc_mark`, delete actions) unless
+  the user asked for that exact action on 5465.
