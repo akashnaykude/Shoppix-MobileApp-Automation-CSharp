@@ -1,12 +1,13 @@
 ﻿@waitlist_registration
 Feature: Registration flow with waiting list enabled
 
-  # Skipped (ignored) while the environment has the waiting list disabled: the email icon then opens registration.
+  # The waiting list is turned ON in Manage Shoppix before this feature and OFF again after it (WaitingListHooks).
   # Checks inside the first two scenarios do not stop them: their last step reports every failed check.
 
+  # Fresh (cold relaunch) form: the app keeps entered values and the selected age when the form is reopened.
   @ui @smoke @validation @functional @resilience
   Scenario: Waiting list - Screen content, fields, age options, consent, background, resume and rotation
-    Given user is on waiting list registration screen
+    Given user freshly reopens waiting list registration screen
     Then waiting list registration screen should display expected UI content
     When user enters valid email address
     Then email input should show entered value

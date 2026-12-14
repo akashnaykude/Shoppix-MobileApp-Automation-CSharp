@@ -14,7 +14,9 @@ if (-not (Test-Path $dll) -or ($sources | Where-Object { $_.LastWriteTimeUtc -gt
 
 Push-Location $root
 try {
-    & $exe @args
+    # PowerShell turns unquoted a,b into an array; give the tool the comma list it expects.
+    $toolArgs = @($args | ForEach-Object { if ($_ -is [array]) { $_ -join ',' } else { $_ } })
+    & $exe @toolArgs
     exit $LASTEXITCODE
 }
 finally {

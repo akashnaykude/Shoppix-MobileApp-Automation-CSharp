@@ -94,6 +94,46 @@ in the app's Survey tab (completing it gives scratch cards). The tool calls the 
   per app id (`akashnaykude<N>@test.com`, N from `artifacts/state/tivian_email_counter.txt`, never reused), checks the
   list, then adds / refreshes / launches 5465 (about 20-30 s for 10; the Tivian part ~7 s posts its forms directly with the
   logged-in browser's cookies). `--appid` can be repeated.
+- `.\Tools\manage-shoppix.ps1 assign-survey --email <email>[,<email2>] --count 10`: the same, by the app user's email.
+  The app user id is read (read-only) from the Profile DB `stage-shoppix-p-db` (`dbo.AppUser.Id` where `Email` or
+  `ShoppixEmail` matches; exactly one user, otherwise it stops before changing anything). Needs `STAGE_DB_SERVER`,
+  `PROFILE_DB_USER` and `PROFILE_DB_PASSWORD` in `.env`. `--email` and `--appid` can be mixed.
+- `.\Tools\manage-shoppix.ps1 appid --email <email>`: only print the app user id.
+- `.\Tools\manage-shoppix.ps1 add-tokens --email <email>[,<email2>] --tokens 500` (or `--appid`): Bulk Load >
+  Incentives. Optional `--reason` (default "Lottery By Akash", max 200) and `--description` (default "Token Bonus By
+  Akash", max 400): the app shows them in the tokens history. `--file Data\ManageShoppix\Transaction-Bulk-Load.csv`
+  uploads a ready file instead (header `AppUserId,TransactionValue`). About 4 s.
+- `.\Tools\manage-shoppix.ps1 send-notification --email <email> --heading "..." --message "..." [--screen home]`:
+  Bulk Load > Notifications (heading max 100, message max 400). Push is always on (`--no-push` = in-app only).
+  `--screen a,b` or `--screen all` sends one notification per screen, 4 at a time (all 14: ~31 s instead of ~99 s one
+  by one); `{screen}` and `{n}` in the heading / message are replaced per notification. Screens are listed in `help`.
+
+From tests, without a process or MFA wait: `BulkLoadApi.AddTokensAsync(new[] { emailOrAppId }, 500)` and
+`BulkLoadApi.SendNotificationsAsync(new[] { emailOrAppId }, "Heading", "Message", new[] { "home" })`.
+
+Waiting List (`Src/ManageShoppix/WaitingListApi.cs`):
+
+- `.\Tools\manage-shoppix.ps1 waiting-list on | off | status`: the app shows the waiting list form instead of registration
+  while live buyers >= threshold. `on` = threshold 2, `off` = 2000 (the normal stage state: **always leave it off**).
+- `.\Tools\manage-shoppix.ps1 invite [--registered-from 2026-12-14] [--age Age25To34] [--postcode SW]`: lists the invite
+  ids of waiting list users who have not registered (the API gives ids only, no emails). `--invite-id <id>[,<id2>]`
+  invites those, `--count N` invites N random ones (only use it on test entries). The user gets "Your Shoppix invite is
+  here!" (~45 s) with a unique "Register here" link (valid ~3 weeks).
+- Tests: `await using var on = await WaitingListApi.TurnOnForTestAsync();` turns it on and back off (2000) on dispose,
+  also when the test fails. The toggle is shared by the whole stage environment: while it is on, registration tests of
+  every run (and real users) see the waiting list.
+
+Bulk Load works like the website: get a SAS token, PUT the CSV to the bulk upload blob container as `<guid>.csv`, then
+POST the form fields with that file name (`/admins/me/bulk_incentives`, `/admins/me/bulk_notifications`;
+`Src/ManageShoppix/BulkLoadApi.cs`). The other Bulk Load types (account deletion, rework, ereceipt merchant status, shop
+lookup) are not automated.
+
+From tests (e.g. Rewards: out of scratchcards -> assign surveys -> complete them), call the same code in-process:
+`await SurveyAssigner.AssignAsync(new[] { email }, count)` (`Src/ManageShoppix/SurveyAssigner.cs`). It does not wait
+for MFA: when the saved login has expired it fails at once with the command to run by hand. Only one assignment runs at
+a time on a machine (`artifacts/state/survey_assign.lock`, others wait up to 5 min), because every assignment deletes the
+previous Tivian 5465 participants: parallel Android / iOS runs take turns, and the later one replaces the earlier
+one's surveys that are not completed yet. It needs this laptop's saved Chrome logins (not usable from CI).
 - `.\Tools\manage-shoppix.ps1 deactivate --qb 5498`, `.\Tools\manage-shoppix.ps1 login`, `... help`.
 
 Only surveys 5465 and 5498 may be used. Tivian belongs to another organisation: the tool only touches project 5465.
