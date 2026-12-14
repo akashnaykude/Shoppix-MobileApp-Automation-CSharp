@@ -78,6 +78,43 @@ Execution time is the biggest problem of this suite. Speed is the first rule for
 - Commit, push and merge only when the user asks.
 - Reply to the user in short Hinglish.
 
+## Assign surveys (any chat)
+
+When the user asks to assign / add N surveys to an app user ("<email or app user id> isko 10 survey assign karo"), run it
+directly (no questions, no code changes):
+
+- Email: `.\Tools\manage-shoppix.ps1 assign-survey --email <email> --count N`
+- App user id: `.\Tools\manage-shoppix.ps1 assign-survey --appid <id> --count N`
+- Several users: comma-separated (`--email a@x.com,b@y.com`); count is per user (1-50, default 5).
+
+Each run replaces the previous 5465 assignment (all old Tivian 5465 participants are deleted). Report the app user id,
+the emails added, the Manage Shoppix result and the total time. If Microsoft asks for MFA, give the user the printed number.
+
+Tests use the same code in-process: `SurveyAssigner.AssignAsync(new[] { emailOrAppId }, count)`
+(`Src/ManageShoppix/SurveyAssigner.cs`; no MFA wait, file lock so only one assignment runs at a time). Rewards tests that
+run out of scratchcards assign surveys this way and complete them (+1 scratchcard each).
+
+## Add tokens / send notifications (any chat)
+
+Same way, run directly when asked ("<email or id> ko 500 tokens add karo", "<email> ko notification bhejo"):
+
+- Tokens: `.\Tools\manage-shoppix.ps1 add-tokens --email <email> --tokens N` (`--reason`, `--description` optional).
+- Notification: `.\Tools\manage-shoppix.ps1 send-notification --email <email> --heading "..." --message "..."`
+  (`--screen home` default). Push is always on. "Sare notifications" = `--screen all` (one per app screen, in parallel;
+  use `{n}` / `{screen}` in the heading, e.g. `--heading "Test {n} - {screen}"`).
+- Report the app user id, the result counts and the time. Tests call the static `BulkLoadApi.AddTokensAsync(users,
+  tokens)` / `BulkLoadApi.SendNotificationsAsync(users, heading, message, screens)` (`Src/ManageShoppix/BulkLoadApi.cs`,
+  users = emails or app user ids, no MFA wait).
+
+## Waiting list (any chat)
+
+- "Waiting list on/off karo": `.\Tools\manage-shoppix.ps1 waiting-list on` (threshold 2) / `off` (2000) / `status`.
+- **Always leave it OFF (2000)** at the end of any work; check with `waiting-list status`.
+- Invitations: `.\Tools\manage-shoppix.ps1 invite --registered-from <yyyy-MM-dd>` lists invite ids (no emails);
+  `--invite-id <ids>` invites them. Only invite our own test entries (e.g. registered today by our tests), never
+  random real waiting list users.
+- Tests: `await using var on = await WaitingListApi.TurnOnForTestAsync();` (turns it off again on dispose).
+
 ## Tivian survey site (test.surveys.shoppixapp.com) - outside organisation
 
 - Tivian is not our website. The only project we may use is **5465 "Shoppix Naykude Dummy Survey"** (the permanent

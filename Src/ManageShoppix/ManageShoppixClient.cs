@@ -15,6 +15,7 @@ public sealed class ManageShoppixClient : IDisposable
     private readonly ManageShoppixSettings _settings;
     private readonly ManageShoppixAuth _auth;
     private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(120) };
+    private readonly SemaphoreSlim _loginGate = new(1, 1);
     private ApiHeaders? _headers;
 
     public ManageShoppixClient(ManageShoppixSettings settings, Action<string> log)
@@ -28,7 +29,11 @@ public sealed class ManageShoppixClient : IDisposable
 
     public SurveysApi Surveys => new(this);
 
-    public Task LoginAsync(bool force) => EnsureHeadersAsync(force);
+    public BulkLoadApi BulkLoad => new(this);
+
+    public WaitingListApi WaitingList => new(this);
+
+    public Task LoginAsync(bool force) => EnsureHeadersAsync(null, force);
 
     public async Task<T> SendAsync<T>(HttpMethod method, string path, object? body = null)
     {
@@ -43,27 +48,28 @@ public sealed class ManageShoppixClient : IDisposable
         return string.IsNullOrWhiteSpace(text) ? default! : JsonSerializer.Deserialize<T>(text, Json)!;
     }
 
-    private async Task<HttpResponseMessage> SendRawAsync(HttpMethod method, string path, object? body)
+    internal async Task<HttpResponseMessage> SendRawAsync(HttpMethod method, string path, object? body)
     {
-        await EnsureHeadersAsync(false);
-        var response = await _http.SendAsync(Build(method, path, body));
+        var headers = await EnsureHeadersAsync(null);
+        var response = await _http.SendAsync(Build(headers, method, path, body));
         if (response.StatusCode == HttpStatusCode.Unauthorized)
         {
             Log("API said 401, logging in again.");
-            await EnsureHeadersAsync(true);
-            response = await _http.SendAsync(Build(method, path, body));
+            response.Dispose();
+            headers = await EnsureHeadersAsync(rejectedToken: headers.Token);
+            response = await _http.SendAsync(Build(headers, method, path, body));
         }
 
         return response;
     }
 
-    private HttpRequestMessage Build(HttpMethod method, string path, object? body)
+    private HttpRequestMessage Build(ApiHeaders headers, HttpMethod method, string path, object? body)
     {
         var request = new HttpRequestMessage(method, _settings.ApiBaseUri + path);
-        request.Headers.Authorization = new("Bearer", _headers!.Token);
-        request.Headers.Add("Ocp-Apim-Subscription-Key", _headers.SubscriptionKey);
-        request.Headers.Add("x-api-version", _headers.ApiVersion);
-        request.Headers.Add("countrycode", _headers.CountryCode);
+        request.Headers.Authorization = new("Bearer", headers.Token);
+        request.Headers.Add("Ocp-Apim-Subscription-Key", headers.SubscriptionKey);
+        request.Headers.Add("x-api-version", headers.ApiVersion);
+        request.Headers.Add("countrycode", headers.CountryCode);
         if (body is not null)
         {
             request.Content = JsonContent.Create(body, body.GetType(), options: Json);
@@ -72,13 +78,33 @@ public sealed class ManageShoppixClient : IDisposable
         return request;
     }
 
-    private async Task EnsureHeadersAsync(bool force)
+    /// <summary>
+    /// Current headers, logging in when they are missing or about to expire, or when <paramref name="rejectedToken"/>
+    /// is still the current token (after a 401). One login at a time: parallel calls share it (Chrome cannot open the
+    /// same profile twice).
+    /// </summary>
+    private async Task<ApiHeaders> EnsureHeadersAsync(string? rejectedToken, bool force = false)
     {
-        if (force || _headers is null || _headers.ExpiresAt <= DateTimeOffset.UtcNow.AddMinutes(2))
+        await _loginGate.WaitAsync();
+        try
         {
-            _headers = await _auth.GetHeadersAsync(force);
+            if (force || _headers is null || _headers.ExpiresAt <= DateTimeOffset.UtcNow.AddMinutes(2)
+                || (rejectedToken is not null && _headers.Token == rejectedToken))
+            {
+                _headers = await _auth.GetHeadersAsync(force || rejectedToken is not null);
+            }
+
+            return _headers;
+        }
+        finally
+        {
+            _loginGate.Release();
         }
     }
 
-    public void Dispose() => _http.Dispose();
+    public void Dispose()
+    {
+        _http.Dispose();
+        _loginGate.Dispose();
+    }
 }

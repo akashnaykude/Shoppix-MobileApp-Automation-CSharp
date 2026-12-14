@@ -32,6 +32,17 @@ public sealed class SurveysApi
     public Task<StatusMessage> LaunchAsync(string id) =>
         _client.SendAsync<StatusMessage>(HttpMethod.Put, $"/admins/me/surveys/{id}/status/launched", new { surveyId = id });
 
+    /// <summary>Deactivates every copy of the survey that is not deactivated yet.</summary>
+    public async Task DeactivateActiveAsync(int questbackSurveyId)
+    {
+        foreach (var active in (await ListAsync())
+                     .Where(s => s.QuestbackSurveyId == questbackSurveyId && s.Status != Deactivated))
+        {
+            await DeactivateAsync(active.Id);
+            _client.Log($"Deactivated {questbackSurveyId} ({active.Status}, created {active.DateCreated:yyyy-MM-dd HH:mm}).");
+        }
+    }
+
     /// <summary>
     /// The full "assign survey" flow: deactivate the active copy of the survey, add it again, refresh its users, wait
     /// until the user list is ready and launch it. After this the panelists see the survey in the app's Survey tab.

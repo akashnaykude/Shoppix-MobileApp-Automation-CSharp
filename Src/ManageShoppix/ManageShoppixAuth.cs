@@ -143,7 +143,7 @@ public sealed class ManageShoppixAuth
             return shownMfaNumber;
         }
 
-        return await MicrosoftLogin.StepAsync(page, _settings.Email, _settings.Password, shownMfaNumber, _log);
+        return await MicrosoftLogin.StepAsync(page, _settings, shownMfaNumber, _log);
     }
 
     private static DateTimeOffset TokenExpiry(string jwt)

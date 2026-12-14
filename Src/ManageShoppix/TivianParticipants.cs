@@ -66,7 +66,7 @@ public sealed class TivianParticipants : IAsyncDisposable
                 }
                 else if (page.Url.Contains("login.microsoftonline.com", StringComparison.OrdinalIgnoreCase))
                 {
-                    shownMfaNumber = await MicrosoftLogin.StepAsync(page, _settings.Email, _settings.Password, shownMfaNumber, _log);
+                    shownMfaNumber = await MicrosoftLogin.StepAsync(page, _settings, shownMfaNumber, _log);
                 }
             }
             catch (PlaywrightException)

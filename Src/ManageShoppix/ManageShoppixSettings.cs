@@ -14,7 +14,13 @@ public sealed class ManageShoppixSettings
     public required string TivianBrowserProfileDir { get; init; }
     public required string TivianEmailCounterPath { get; init; }
 
-    public static ManageShoppixSettings FromEnvironment(string repoRoot, bool showBrowser = false)
+    /// <summary>One survey assignment at a time on this machine (each run replaces all Tivian 5465 participants).</summary>
+    public required string SurveyAssignLockPath { get; init; }
+
+    /// <summary>False in tests: an MFA prompt fails at once instead of waiting up to 4 minutes for the user.</summary>
+    public bool AllowMfa { get; init; } = true;
+
+    public static ManageShoppixSettings FromEnvironment(string repoRoot, bool showBrowser = false, bool allowMfa = true)
     {
         var envPath = Path.Combine(repoRoot, ".env");
         if (File.Exists(envPath))
@@ -35,6 +41,8 @@ public sealed class ManageShoppixSettings
             TivianUrl = Get("TIVIAN_URL", "https://test.surveys.shoppixapp.com").TrimEnd('/'),
             TivianBrowserProfileDir = Path.Combine(state, "tivian_chrome"),
             TivianEmailCounterPath = Path.Combine(state, "tivian_email_counter.txt"),
+            SurveyAssignLockPath = Path.Combine(state, "survey_assign.lock"),
+            AllowMfa = allowMfa,
         };
     }
 

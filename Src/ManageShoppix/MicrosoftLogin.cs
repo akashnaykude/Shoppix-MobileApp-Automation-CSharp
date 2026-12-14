@@ -9,12 +9,20 @@ namespace Shoppix.MobileApp.Automation.ManageShoppix;
 internal static class MicrosoftLogin
 {
     /// <summary>Does the next action the Microsoft page needs; returns the MFA number already shown to the user.</summary>
-    public static async Task<string?> StepAsync(IPage page, string email, string password, string? shownMfaNumber,
+    public static async Task<string?> StepAsync(IPage page, ManageShoppixSettings settings, string? shownMfaNumber,
         Action<string> log)
     {
+        var (email, password) = (settings.Email, settings.Password);
         var mfaNumber = page.Locator("#idRichContext_DisplaySign:visible");
         if (await mfaNumber.CountAsync() > 0)
         {
+            if (!settings.AllowMfa)
+            {
+                throw new InvalidOperationException(
+                    "Microsoft asks for MFA (the saved login expired). Run once by hand and approve it: " +
+                    @".\Tools\manage-shoppix.ps1 assign-survey --appid <id> --count 1");
+            }
+
             var number = (await mfaNumber.InnerTextAsync()).Trim();
             // "Don't ask again for N days" is only shown when the tenant allows remembering MFA.
             var rememberMfa = page.Locator("#idChkBx_SAOTCAS_TD:visible");
