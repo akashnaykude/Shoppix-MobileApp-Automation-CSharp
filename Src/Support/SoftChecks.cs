@@ -30,6 +30,8 @@ public sealed class SoftChecks
 
     public void Fail(string failure) => Check(false, failure);
 
+    public bool HasFailures => _failures.Count > 0;
+
     public void AssertAll() =>
         Assert.That(_failures, Is.Empty, "Checks failed:" + Environment.NewLine + string.Join(Environment.NewLine, _failures));
 }

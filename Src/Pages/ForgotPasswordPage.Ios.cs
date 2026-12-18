@@ -13,31 +13,31 @@ public sealed class ForgotPasswordPageIos : ForgotPasswordPage
     {
     }
 
-    protected override By Heading => AppiumBy.XPath("//XCUIElementTypeStaticText[contains(@name,'Forgot your password')]");
+    protected override By Heading => AppiumBy.XPath("//XCUIElementTypeStaticText[(contains(@name,'Forgot your password') or contains(@label,'Forgot your password'))]");
 
     protected override By Description => AppiumBy.XPath(
-        "//XCUIElementTypeStaticText[contains(@name,'send you a link')]");
+        "//XCUIElementTypeStaticText[(contains(@name,'send you a link') or contains(@label,'send you a link'))]");
 
-    protected override By EmailLabel => AppiumBy.XPath("//XCUIElementTypeStaticText[@name='Email']");
+    protected override By EmailLabel => AppiumBy.XPath("//XCUIElementTypeStaticText[(@name='Email' or @label='Email')]");
 
     protected override By EmailInput => AppiumBy.XPath("//XCUIElementTypeTextField");
 
     protected override By EmailPlaceholder => AppiumBy.XPath("//XCUIElementTypeTextField[@value='Enter your email']");
 
-    protected override By SendText => AppiumBy.XPath("//XCUIElementTypeButton[@name='Send']");
+    protected override By SendText => AppiumBy.XPath("//XCUIElementTypeButton[(@name='Send' or @label='Send')]");
 
-    protected override By SendContainer => AppiumBy.XPath("//XCUIElementTypeButton[@name='Send']");
+    protected override By SendContainer => AppiumBy.XPath("//XCUIElementTypeButton[(@name='Send' or @label='Send')]");
 
-    protected override By BackButton => AppiumBy.XPath("//XCUIElementTypeButton[@name='chevron.left' or @label='Back' or @name='Back']");
+    protected override By BackButton => AppiumBy.XPath("//XCUIElementTypeButton[(@name='chevron.left' or @label='chevron.left') or @label='Back' or (@name='Back' or @label='Back')]");
 
     protected override By ConfirmationMessage => AppiumBy.XPath(
-        "//XCUIElementTypeStaticText[contains(@name,'receive an email') or contains(@name,'associated with an account') or contains(@name,'shortly')]");
+        "//XCUIElementTypeStaticText[(contains(@name,'receive an email') or contains(@label,'receive an email')) or (contains(@name,'associated with an account') or contains(@label,'associated with an account')) or (contains(@name,'shortly') or contains(@label,'shortly'))]");
 
     protected override By GoToLoginText => AppiumBy.XPath(
-        "//*[contains(@name,'Go to Login') or contains(@name,'Go to login') or contains(@label,'Go to Login') or contains(@label,'Go to login')]");
+        "//*[(contains(@name,'Go to Login') or contains(@label,'Go to Login')) or (contains(@name,'Go to login') or contains(@label,'Go to login')) or contains(@label,'Go to Login') or contains(@label,'Go to login')]");
 
     protected override By GoToLoginContainer => AppiumBy.XPath(
-        "//*[contains(@name,'Go to Login') or contains(@name,'Go to login') or contains(@label,'Go to Login') or contains(@label,'Go to login')]");
+        "//*[(contains(@name,'Go to Login') or contains(@label,'Go to Login')) or (contains(@name,'Go to login') or contains(@label,'Go to login')) or contains(@label,'Go to Login') or contains(@label,'Go to login')]");
 
     public override string GetEmailValue()
     {

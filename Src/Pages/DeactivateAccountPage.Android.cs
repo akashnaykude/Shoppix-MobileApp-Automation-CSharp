@@ -42,7 +42,7 @@ public sealed class DeactivateAccountPageAndroid : DeactivateAccountPage
     {
         try
         {
-            return (Attr(Find(PasswordField, 4), "password") ?? "").Equals("true", StringComparison.OrdinalIgnoreCase);
+            return IsPasswordFieldMasked(Find(PasswordField, 4));
         }
         catch
         {

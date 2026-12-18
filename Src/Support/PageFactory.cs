@@ -65,4 +65,10 @@ public static class PageFactory
     public static PetsPage Pets() => Ios ? new PetsPageIos(Driver) : new PetsPageAndroid(Driver);
 
     public static ShoppingDetailsPage ShoppingDetails() => Ios ? new ShoppingDetailsPageIos(Driver) : new ShoppingDetailsPageAndroid(Driver);
+
+    public static Pages.Rewards.RewardsPage Rewards() =>
+        Ios ? new Pages.Rewards.RewardsPageIos(Driver) : new Pages.Rewards.RewardsPageAndroid(Driver);
+
+    public static Pages.Notifications.NotificationsPage Notifications() =>
+        Ios ? new Pages.Notifications.NotificationsPageIos(Driver) : new Pages.Notifications.NotificationsPageAndroid(Driver);
 }

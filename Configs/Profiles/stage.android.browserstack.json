@@ -2,7 +2,7 @@
   "run_profile": "stage.android.browserstack",
   "platform": "android",
   "execution": "browserstack",
-  "app": "bs://9aeafc67c8630aeb9d3871606e73951ff76be187",
+  "app": "bs://3d4761075879e2f2d199d9e0a25b6d0d05d08960",
   "capabilities": {
     "platformName": "Android",
     "appium:automationName": "UiAutomator2",

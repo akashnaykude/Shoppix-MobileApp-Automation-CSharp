@@ -55,11 +55,11 @@ public sealed class WaitingListPageIos : WaitingListPage
 
     protected override By ReferralPlaceholder => AppiumBy.XPath("//XCUIElementTypeTextField[@value='Enter referral code']");
 
-    protected override By AgeDropdown => AppiumBy.XPath("//XCUIElementTypeButton[@name='spinner_layout']");
+    protected override By AgeDropdown => AppiumBy.XPath("//XCUIElementTypeButton[@name='spinner_layout' or @name='waitlist_spinner_age_range']");
 
-    protected override By AgeValue => AppiumBy.XPath("//XCUIElementTypeButton[@name='spinner_layout']");
+    protected override By AgeValue => AppiumBy.XPath("//XCUIElementTypeButton[@name='spinner_layout' or @name='waitlist_spinner_age_range']");
 
-    protected override By ConsentCheckbox => AppiumBy.XPath("//XCUIElementTypeButton[@name='cbConfirmPreReg']");
+    protected override By ConsentCheckbox => AppiumBy.XPath("//XCUIElementTypeButton[@name='cbConfirmPreReg' or @name='waitlist_checkbox_policy']");
 
     protected override By ConsentText => AppiumBy.XPath(
         "//XCUIElementTypeStaticText[contains(@label,'consent to Worldpanel') or contains(@value,'consent to Worldpanel')]");
@@ -67,9 +67,9 @@ public sealed class WaitingListPageIos : WaitingListPage
     protected override By PrivacyNote => AppiumBy.XPath(
         "//XCUIElementTypeStaticText[contains(@label,'personal information will only be used') or contains(@value,'personal information will only be used')]");
 
-    protected override By ContinueText => AppiumBy.XPath("//XCUIElementTypeButton[@name='btnOK']");
+    protected override By ContinueText => AppiumBy.XPath("//XCUIElementTypeButton[@name='btnOK' or @name='waitlist_button_continue']");
 
-    protected override By ContinueCta => AppiumBy.XPath("//XCUIElementTypeButton[@name='btnOK']");
+    protected override By ContinueCta => AppiumBy.XPath("//XCUIElementTypeButton[@name='btnOK' or @name='waitlist_button_continue']");
 
     // ---- Validation errors (grounded in failure page-source artifacts) ----
     protected override By EmailRequiredError => IosTextContains("Please enter a valid email address");
@@ -333,7 +333,7 @@ public sealed class WaitingListPageIos : WaitingListPage
             foreach (var attr in new[] { "value", "label", "name" })
             {
                 var value = (Attr(element, attr) ?? "").Trim();
-                if (value.Length > 0 && value != "Select your age" && value != "spinner_layout")
+                if (value.Length > 0 && value != "Select your age" && value != "spinner_layout" && value != "waitlist_spinner_age_range")
                 {
                     return value;
                 }
@@ -372,15 +372,15 @@ public sealed class WaitingListPageIos : WaitingListPage
             }
 
             var filled = Present(AppiumBy.XPath(
-                "//XCUIElementTypeButton[@name='cbConfirmPreReg']//XCUIElementTypeImage[" +
-                "contains(@name,'fill') or contains(@name,'Fill') or contains(@name,'check') or contains(@name,'Check')]"));
+                "//XCUIElementTypeButton[@name='cbConfirmPreReg' or @name='waitlist_checkbox_policy']//XCUIElementTypeImage[" +
+                "contains(@name,'fill') or contains(@name,'Fill') or contains(@name,'check') or contains(@name,'Check') or @name='Selected']"));
             if (filled)
             {
                 return true;
             }
 
             var square = Present(AppiumBy.XPath(
-                "//XCUIElementTypeButton[@name='cbConfirmPreReg']//XCUIElementTypeImage[@name='Square']"));
+                "//XCUIElementTypeButton[@name='cbConfirmPreReg' or @name='waitlist_checkbox_policy']//XCUIElementTypeImage[@name='Square']"));
             if (square)
             {
                 return false;

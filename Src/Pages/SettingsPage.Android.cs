@@ -88,13 +88,21 @@ public sealed class SettingsPageAndroid : SettingsPage
             FindClickable(close, 4).Click();
         }
 
-        for (var i = 0; i < 3 && !PageSource().Contains($"package=\"{TestHost.AppPackage}\""); i++)
+        // The tab takes up to ~2 s to close; a back pressed meanwhile lands on Shoppix and leaves its screen
+        // (run regression_auth_rerun5_1215: Close tab at 15:51:06.6, back at 07.2, registration -> welcome).
+        bool AppInFront() => PageSource().Contains($"package=\"{TestHost.AppPackage}\"");
+        if (WaitForCondition(AppInFront, 5))
         {
-            SafeBack();
-            Thread.Sleep(800);
+            return;
         }
 
-        if (!PageSource().Contains($"package=\"{TestHost.AppPackage}\""))
+        for (var i = 0; i < 3 && !AppInFront(); i++)
+        {
+            SafeBack();
+            WaitForCondition(AppInFront, 3);
+        }
+
+        if (!AppInFront())
         {
             StepHelpers.ActivateApp();
         }

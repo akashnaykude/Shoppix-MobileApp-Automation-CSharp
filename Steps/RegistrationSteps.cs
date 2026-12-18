@@ -19,8 +19,7 @@ public sealed class RegistrationSteps
     private const string AgeMessage = "please confirm";
 
     private const string RegistrationSkippedMessage =
-        "Registration.feature scenarios were skipped because Waiting list is enabled in manage shoppix for this " +
-        "environment or check Threshold of Live Buyers in manage shoppix.";
+        "Registration screen could not be reached: the waiting list form with the referral code did not open it.";
 
     // Visible copies of the on-device validation messages (Android | iOS); both email messages share one copy on iOS.
     private static readonly Dictionary<string, string[]> MessageTexts = new()
@@ -31,9 +30,6 @@ public sealed class RegistrationSteps
         ["mismatch"] = new[] { "confirm password are different", "passwords do not match" },
         ["age"] = new[] { AgeMessage },
     };
-
-    // Session-scoped environment classification: "waitlist" | "registration".
-    private static string? _envMode;
 
     private readonly ScenarioContext _context;
     private readonly SoftChecks _checks;
@@ -46,6 +42,21 @@ public sealed class RegistrationSteps
     }
 
     private RegistrationPage Registration => PageFactory.Registration();
+
+    /// <summary>
+    /// Waiting list ON: its referral path opens registration with the email and code filled in; the screen checks start
+    /// from an empty form, so it is cleared.
+    /// </summary>
+    private static RegistrationPage PassWaitingList(RegistrationPage page)
+    {
+        if (!AccountFlows.PassWaitingListWithReferral(AccountFlows.FreshEmail("rs")))
+        {
+            Assert.Ignore(RegistrationSkippedMessage);
+        }
+
+        page.ResetForm();
+        return page;
+    }
 
     private static string UniqueEmail() => $"autoreg_{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}@test.com";
 
@@ -66,7 +77,7 @@ public sealed class RegistrationSteps
         string src;
         try
         {
-            src = (Driver.PageSource ?? "").ToLowerInvariant();
+            src = (StepHelpers.FullSource() ?? "").ToLowerInvariant();
         }
         catch
         {
@@ -110,7 +121,7 @@ public sealed class RegistrationSteps
         string src;
         try
         {
-            src = (Driver.PageSource ?? "").ToLowerInvariant();
+            src = (StepHelpers.FullSource() ?? "").ToLowerInvariant();
         }
         catch
         {
@@ -150,11 +161,6 @@ public sealed class RegistrationSteps
     {
         var page = Registration;
 
-        if (_envMode == "waitlist")
-        {
-            Assert.Ignore(RegistrationSkippedMessage);
-        }
-
         bool SettleOnRegistration()
         {
             page.RestoreRegistrationTop(4);
@@ -167,13 +173,11 @@ public sealed class RegistrationSteps
 
             if (mode == "waitlist")
             {
-                _envMode = "waitlist";
-                Assert.Ignore(RegistrationSkippedMessage);
+                return PassWaitingList(page);
             }
 
             if (mode == "registration" && SettleOnRegistration())
             {
-                _envMode = "registration";
                 return page;
             }
 
@@ -217,13 +221,11 @@ public sealed class RegistrationSteps
             var resolved = PollClassify(5);
             if (resolved == "waitlist")
             {
-                _envMode = "waitlist";
-                Assert.Ignore(RegistrationSkippedMessage);
+                return PassWaitingList(page);
             }
 
             if (resolved == "registration" && SettleOnRegistration())
             {
-                _envMode = "registration";
                 return page;
             }
 
@@ -237,20 +239,17 @@ public sealed class RegistrationSteps
 
                 if (PollClassify(6) == "waitlist")
                 {
-                    _envMode = "waitlist";
-                    Assert.Ignore(RegistrationSkippedMessage);
+                    return PassWaitingList(page);
                 }
             }
         }
 
         if (SettleOnRegistration())
         {
-            _envMode = "registration";
             return page;
         }
 
         Assert.That(page.IsRegistrationScreenVisible(6), Is.True, "Registration screen was not visible");
-        _envMode = "registration";
         return page;
     }
 

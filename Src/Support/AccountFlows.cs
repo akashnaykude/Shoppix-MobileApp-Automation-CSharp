@@ -88,7 +88,7 @@ public static class AccountFlows
     {
         try
         {
-            source = Driver.PageSource ?? "";
+            source = FullSource() ?? "";
         }
         catch (WebDriverException)
         {
@@ -176,7 +176,7 @@ public static class AccountFlows
     private static void TapLogBackIn()
     {
         LoggedInEmail = null;
-        var button = Driver.FindElements(OpenQA.Selenium.By.XPath(
+        var button = FullFindElements(OpenQA.Selenium.By.XPath(
             "//*[@text='Log back in' or @label='Log back in' or @name='Log back in']"));
         if (button.Count > 0)
         {
@@ -197,7 +197,16 @@ public static class AccountFlows
 
         if (TestHost.Platform == MobilePlatform.Ios)
         {
-            Settings.TapBack();
+            // The forgot password "Check your email" overlay hides Back; only "Go to Login" leaves it (run fr_ios_rest).
+            var forgot = PageFactory.ForgotPassword();
+            if (forgot.IsConfirmationAlertVisible(0.5))
+            {
+                forgot.TapGoToLogin();
+            }
+            else
+            {
+                Settings.TapBack();
+            }
         }
         else
         {
@@ -495,7 +504,7 @@ public static class AccountFlows
             if (message.Length == 0)
             {
                 // Not the known invalid-credentials copy: report what the alert says and keep the page source as evidence.
-                var source = Driver.PageSource ?? "";
+                var source = FullSource() ?? "";
                 message = "unexpected: " + PageFactory.ChangePassword().VisibleTexts(source);
                 try
                 {
@@ -515,7 +524,7 @@ public static class AccountFlows
         else
         {
             // Neither home nor an alert (e.g. a login that never answers): report what the screen shows.
-            var source = Driver.PageSource ?? "";
+            var source = FullSource() ?? "";
             detail += $" (no alert; screen shows: '{PageFactory.ChangePassword().VisibleTexts(source)}')";
             try
             {
@@ -727,10 +736,11 @@ public static class AccountFlows
     /// <paramref name="onSubmitted"/> receives the account once it is confirmed to exist (home reached, directly or via
     /// <see cref="ConfirmCreatedByLogin"/>), before any further check can fail. Ignores the scenario when registration is unavailable
     /// (waiting list on); the stage registration limit is waited out (<see cref="RegistrationGate"/>).
+    /// <paramref name="email"/> replaces the Gmail alias when the account needs no email of its own.
     /// </summary>
-    public static FreshAccount RegisterFreshAccount(string tag, string password, Action<FreshAccount> onSubmitted)
+    public static FreshAccount RegisterFreshAccount(string tag, string password, Action<FreshAccount> onSubmitted, string? email = null)
     {
-        var account = new FreshAccount(FreshEmail(tag), password);
+        var account = new FreshAccount(email ?? FreshEmail(tag), password);
         var (result, message) = RegisterWaitingOutLimits(account.Email, password, "a fresh account");
         result = ConfirmCreatedByLogin(account.Email, password, result);
 
@@ -765,7 +775,7 @@ public static class AccountFlows
     }
 
     /// <summary>Opens the registration screen from wherever the app is (logging out when needed).</summary>
-    private static void OpenRegistration(RegistrationPage registration)
+    private static void OpenRegistration(RegistrationPage registration, string email)
     {
         if (TryReach(AppScreen.Welcome))
         {
@@ -780,30 +790,58 @@ public static class AccountFlows
         var sw = Stopwatch.StartNew();
         while (sw.Elapsed.TotalSeconds < 12 && !registration.IsRegistrationScreenVisible(1))
         {
-            var src = (Driver.PageSource ?? "").ToLowerInvariant();
+            var src = (FullSource() ?? "").ToLowerInvariant();
             if (src.Contains("enter your postcode") || src.Contains("thank you for your interest"))
             {
-                Assert.Ignore("Registration is not available: waiting list is enabled for this environment.");
+                Assert.That(PassWaitingListWithReferral(email), Is.True,
+                    "The waiting list form with the referral code did not open the registration form");
+                return;
             }
         }
 
         Assert.That(registration.IsRegistrationScreenVisible(2), Is.True, "Registration screen was not displayed");
     }
 
-    private static void FillRegistration(RegistrationPage registration, string email, string password)
+    /// <summary>
+    /// Waiting list ON (kept ON since 17/12/2026): its form with a valid referral code (SHOPTEST) opens the registration
+    /// form with the email and the code filled in (app fix of 17/12/2026; before it the form opened empty and submitting
+    /// went back to the waiting list). False when the waiting list form is not shown or registration did not open.
+    /// </summary>
+    public static bool PassWaitingListWithReferral(string email, string? referral = null)
+    {
+        var waitingList = PageFactory.WaitingList();
+        if (!waitingList.IsWaitingListVisible(2))
+        {
+            return false;
+        }
+
+        waitingList.FillValidForm(email, "SW1A 1AA");
+        waitingList.EnterReferralCode(referral ?? TestHost.ReferralCode);
+        waitingList.SetConsent(true);
+        waitingList.TapContinue();
+        return PageFactory.Registration().IsRegistrationScreenVisible(12);
+    }
+
+    private static void FillRegistration(RegistrationPage registration, string email, string password, string referral)
     {
         registration.ResetForm();
         registration.EnterEmail(email);
         registration.EnterCreatePassword(password);
         registration.EnterConfirmPassword(password);
+        if (referral.Length > 0)
+        {
+            registration.EnterReferralCode(referral);
+        }
+
         registration.SetAgeCheckboxState(true);
     }
 
     /// <summary>
     /// Submits the registration form once for <paramref name="email"/> and returns the result of
     /// <see cref="WaitForRegistrationResult"/>; any alert is dismissed. "home" means an account was created and is logged in.
+    /// <paramref name="referral"/>: null = <see cref="TestHost.ReferralCode"/> (direct registration needs it), "" = none.
     /// </summary>
-    public static string TryRegister(string email, string password, out string message)
+    public static string TryRegister(string email, string password, out string message, string? referral = null)
     {
         var registration = PageFactory.Registration();
         var result = "";
@@ -811,8 +849,8 @@ public static class AccountFlows
         // A relaunch from the "Device not supported" screen loses the form: fill it in and submit again.
         for (var attempt = 0; attempt < 2 && (attempt == 0 || result == "relaunched"); attempt++)
         {
-            OpenRegistration(registration);
-            FillRegistration(registration, email, password);
+            OpenRegistration(registration, email);
+            FillRegistration(registration, email, password, referral ?? TestHost.ReferralCode);
             registration.TapContinue();
             result = WaitForRegistrationResult(registration, out message);
         }
@@ -823,7 +861,7 @@ public static class AccountFlows
             WaitForHome();
             LoggedInEmail = email;
         }
-        else if (result is not ("unknown" or "relaunched"))
+        else if (result is not ("unknown" or "relaunched" or "referral_not_found" or "waiting_list"))
         {
             DismissAppAlert();
         }
@@ -836,14 +874,15 @@ public static class AccountFlows
     /// checked, so they are waited out instead of giving up: "429 ... Try again in N seconds" -> N seconds,
     /// "Too many requests" (no time given) -> 90s. Returns the last <see cref="TryRegister"/> result.
     /// </summary>
-    public static (string Result, string Message) RegisterWaitingOutLimits(string email, string password, string what)
+    public static (string Result, string Message) RegisterWaitingOutLimits(string email, string password, string what,
+        string? referral = null)
     {
         var result = "";
         var message = "";
         RegistrationGate.WaitUntilOpen($"registering {what}");
         for (var attempt = 1; attempt <= 12; attempt++)
         {
-            result = TryRegister(email, password, out message);
+            result = TryRegister(email, password, out message, referral);
             Console.WriteLine($"Registration with {what} {email} (attempt {attempt}) -> {result} '{message}'");
             if (result == "rate_limited")
             {
@@ -864,7 +903,9 @@ public static class AccountFlows
 
     /// <summary>
     /// Waits after submitting registration: "home" (home or tutorial reached), "rate_limited" (429 alert),
-    /// "throttled" (Too many requests), "already_registered", "alert" (any other alert) or "unknown".
+    /// "throttled" (Too many requests), "already_registered", "invalid_registration" (no or no valid referral code, not
+    /// invited), "referral_not_found" (inline "We couldn't find that referral code", nothing created),
+    /// "waiting_list" (the app went back to the waiting list form), "alert" (any other alert) or "unknown".
     /// </summary>
     private static string WaitForRegistrationResult(RegistrationPage registration, out string message)
     {
@@ -894,7 +935,25 @@ public static class AccountFlows
                         return "throttled";
                     }
 
+                    if (source.Contains(InvalidRegistrationText, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return "invalid_registration";
+                    }
+
                     return registration.IsAlreadyRegisteredAlertVisible() ? "already_registered" : "alert";
+                default:
+                    if (ReferralNotFound(source))
+                    {
+                        message = ReferralNotFoundText;
+                        return "referral_not_found";
+                    }
+
+                    if (IsWaitingListForm(source))
+                    {
+                        return "waiting_list";
+                    }
+
+                    break;
             }
 
             Thread.Sleep(500);
@@ -902,6 +961,18 @@ public static class AccountFlows
 
         return "unknown";
     }
+
+    public const string InvalidRegistrationText = "Invalid registration";
+
+    public const string ReferralNotFoundText = "We couldn\u2019t find that referral code. Please check your code and try again.";
+
+    /// <summary>The referral code message (the app uses a typographic apostrophe; matched without it).</summary>
+    public static bool ReferralNotFound(string source) =>
+        source.Contains("find that referral code", StringComparison.OrdinalIgnoreCase);
+
+    public static bool IsWaitingListForm(string source) =>
+        source.Contains("Enter your postcode", StringComparison.OrdinalIgnoreCase) ||
+        source.Contains("currently operating a waiting list", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Requests a password reset from the login screen and returns the emailed temporary password.</summary>
     public static string? ResetPasswordViaEmail(string email) =>

@@ -29,6 +29,9 @@ public sealed partial class MenuSteps
 
     public MenuSteps(SoftChecks checks) => _checks = checks;
 
+    /// <summary>The account the menu is opened with when a check has to reopen it (Sanity runs with its own accounts).</summary>
+    internal void UseAccount(string email, string password) => _account = (email, password);
+
     private static MenuPage Menu => PageFactory.Menu();
 
     private static HomePage Home => PageFactory.Home();

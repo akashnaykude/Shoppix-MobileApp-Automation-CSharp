@@ -1,5 +1,6 @@
 using OpenQA.Selenium;
 using OpenQA.Selenium.Appium;
+using Shoppix.MobileApp.Automation.Core;
 
 namespace Shoppix.MobileApp.Automation.Support;
 
@@ -7,6 +8,20 @@ namespace Shoppix.MobileApp.Automation.Support;
 public static class StepHelpers
 {
     public static AppiumDriver Driver => TestHost.Driver;
+
+    /// <summary>The page source with every attribute (iOS: leaves the Rewards lean source mode first).</summary>
+    public static string? FullSource()
+    {
+        IosSourceMode.Full(Driver);
+        return Driver.PageSource;
+    }
+
+    /// <summary>Element lookup (an XPath may test @visible) with the full iOS source mode.</summary>
+    public static System.Collections.ObjectModel.ReadOnlyCollection<AppiumElement> FullFindElements(By locator)
+    {
+        IosSourceMode.Full(Driver);
+        return Driver.FindElements(locator);
+    }
 
     public static string AppPackage => TestHost.AppPackage;
 
@@ -162,7 +177,7 @@ public static class StepHelpers
         {
             ((OpenQA.Selenium.Appium.Android.AndroidDriver)Driver).PressKeyCode(187);
             Thread.Sleep(1500);
-            var card = Driver.FindElements(By.XPath(
+            var card = FullFindElements(By.XPath(
                 "//*[@clickable='true' and (@content-desc='Shoppix' or @text='Shoppix' or starts-with(@content-desc,'Shoppix'))]"));
             if (card.Count > 0)
             {
@@ -177,7 +192,7 @@ public static class StepHelpers
         string source;
         try
         {
-            source = Driver.PageSource ?? "";
+            source = FullSource() ?? "";
         }
         catch
         {
@@ -190,9 +205,13 @@ public static class StepHelpers
         }
     }
 
+    /// <summary>Set by <see cref="RotateToLandscape"/>; Hooks puts the device back to portrait + auto-rotate OFF.</summary>
+    public static bool RotatedInScenario { get; set; }
+
     /// <summary>Rotates to landscape; returns the resulting orientation, or why it did not change (the app may lock portrait).</summary>
     public static string RotateToLandscape()
     {
+        RotatedInScenario = true;
         var rotatable = (IRotatable)Driver;
         try
         {

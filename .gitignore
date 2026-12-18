@@ -20,3 +20,7 @@ artifacts/screenshots/*
 ## IDE
 .vs/
 *.user
+
+## Python
+__pycache__/
+*.pyc

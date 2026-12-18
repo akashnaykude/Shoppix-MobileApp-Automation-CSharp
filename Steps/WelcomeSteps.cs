@@ -1,4 +1,4 @@
-﻿using NUnit.Framework;
+using NUnit.Framework;
 using Reqnroll;
 using Shoppix.MobileApp.Automation.Pages;
 using Shoppix.MobileApp.Automation.Support;
@@ -155,7 +155,7 @@ public sealed class WelcomeSteps
             string source;
             try
             {
-                source = Driver.PageSource ?? "";
+                source = StepHelpers.FullSource() ?? "";
             }
             catch
             {

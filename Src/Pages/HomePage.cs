@@ -33,7 +33,10 @@ public abstract class HomePage : BasePage
 
     private void ScrollToSignOut(int maxSwipes = 8)
     {
-        if (IsVisible(SignOutRow, 2))
+        // The menu is open once its Settings row shows; Sign Out is usually below the fold, so it is not waited for
+        // (was 2 s of lookups before every scroll, run fr_and_rw4).
+        IsVisible(SettingsRow, 5);
+        if (IsVisible(SignOutRow, 0.3))
         {
             return;
         }

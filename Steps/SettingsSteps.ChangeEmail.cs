@@ -38,10 +38,20 @@ public sealed partial class SettingsSteps
     }
 
     /// <summary>Submits the filled form; a forced logout is acknowledged so the scenario can continue.</summary>
-    private ChangeEmailResult SubmitChangeEmail(ChangeEmailPage page, string context, double timeout = 25)
+    private ChangeEmailResult SubmitChangeEmail(ChangeEmailPage page, string context, double timeout = 25, string? screenshot = null)
     {
+        if (screenshot is not null)
+        {
+            ScenarioEvidence.AttachScreen($"1. Before: New email {screenshot} and the password typed, then Change email is tapped");
+        }
+
         var result = page.SubmitAndWait(timeout);
         Console.WriteLine($"Change email {context} -> {result.Outcome} {Show(result.Message)}");
+        if (screenshot is not null)
+        {
+            ScenarioEvidence.AttachScreen($"2. Result: {Show(result.Message)}");
+        }
+
         if (result.Outcome == ChangeEmailOutcome.ForcedLogout)
         {
             AccountFlows.AcknowledgeForcedLogout();
@@ -269,6 +279,7 @@ public sealed partial class SettingsSteps
         var page = EnsureOnChangeEmail();
         Check(page.CurrentEmail().Equals(expected, StringComparison.OrdinalIgnoreCase),
             $"Current email changed: expected {Show(expected)}, screen shows {Show(page.CurrentEmail())}");
+        ScenarioEvidence.AttachScreen($"3. After: current email is still {expected}");
         AssertDeferredChecks();
     }
 
@@ -411,6 +422,89 @@ public sealed partial class SettingsSteps
         var change = _context.Get<EmailChange>(EmailChangeKey);
         var ok = AccountFlows.TryLogin(change.OldEmail, Fresh!.Password, out _);
         Check(!ok, $"The old email {change.OldEmail} still logs in after the change");
+        AssertDeferredChecks();
+    }
+
+    // ---------- Temporary email domains (ticket 225314) ----------
+
+    private static string TemporaryEmail(string template, int row) =>
+        template.Replace("{id}", $"te{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() % 100_000_000}{row}");
+
+    [When("user tries to change email to each of these temporary emails")]
+    public void WhenChangeToTemporaryEmails(Table table)
+    {
+        var page = EnsureOnChangeEmail();
+        var results = new List<(string Email, ChangeEmailResult Result)>();
+        var row = 0;
+        foreach (var r in table.Rows)
+        {
+            var email = TemporaryEmail(r["email"], ++row);
+            page = EnsureOnChangeEmail();
+            // The password stays typed after a refusal: only the email is typed over the previous one.
+            if (row == 1 || page.PasswordValue().Length == 0)
+            {
+                page.FillForm(email, CurrentAccount.Password);
+            }
+            else
+            {
+                page.EnterNewEmail(email);
+            }
+
+            // Screenshot of the message: for the defect's domain (mailinator.com) and for any refusal that is not the expected one.
+            var shot = r["email"].Equals("{id}@mailinator.com", StringComparison.OrdinalIgnoreCase) ? email : null;
+            var result = SubmitChangeEmail(page, $"to the temporary email {email}", screenshot: shot);
+            if (shot is null && result.Outcome != ChangeEmailOutcome.TemporaryEmail)
+            {
+                ScenarioEvidence.AttachScreen($"{email}: {result.Outcome} {Show(result.Message)} (screen after it)");
+            }
+            TrackUnexpectedEmailChange(result, email);
+            results.Add((email, result));
+        }
+
+        Console.WriteLine("Temporary emails: " + string.Join("; ", results.Select(e => $"{e.Email}={e.Result.Outcome}")));
+        _context["temporary_email_results"] = results;
+    }
+
+    [Then("^each temporary email should be refused with \"(.+)\"$")]
+    public void ThenTemporaryEmailsRefused(string text)
+    {
+        foreach (var (email, result) in _context.Get<List<(string Email, ChangeEmailResult Result)>>("temporary_email_results"))
+        {
+            Check(result.Outcome == ChangeEmailOutcome.TemporaryEmail &&
+                  result.Message.Contains(text, StringComparison.OrdinalIgnoreCase),
+                $"'{email}' was not refused with '{text}': {result.Outcome} {Show(result.Message)}");
+        }
+    }
+
+    [When("^user changes email to \"(.+)\" with the current password$")]
+    public void WhenChangeEmailTo(string template)
+    {
+        var account = Fresh!;
+        var page = EnsureOnChangeEmail();
+        var oldEmail = account.Email;
+        var newEmail = TemporaryEmail(template, 1);
+        page.FillForm(newEmail, account.Password);
+        var result = SubmitChangeEmail(page, $"from {oldEmail} to {newEmail}", 30);
+        TrackUnexpectedEmailChange(result, newEmail);
+        _context[EmailChangeKey] = new EmailChange(oldEmail, newEmail, DateTime.UtcNow, result);
+    }
+
+    [Then("the account email is put back to a new Gmail alias")]
+    public void ThenEmailPutBack()
+    {
+        var account = Fresh!;
+        if (!account.Email.EndsWith("@grrr.com", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        var page = EnsureOnChangeEmail();
+        var alias = AccountFlows.FreshEmail("cb");
+        page.FillForm(alias, account.Password);
+        var result = SubmitChangeEmail(page, $"back from {account.Email} to {alias}", 30);
+        TrackUnexpectedEmailChange(result, alias);
+        Check(result.Outcome == ChangeEmailOutcome.Success,
+            $"The account email could not be put back to a Gmail alias: {result.Outcome} {Show(result.Message)}");
         AssertDeferredChecks();
     }
 }

@@ -307,9 +307,7 @@ public abstract class LoginPage : BasePage
         try
         {
             var element = FindPresence(PasswordInput, 5);
-            var attrPassword = AttrLower(element, "password") == "true";
-            var textValue = Attr(element, "text") ?? "";
-            return attrPassword || textValue.Contains('\u2022');
+            return IsPasswordFieldMasked(element);
         }
         catch
         {
@@ -346,7 +344,8 @@ public abstract class LoginPage : BasePage
     {
         try
         {
-            return AttrLower(FindPresence(PasswordInput, 5), "password") == "false";
+            var element = FindPresence(PasswordInput, 5);
+            return !IsPasswordFieldMasked(element) && (Attr(element, "text") ?? "").Length > 0;
         }
         catch
         {
@@ -371,9 +370,7 @@ public abstract class LoginPage : BasePage
         try
         {
             var element = FindPresence(PasswordInput, 4);
-            var isVisibleAttr = AttrLower(element, "password") == "false";
-            var value = (Attr(element, "text") ?? "").Trim();
-            return isVisibleAttr && value == expectedPassword;
+            return IsPasswordFieldShowing(element, expectedPassword);
         }
         catch
         {
@@ -386,9 +383,8 @@ public abstract class LoginPage : BasePage
         try
         {
             var element = FindPresence(PasswordInput, 4);
-            var isMaskedAttr = AttrLower(element, "password") == "true";
             var value = (Attr(element, "text") ?? "").Trim();
-            return isMaskedAttr || value != plainPassword;
+            return IsPasswordFieldMasked(element) || value != plainPassword;
         }
         catch
         {

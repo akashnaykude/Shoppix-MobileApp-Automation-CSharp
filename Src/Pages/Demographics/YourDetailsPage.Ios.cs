@@ -76,6 +76,32 @@ public sealed class YourDetailsPageIos : YourDetailsPage
         return values;
     }
 
+    /// <summary>All placeholders from one page source: an empty field's value is its placeholder (Gender: its label).</summary>
+    public override List<string> MissingPlaceholders()
+    {
+        CloseKeyboard();
+        var nodes = FormNodes();
+        var missing = new List<string>();
+        foreach (var field in Enum.GetValues<DetailField>())
+        {
+            var label = nodes.FindIndex(n => n.Name.LocalName == "XCUIElementTypeStaticText" && NodeName(n) == Labels[field]);
+            var kind = field == DetailField.Gender ? "XCUIElementTypeButton" : "XCUIElementTypeTextField";
+            var node = label < 0 ? null : nodes.Skip(label + 1).FirstOrDefault(n => n.Name.LocalName == kind);
+            if (node is null)
+            {
+                return base.MissingPlaceholders();
+            }
+
+            var shown = (string?)node.Attribute(field == DetailField.Gender ? "label" : "value") ?? "";
+            if (!Same(shown, Placeholders[field]))
+            {
+                missing.Add(Placeholders[field]);
+            }
+        }
+
+        return missing;
+    }
+
     /// <summary>Texts, text fields and buttons of the form in document (top to bottom) order.</summary>
     private List<XElement> FormNodes() =>
         XDocument.Parse(PageSource()).Descendants()

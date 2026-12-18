@@ -37,7 +37,7 @@ public sealed class ChangePasswordPageAndroid : ChangePasswordPage
     {
         try
         {
-            return (Attr(Find(FieldLocator(field), 4), "password") ?? "").Equals("true", StringComparison.OrdinalIgnoreCase);
+            return IsPasswordFieldMasked(Find(FieldLocator(field), 4));
         }
         catch
         {

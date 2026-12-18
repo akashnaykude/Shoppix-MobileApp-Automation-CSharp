@@ -18,8 +18,12 @@ public sealed class Hooks
     private const string LoginDataRelativePath = "Data/Login/stage_login_data.json";
 
     private static bool _isBrowserStack;
+    private static string? _localUdid;
     private static string _platformLabel = "";
     private static readonly List<string> _failedScenarios = new();
+
+    /// <summary>When the Appium session started (BrowserStack's session video starts then).</summary>
+    public static DateTime SessionStartedUtc { get; private set; } = DateTime.UtcNow;
 
     // Feature -> sections (scenario title prefix before " - ") that ran, in order, for the session name.
     private static readonly List<(string Feature, List<string> Sections)> _executed = new();
@@ -34,6 +38,10 @@ public sealed class Hooks
         TestHost.Password = Environment.GetEnvironmentVariable("SHOPPIX_LOGIN_PASSWORD") ?? "";
         TestHost.GmailAddress = Environment.GetEnvironmentVariable("GMAIL_ADDRESS") ?? "";
         TestHost.GmailAppPassword = Environment.GetEnvironmentVariable("GMAIL_APP_PASSWORD") ?? "";
+        if (Environment.GetEnvironmentVariable("REFERRAL_CODE") is { Length: > 0 } referral)
+        {
+            TestHost.ReferralCode = referral.Trim();
+        }
 
         var loginDataPath = Path.Combine(root, LoginDataRelativePath.Replace('/', Path.DirectorySeparatorChar));
         TestHost.LoginData = LoginData.Load(loginDataPath);
@@ -62,6 +70,10 @@ public sealed class Hooks
         else
         {
             PrepareLocalAndroidProfile(profile);
+            _localUdid = profile.Capabilities.TryGetValue("appium:udid", out var localUdid) ? localUdid?.ToString() : null;
+            DeviceRotation.DisableAutoRotate(_localUdid);
+            // A killed / crashed run skips AfterTestRun: still leave the device with auto-rotate OFF.
+            AppDomain.CurrentDomain.ProcessExit += (_, _) => DeviceRotation.DisableAutoRotate(_localUdid);
             serverUrl = profile.AppiumServer;
             capabilities = profile.Capabilities;
             TestHost.AppPackage = capabilities.TryGetValue("appium:appPackage", out var pkg) ? pkg?.ToString() ?? "" : "";
@@ -82,6 +94,7 @@ public sealed class Hooks
         }
 
         TestHost.Driver = driver;
+        SessionStartedUtc = DateTime.UtcNow;
 
         if (!isBrowserStack && !string.IsNullOrEmpty(TestHost.AppPackage))
         {
@@ -132,6 +145,37 @@ public sealed class Hooks
         {
             // best-effort teardown
         }
+
+        DeviceRotation.DisableAutoRotate(_localUdid);
+    }
+
+    /// <summary>
+    /// A rotation scenario that fails before its own "back to portrait" step must not leave the device in landscape
+    /// with auto-rotate ON. Order 15000: after the failure screenshot (10000), before navigation teardowns (20000).
+    /// </summary>
+    [AfterScenario(Order = 15000)]
+    public void RestorePortraitAfterRotation()
+    {
+        if (!StepHelpers.RotatedInScenario)
+        {
+            return;
+        }
+
+        StepHelpers.RotatedInScenario = false;
+        if (TestHost.Driver is not null)
+        {
+            StepHelpers.RotateToPortrait();
+            try
+            {
+                Console.WriteLine($"[rotation] restored after scenario: {((IRotatable)TestHost.Driver).Orientation}");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[rotation] restore check failed: {ex.Message.Split('\n')[0]}");
+            }
+        }
+
+        DeviceRotation.DisableAutoRotate(_localUdid);
     }
 
     /// <summary>
@@ -319,6 +363,7 @@ public sealed class Hooks
 
         try
         {
+            IosSourceMode.Full(driver);
             var source = driver.PageSource ?? "";
             var xmlPath = Path.Combine(screenshotDir, $"{testName}.xml");
             File.WriteAllText(xmlPath, source);
@@ -370,9 +415,16 @@ public sealed class Hooks
         caps.Remove("appium:appPackage");
         caps.Remove("appium:appActivity");
 
-        if (!string.IsNullOrEmpty(profile.App))
+        // BROWSERSTACK_APP (bs://...) runs another uploaded build without editing the profile.
+        var app = Environment.GetEnvironmentVariable("BROWSERSTACK_APP");
+        if (string.IsNullOrWhiteSpace(app))
         {
-            caps["appium:app"] = profile.App;
+            app = profile.App;
+        }
+
+        if (!string.IsNullOrEmpty(app))
+        {
+            caps["appium:app"] = app;
         }
 
         var bstackOptions = new Dictionary<string, object>
@@ -431,6 +483,14 @@ public sealed class Hooks
 
     private static void PrepareLocalAndroidProfile(RunProfile profile)
     {
+        if (profile.Devices.Count > 0)
+        {
+            var device = DeviceSelector.Select(profile.Devices, Environment.GetEnvironmentVariable("ANDROID_UDID"));
+            profile.Capabilities["appium:udid"] = device.Udid;
+            profile.Capabilities["appium:platformVersion"] = device.PlatformVersion;
+            Console.WriteLine($"[device] Using {device.Udid} (Android {device.PlatformVersion}) {device.Name}".TrimEnd());
+        }
+
         if (profile.Apk is not null)
         {
             var resolvedApk = ApkResolver.ResolveLatestApk(profile.Apk.BaseFolder, profile.Apk.FixedApkName);

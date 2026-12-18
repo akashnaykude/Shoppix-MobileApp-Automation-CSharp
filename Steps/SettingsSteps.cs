@@ -565,7 +565,7 @@ public sealed partial class SettingsSteps
         AssertDeferredChecks();
     }
 
-    private void AssertDeferredChecks() =>
+    internal void AssertDeferredChecks() =>
         Assert.That(DeferredChecks, Is.Empty, "Checks failed:" + Environment.NewLine + string.Join(Environment.NewLine, DeferredChecks));
 
     // ---------- Change password: new password rules ----------

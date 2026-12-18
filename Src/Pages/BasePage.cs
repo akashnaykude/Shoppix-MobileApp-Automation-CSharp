@@ -51,6 +51,7 @@ public abstract class BasePage
 
     protected bool Present(By locator)
     {
+        IosSourceMode.Full(Driver);
         try
         {
             return Driver.FindElements(locator).Count > 0;
@@ -84,6 +85,7 @@ public abstract class BasePage
 
     protected IReadOnlyList<AppiumElement> FindAll(By locator)
     {
+        IosSourceMode.Full(Driver);
         try
         {
             return Driver.FindElements(locator).Cast<AppiumElement>().ToList();
@@ -96,6 +98,7 @@ public abstract class BasePage
 
     protected string PageSource()
     {
+        IosSourceMode.Full(Driver);
         try
         {
             return Driver.PageSource ?? "";
@@ -143,6 +146,13 @@ public abstract class BasePage
     private static string UiSelectorText(string text) => text.Replace("\"", "\\\"");
 
     protected static string PredicateLiteral(string text) => "'" + text.Replace("\\", "\\\\").Replace("'", "\\'") + "'";
+
+    /// <summary>
+    /// iOS element whose name or label is <paramref name="text"/>. App 13.1.0 gives auth-screen elements ids as names
+    /// (login_button_login, ...) and keeps the text in the label; 13.0.0 had the text in both.
+    /// </summary>
+    protected static By IosText(string text) =>
+        new ByIosNSPredicate($"name == {PredicateLiteral(text)} OR label == {PredicateLiteral(text)}");
 
     /// <summary>Visible texts of the page (Android text / content-desc, iOS label) in page order, HTML-decoded and trimmed.</summary>
     protected List<string> PageTexts(string? source = null)
@@ -341,6 +351,29 @@ public abstract class BasePage
     }
 
     protected static string AttrLower(AppiumElement element, string name) => (Attr(element, name) ?? "").ToLowerInvariant();
+
+    /// <summary>
+    /// A password field shows dots instead of its text. Android judges by the text: app 14.0.0 keeps password="true" while the
+    /// visibility toggle shows the plain text, and older builds always showed dots when masked (discovery a14/t1-t2).
+    /// </summary>
+    protected static bool IsPasswordFieldMasked(AppiumElement element)
+    {
+        if (TestHost.Platform != MobilePlatform.Android)
+        {
+            return AttrLower(element, "password") == "true";
+        }
+
+        var text = Attr(element, "text") ?? "";
+        return text.Contains('\u2022') || (text.Length == 0 && AttrLower(element, "password") == "true");
+    }
+
+    /// <summary>The password field shows <paramref name="expected"/> as plain text (no dots).</summary>
+    protected static bool IsPasswordFieldShowing(AppiumElement element, string expected)
+    {
+        var value = (Attr(element, "text") ?? "").Trim();
+        var plain = TestHost.Platform == MobilePlatform.Android ? !value.Contains('\u2022') : AttrLower(element, "password") == "false";
+        return plain && value == expected;
+    }
 
     protected void DismissKeyboardIfNeeded()
     {

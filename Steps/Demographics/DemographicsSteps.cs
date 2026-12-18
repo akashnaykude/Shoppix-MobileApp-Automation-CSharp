@@ -197,6 +197,14 @@ public sealed partial class DemographicsSteps
         OpenMyProfile();
     }
 
+    /// <summary>Opens My Profile with an account of the caller (Sanity); nothing is put back or deleted by this class.</summary>
+    internal void OpenMyProfileAs(string email, string password)
+    {
+        _account = (email, password);
+        _newAccount = null;
+        OpenMyProfile();
+    }
+
     [Given("^user is logged in with the profile account and on My Profile$")]
     public void GivenOnMyProfile()
     {
@@ -364,7 +372,7 @@ public sealed partial class DemographicsSteps
 
     /// <summary>Puts back every answer the scenario changed (also after a failure) and deletes a registered account.</summary>
     [AfterScenario(Order = 9000)]
-    public void RestoreAnswers()
+    public void RestoreAnswers(ScenarioContext scenario)
     {
         if (_newAccount is { } account)
         {
@@ -375,6 +383,20 @@ public sealed partial class DemographicsSteps
 
         if (_restores.Count == 0)
         {
+            // A failed check can leave a section open with unsaved changes; the next scenario (any feature) then cannot
+            // reach login (run rt_ios: Shopping details left open, 7 Rewards scenarios failed).
+            if (scenario.TestError is not null || _checks.HasFailures)
+            {
+                try
+                {
+                    LeaveSections();
+                }
+                catch (Exception)
+                {
+                    // the next scenario opens its screen from wherever the app is
+                }
+            }
+
             return;
         }
 

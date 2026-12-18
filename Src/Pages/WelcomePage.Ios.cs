@@ -14,27 +14,32 @@ public sealed class WelcomePageIos : WelcomePage
     {
     }
 
-    protected override By Heading => AppiumBy.XPath("//XCUIElementTypeStaticText[contains(@name,'get started')]");
+    // App 13.1.0 gives each element an id as its name (welcome_button_login, ...); the text stays in the label.
+    // Matching the label works on both builds.
+    private static By Labelled(string text) => new ByIosNSPredicate($"label == {PredicateLiteral(text)}");
 
-    protected override By Subtitle => AppiumBy.XPath(
-        "//XCUIElementTypeStaticText[contains(@name,'Submit receipts') and contains(@name,'earn rewards')]");
+    private static By TextContaining(params string[] parts) => new ByIosNSPredicate(
+        "type == 'XCUIElementTypeStaticText' AND " + string.Join(" AND ", parts.Select(p => $"label CONTAINS {PredicateLiteral(p)}")));
 
-    protected override By LoginExistingUserText => AppiumBy.AccessibilityId("Login as existing user");
+    protected override By Heading => TextContaining("get started");
 
-    protected override By LoginExistingUserCta => AppiumBy.AccessibilityId("Login as existing user");
+    protected override By Subtitle => TextContaining("Submit receipts", "earn rewards");
 
-    protected override By OrRegisterText => AppiumBy.AccessibilityId("or register with:");
+    protected override By LoginExistingUserText => Labelled("Login as existing user");
 
-    protected override By AppleIcon => AppiumBy.AccessibilityId("Sign up with Apple");
+    protected override By LoginExistingUserCta => Labelled("Login as existing user");
 
-    protected override By FacebookIcon => AppiumBy.AccessibilityId("Sign up with Facebook");
+    protected override By OrRegisterText => Labelled("or register with:");
 
-    protected override By EmailIcon => AppiumBy.AccessibilityId("Sign up with email");
+    protected override By AppleIcon => Labelled("Sign up with Apple");
 
-    protected override By FooterVersion => AppiumBy.XPath(
-        "//XCUIElementTypeStaticText[contains(@name,'Shoppix') and contains(@name,'Stage')]");
+    protected override By FacebookIcon => Labelled("Sign up with Facebook");
 
-    protected override By FooterStage => AppiumBy.XPath("//XCUIElementTypeStaticText[contains(@name,'Stage')]");
+    protected override By EmailIcon => Labelled("Sign up with email");
+
+    protected override By FooterVersion => TextContaining("Shoppix", "Stage");
+
+    protected override By FooterStage => TextContaining("Stage");
 
     protected override By KantarLogo => AppiumBy.AccessibilityId("shoppix_logo_auth");
 
