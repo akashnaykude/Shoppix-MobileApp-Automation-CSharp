@@ -162,11 +162,16 @@ public abstract class YourDetailsPage : DemographicsPage
         var element = Field(field);
         if (IsIos)
         {
-            return Same(field == DetailField.Gender ? GenderValue(element) : FieldValue(element), Placeholders[field]);
+            // An empty iOS text field has its placeholder as value (FieldValue turns that into "").
+            return Same(field == DetailField.Gender ? GenderValue(element) : Attr(element, "value") ?? "", Placeholders[field]);
         }
 
         return field == DetailField.Gender ? Same(GenderValue(element), Placeholders[field]) || ShowsText(Placeholders[field]) : ShowsText(Placeholders[field]);
     }
+
+    /// <summary>Placeholders that are not shown, in field order.</summary>
+    public virtual List<string> MissingPlaceholders() =>
+        Placeholders.Where(p => !ShowsPlaceholder(p.Key)).Select(p => p.Value).ToList();
 
     /// <summary>Every field with its value, top to bottom.</summary>
     public virtual Dictionary<DetailField, string> Values() =>

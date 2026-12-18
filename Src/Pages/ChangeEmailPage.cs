@@ -17,6 +17,8 @@ public enum ChangeEmailOutcome
     WrongPassword,
     OtherAlert,
     RateLimited,
+    /// <summary>Ticket 225314: "Temporary email domains are not allowed".</summary>
+    TemporaryEmail,
     /// <summary>App ended the session ("you have been logged out") instead of showing a message.</summary>
     ForcedLogout,
 }
@@ -39,6 +41,7 @@ public abstract class ChangeEmailPage : BasePage
     {
         (ChangeEmailOutcome.RateLimited, new[] { RateLimit.Marker.ToLowerInvariant() }),
         (ChangeEmailOutcome.ForcedLogout, new[] { "you have been logged out" }),
+        (ChangeEmailOutcome.TemporaryEmail, new[] { "temporary email" }),
         (ChangeEmailOutcome.Success, new[] { "email updated", "updated successfully", "email changed" }),
         (ChangeEmailOutcome.SameEmail, new[] { "addresses are the same", "same as your current one" }),
         (ChangeEmailOutcome.WrongPassword, new[] { "incorrect password" }),

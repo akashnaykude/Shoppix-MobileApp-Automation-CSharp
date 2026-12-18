@@ -2,7 +2,7 @@
   "run_profile": "stage.ios.browserstack",
   "platform": "ios",
   "execution": "browserstack",
-  "app": "bs://640ea34f40bbbf89775d349d4669a0e077d7c5c4",
+  "app": "bs://9b6b2693fc8aabc4f79ea5b8c7a844fb8f9ff6cd",
   "capabilities": {
     "platformName": "iOS",
     "appium:automationName": "XCUITest",

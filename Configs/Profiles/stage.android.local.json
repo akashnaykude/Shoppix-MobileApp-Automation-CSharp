@@ -7,12 +7,14 @@
     "latest_subfolder_by": "modified_time",
     "fixed_apk_name": "Shoppix.apk"
   },
+  "devices": [
+    { "udid": "OZ4L75ORKZ5DH6ZL", "platformVersion": "10",     "name": "Xiaomi Redmi 9A - Android 10 device" },
+        { "udid": "7342ffa0", "platformVersion": "16", "name": "Realme GT 6T - Android 16 device" }
+  ],
   "capabilities": {
     "platformName": "Android",
     "appium:automationName": "UiAutomator2",
     "appium:deviceName": "Android",
-    "appium:udid": "7342ffa0",
-    "appium:platformVersion": "16",
     "appium:appPackage": "com.kantarworldpanel.shoppix",
     "appium:appActivity": "com.candyspace.kantar.feature.launcher.LauncherActivity",
     "appium:noReset": true,

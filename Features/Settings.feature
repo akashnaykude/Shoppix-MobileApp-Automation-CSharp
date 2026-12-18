@@ -199,6 +199,49 @@ Feature: Settings screen
       When user logs out and logs in with the new email and the current password
       Then login with the old email should fail
 
+    # [fresh] Ticket 225314: the server refuses temporary email domains (any ending, also with a subdomain) with
+    # "Temporary email domains are not allowed". Change email has no per-IP request limit, so every domain of the list is
+    # checked here (the waiting list and registration check 3 emails, RegistrationFlowWithWaitingListEnabled.feature).
+    # The emails are typed one after the other on the same screen; all failures are reported together.
+    @temporary_email @critical @negative
+    Scenario: Change email - Every temporary email domain, also with a subdomain, another ending or capitals, is refused
+      Given a fresh account is registered and user is on change email screen
+      When user tries to change email to each of these temporary emails
+        | email                   |
+        | {id}@euploading.com     |
+        | {id}@10minutemail.com   |
+        | {id}@20minutemail.com   |
+        | {id}@1secmail.com       |
+        | {id}@dispostable.com    |
+        | {id}@getnada.com        |
+        | {id}@grr.com            |
+        | {id}@guerrillamail.com  |
+        | {id}@maildrop.com       |
+        | {id}@mailinator.com     |
+        | {id}@mailinater.com     |
+        | {id}@mailinator2.com    |
+        | {id}@mailnesia.com      |
+        | {id}@sharklasers.com    |
+        | {id}@tempmail.com       |
+        | {id}@throwawaymail.com  |
+        | {id}@yopmail.com        |
+        | {id}@mailinator.net     |
+        | {id}@10minutemail.co.uk |
+        | {id}@sub.mailinator.com |
+        | {id}@a.b.yopmail.com    |
+        | {id}@YopMail.COM        |
+      Then each temporary email should be refused with "Temporary email domains are not allowed"
+      And current email should be unchanged
+
+    # [fresh] The rule must not catch other domains that only look like a blocked one. The account gets a new Gmail alias
+    # afterwards so its emails can still be read.
+    @temporary_email @positive
+    Scenario: Change email - A domain that only looks like a temporary one is accepted
+      Given a fresh account is registered and user is on change email screen
+      When user changes email to "{id}@grr-shop.com" with the current password
+      Then change email success should be displayed
+      And the account email is put back to a new Gmail alias
+
   @deactivate_account
   Rule: Deactivate account - The account password is not validated when deactivating
 

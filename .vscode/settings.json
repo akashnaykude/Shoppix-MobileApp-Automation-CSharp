@@ -2,5 +2,6 @@
   "dotnet.defaultSolution": "Shoppix.MobileApp.Automation.sln",
   "files.exclude": {
     "**/*.feature.cs": true
-  }
+  },
+  "python.terminal.useEnvFile": true
 }

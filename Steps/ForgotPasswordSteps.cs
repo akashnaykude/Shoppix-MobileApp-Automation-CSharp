@@ -3,6 +3,7 @@ using NUnit.Framework;
 using OpenQA.Selenium;
 using Reqnroll;
 using Shoppix.MobileApp.Automation.Core;
+using Shoppix.MobileApp.Automation.ManageShoppix;
 using Shoppix.MobileApp.Automation.Pages;
 using Shoppix.MobileApp.Automation.Support;
 using static Shoppix.MobileApp.Automation.Support.StepHelpers;
@@ -34,7 +35,53 @@ public sealed class ForgotPasswordSteps
     private static LoginPage Login => PageFactory.Login();
     private static HomePage Home => PageFactory.Home();
 
-    private static string ResetEmail => TestHost.GmailAddress.Length > 0 ? TestHost.GmailAddress : TestHost.Email;
+    /// <summary>
+    /// The reset scenario's own account per run target (Gmail alias, e.g. akashshoppix+fp_android_local@gmail.com): a reset
+    /// leaves the account on a temporary password, so it must not be another feature's account (it left the Android Rewards
+    /// account on a temporary password, 17/12/2026), and Android and iOS runs must not reset each other's password.
+    /// </summary>
+    private static string ResetEmail
+    {
+        get
+        {
+            var gmail = TestHost.GmailAddress;
+            var at = gmail.IndexOf('@');
+            if (at <= 0)
+            {
+                return "";
+            }
+
+            var profile = Environment.GetEnvironmentVariable("RUN_PROFILE") is { Length: > 0 } p ? p.Trim() : "stage.android.local";
+            var target = profile.StartsWith("stage.", StringComparison.OrdinalIgnoreCase) ? profile[6..] : profile;
+            return $"{gmail[..at]}+fp_{target.Replace('.', '_')}{gmail[at..]}";
+        }
+    }
+
+    /// <summary>
+    /// Registers the reset account when it does not exist yet (first run on a target) and comes back to Forgot password.
+    /// Its email stays unconfirmed: the reset mail is sent all the same (probe 17/12/2026).
+    /// </summary>
+    private static void EnsureResetAccount()
+    {
+        try
+        {
+            AppUserLookup.AppUserIdAsync(ResetEmail).GetAwaiter().GetResult();
+            return;
+        }
+        catch (InvalidOperationException e) when (e.Message.StartsWith("No Shoppix app user", StringComparison.Ordinal))
+        {
+            Console.WriteLine($"Reset account {ResetEmail} does not exist yet: registering it");
+        }
+        catch (Exception e)
+        {
+            // The DB is only a shortcut (its firewall allows some networks only): the account most likely exists.
+            Console.WriteLine($"Reset account lookup skipped ({e.Message.Split('\n')[0]}): assuming {ResetEmail} exists");
+            return;
+        }
+
+        AccountFlows.RegisterFreshAccount("fp", "Reset*Pass1", _ => { }, ResetEmail);
+        OpenForgotPassword();
+    }
 
     private static void OpenForgotPassword()
     {
@@ -109,7 +156,7 @@ public sealed class ForgotPasswordSteps
     public void ThenRegisteredEmailEnablesSend()
     {
         Assert.That(string.IsNullOrWhiteSpace(ResetEmail), Is.False,
-            "Missing GMAIL_ADDRESS (or SHOPPIX_LOGIN_EMAIL) in .env for the forgot password scenario");
+            "Missing GMAIL_ADDRESS in .env for the forgot password scenario");
         var page = Forgot;
         page.EnterEmail(ResetEmail);
         var shown = page.GetEmailValue();
@@ -166,7 +213,8 @@ public sealed class ForgotPasswordSteps
     public void WhenEnterRegisteredResetEmail()
     {
         Assert.That(string.IsNullOrWhiteSpace(ResetEmail), Is.False,
-            "Missing GMAIL_ADDRESS (or SHOPPIX_LOGIN_EMAIL) in .env for the forgot password scenario");
+            "Missing GMAIL_ADDRESS in .env for the forgot password scenario");
+        EnsureResetAccount();
         Forgot.EnterEmail(ResetEmail);
     }
 
@@ -196,7 +244,8 @@ public sealed class ForgotPasswordSteps
         var tempPassword = GmailReader.FetchTemporaryPassword(
             TestHost.GmailAddress,
             TestHost.GmailAppPassword,
-            requestedAt);
+            requestedAt,
+            recipient: ResetEmail);
 
         Assert.That(string.IsNullOrWhiteSpace(tempPassword), Is.False,
             "Temporary password email was not received or could not be parsed");

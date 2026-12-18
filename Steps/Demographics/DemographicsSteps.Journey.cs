@@ -40,7 +40,8 @@ public sealed partial class DemographicsSteps
         page.Enter(DetailField.LastName, "Tester");
         page.SelectGender("Male");
         page.Enter(DetailField.DateOfBirth, "15/06/1990");
-        page.Enter(DetailField.Postcode, "E16AN");
+        // No read-back: on iOS the address list opens about a second later and hides the postcode field.
+        page.Enter(DetailField.Postcode, "E16AN", readBack: false);
         if (page.AddressListShown(3))
         {
             // iOS: the postcode opens the address list; the picked address fills Address Lines 1 and 4.

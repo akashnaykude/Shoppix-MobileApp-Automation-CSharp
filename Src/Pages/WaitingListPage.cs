@@ -300,7 +300,9 @@ public abstract class WaitingListPage : BasePage
     public virtual void SelectAgeRange(string option)
     {
         var locator = AgeOptionLocator(option);
-        if (!Present(locator))
+        // The popup draws a moment after the dropdown is tapped; reopening meanwhile looks for the field the popup
+        // already covers (run and_reg_wl1: option looked up 90 ms after the tap, 3 s timeout).
+        if (!Present(locator) && !IsVisible(locator, 2))
         {
             OpenAgeDropdown();
         }
@@ -415,7 +417,12 @@ public abstract class WaitingListPage : BasePage
         }
         catch
         {
-            TapElementCenter(WFind(ContinueText, 5));
+            // The click can throw after the app already left the form (run te_iosB2: registration opened, then the
+            // fallback timed out looking for Continue). Callers check the next screen themselves.
+            if (IsWaitingListVisible(1))
+            {
+                TapElementCenter(WFind(ContinueText, 5));
+            }
         }
     }
 
@@ -558,6 +565,15 @@ public abstract class WaitingListPage : BasePage
     {
         for (var attempt = 0; attempt < 3; attempt++)
         {
+            // A success dialog ("Thank you for your interest" + Done) left by an earlier scenario blocks the next one
+            // (run wlref_and1): Done leaves it for welcome.
+            if (Present(DoneText))
+            {
+                TapDone();
+                Thread.Sleep(600);
+                continue;
+            }
+
             if (!Present(OkText) && !Present(OopsTitle))
             {
                 return;

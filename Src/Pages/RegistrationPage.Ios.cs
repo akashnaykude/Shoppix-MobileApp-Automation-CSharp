@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using OpenQA.Selenium;
 using OpenQA.Selenium.Appium;
 
@@ -27,18 +27,18 @@ public sealed class RegistrationPageIos : RegistrationPage
     protected override string ValidationTextLower() => string.Join("\n", VisibleStaticText.Matches(PageSource())
         .Select(m => System.Net.WebUtility.HtmlDecode(Label.Match(m.Value).Groups[1].Value))).ToLowerInvariant();
 
-    protected override By Logo => AppiumBy.AccessibilityId("shoppix_logo_auth");
+    protected override By Logo => IosText("shoppix_logo_auth");
 
     protected override By Heading => AppiumBy.XPath(
-        "//XCUIElementTypeStaticText[contains(@name,'Welcome to Shoppix')]");
+        "//XCUIElementTypeStaticText[(contains(@name,'Welcome to Shoppix') or contains(@label,'Welcome to Shoppix'))]");
 
     protected override By Subtitle => AppiumBy.XPath(
-        "//XCUIElementTypeStaticText[contains(@name,'Start snapping receipts') and contains(@name,'earning rewards')]");
+        "//XCUIElementTypeStaticText[(contains(@name,'Start snapping receipts') or contains(@label,'Start snapping receipts')) and (contains(@name,'earning rewards') or contains(@label,'earning rewards'))]");
 
-    protected override By BackButton => AppiumBy.XPath("//XCUIElementTypeButton[@name='chevron.left' or @label='Back' or @name='Back']");
+    protected override By BackButton => AppiumBy.XPath("//XCUIElementTypeButton[(@name='chevron.left' or @label='chevron.left') or @label='Back' or (@name='Back' or @label='Back')]");
 
     protected override By EmailLabel => AppiumBy.XPath(
-        "//XCUIElementTypeStaticText[@name='registration_edit_text_email' and @label='Email']");
+        "//XCUIElementTypeStaticText[(@name='registration_edit_text_email' or @label='registration_edit_text_email') and @label='Email']");
 
     protected override By CreatePasswordLabel => AppiumBy.XPath(
         "//XCUIElementTypeStaticText[@label='Create password']");
@@ -50,58 +50,58 @@ public sealed class RegistrationPageIos : RegistrationPage
         "//XCUIElementTypeStaticText[contains(@label,'Have a referral code')]");
 
     protected override By EmailInput => AppiumBy.XPath(
-        "//XCUIElementTypeTextField[@name='registration_edit_text_email']");
+        "//XCUIElementTypeTextField[(@name='registration_edit_text_email' or @label='registration_edit_text_email')]");
 
     protected override By CreatePasswordInput => AppiumBy.XPath(
-        "//XCUIElementTypeSecureTextField[@name='registration_edit_text_password'] | //XCUIElementTypeTextField[@name='registration_edit_text_password']");
+        "//XCUIElementTypeSecureTextField[(@name='registration_edit_text_password' or @label='registration_edit_text_password')] | //XCUIElementTypeTextField[(@name='registration_edit_text_password' or @label='registration_edit_text_password')]");
 
     protected override By ConfirmPasswordInput => AppiumBy.XPath(
-        "//XCUIElementTypeSecureTextField[@name='registration_edit_text_confirm_password'] | //XCUIElementTypeTextField[@name='registration_edit_text_confirm_password']");
+        "//XCUIElementTypeSecureTextField[(@name='registration_edit_text_confirm_password' or @label='registration_edit_text_confirm_password')] | //XCUIElementTypeTextField[(@name='registration_edit_text_confirm_password' or @label='registration_edit_text_confirm_password')]");
 
     protected override By ReferralInput => AppiumBy.XPath(
-        "//XCUIElementTypeTextField[@name='registration_edit_text_referral_code']");
+        "//XCUIElementTypeTextField[(@name='registration_edit_text_referral_code' or @label='registration_edit_text_referral_code')]");
 
     protected override By EmailPlaceholder => AppiumBy.XPath(
         "//XCUIElementTypeTextField[@value='Enter your email']");
 
     protected override By CreatePasswordPlaceholder => AppiumBy.XPath(
-        "//*[@name='registration_edit_text_password' and @value='Create your password']");
+        "//*[(@name='registration_edit_text_password' or @label='registration_edit_text_password') and @value='Create your password']");
 
     protected override By ConfirmPasswordPlaceholder => AppiumBy.XPath(
-        "//*[@name='registration_edit_text_confirm_password' and @value='Confirm your password']");
+        "//*[(@name='registration_edit_text_confirm_password' or @label='registration_edit_text_confirm_password') and @value='Confirm your password']");
 
     protected override By ReferralPlaceholder => AppiumBy.XPath(
         "//XCUIElementTypeTextField[@value='Enter referral code']");
 
     protected override By CreatePasswordToggle => AppiumBy.XPath(
-        "//XCUIElementTypeButton[@name='registration_edit_text_password']");
+        "//XCUIElementTypeButton[(@name='registration_edit_text_password' or @label='registration_edit_text_password')]");
 
     protected override By ConfirmPasswordToggle => AppiumBy.XPath(
-        "//XCUIElementTypeButton[@name='registration_edit_text_confirm_password']");
+        "//XCUIElementTypeButton[(@name='registration_edit_text_confirm_password' or @label='registration_edit_text_confirm_password')]");
 
     protected override By AgeCheckbox => AppiumBy.XPath(
-        "//XCUIElementTypeButton[@name='terms_accepted_checkbox']");
+        "//XCUIElementTypeButton[@name='terms_accepted_checkbox' or @name='signup_checkbox_terms']");
 
     protected override By ConsentText => AppiumBy.XPath(
-        "//XCUIElementTypeStaticText[contains(@name,'Terms') and contains(@name,'Privacy Policy')]");
+        "//XCUIElementTypeStaticText[(contains(@name,'Terms') or contains(@label,'Terms')) and (contains(@name,'Privacy Policy') or contains(@label,'Privacy Policy'))]");
 
     protected override By ContinueText => AppiumBy.XPath(
-        "//XCUIElementTypeButton[@name='registration_button_done']");
+        "//XCUIElementTypeButton[@name='registration_button_done' or @name='signup_button_continue']");
 
     protected override By ContinueCta => AppiumBy.XPath(
-        "//XCUIElementTypeButton[@name='registration_button_done']");
+        "//XCUIElementTypeButton[@name='registration_button_done' or @name='signup_button_continue']");
 
     protected override By ContinueButton => AppiumBy.XPath(
-        "//XCUIElementTypeButton[@name='registration_button_done']");
+        "//XCUIElementTypeButton[@name='registration_button_done' or @name='signup_button_continue']");
 
     protected override By SocialRegText => AppiumBy.XPath(
-        "//XCUIElementTypeStaticText[contains(@name,'or register with')]");
+        "//XCUIElementTypeStaticText[(contains(@name,'or register with') or contains(@label,'or register with'))]");
 
     protected override By FacebookButton => AppiumBy.XPath(
-        "//XCUIElementTypeButton[@name='Continue with Facebook']");
+        "//XCUIElementTypeButton[(@name='Continue with Facebook' or @label='Continue with Facebook')]");
 
     protected override By TermsScreenTitle => AppiumBy.XPath(
-        "//*[@name='Terms and Conditions' or @name='Terms & Conditions' or @label='Terms and Conditions' or @label='Terms & Conditions']");
+        "//*[(@name='Terms and Conditions' or @label='Terms and Conditions') or (@name='Terms & Conditions' or @label='Terms & Conditions') or @label='Terms and Conditions' or @label='Terms & Conditions']");
 
     protected override By PrivacyScreenTitle => AppiumBy.XPath(
         "//*[@name='Privacy Policy' or @label='Privacy Policy']");
@@ -109,12 +109,12 @@ public sealed class RegistrationPageIos : RegistrationPage
     protected override By LegalWebview => AppiumBy.XPath("//XCUIElementTypeWebView");
 
     protected override By OopsTitle => AppiumBy.XPath(
-        "//*[contains(@name,'Sorry') or contains(@label,'Sorry') or contains(@name,'Oops') or contains(@label,'Oops')]");
+        "//*[(contains(@name,'Sorry') or contains(@label,'Sorry')) or contains(@label,'Sorry') or (contains(@name,'Oops') or contains(@label,'Oops')) or contains(@label,'Oops')]");
 
     protected override By AlreadyRegisteredMessage => AppiumBy.XPath(
-        "//*[contains(@name,'already in use') or contains(@label,'already in use') or contains(@value,'already in use') or contains(@name,'already registered')]");
+        "//*[(contains(@name,'already in use') or contains(@label,'already in use')) or contains(@label,'already in use') or contains(@value,'already in use') or (contains(@name,'already registered') or contains(@label,'already registered'))]");
 
-    protected override By OopsOkText => AppiumBy.XPath("//XCUIElementTypeButton[@name='OK']");
+    protected override By OopsOkText => AppiumBy.XPath("//XCUIElementTypeButton[(@name='OK' or @label='OK')]");
 
     private static By SecureByName(string name) =>
         AppiumBy.XPath($"//XCUIElementTypeSecureTextField[@name='{name}']");
@@ -478,8 +478,8 @@ public sealed class RegistrationPageIos : RegistrationPage
         // (name="shoppixemail://terms" / "shoppixemail://privacy"). Tapping that element
         // directly is far more reliable than tapping coordinates inside the StaticText.
         var linkLocator = which == "terms"
-            ? AppiumBy.XPath("//XCUIElementTypeLink[@name='shoppixemail://terms' or @label='Terms & Conditions']")
-            : AppiumBy.XPath("//XCUIElementTypeLink[@name='shoppixemail://privacy' or @label='Privacy Policy']");
+            ? AppiumBy.XPath("//XCUIElementTypeLink[(@name='shoppixemail://terms' or @label='shoppixemail://terms') or @label='Terms & Conditions']")
+            : AppiumBy.XPath("//XCUIElementTypeLink[(@name='shoppixemail://privacy' or @label='shoppixemail://privacy') or @label='Privacy Policy']");
         try
         {
             var links = FindAll(linkLocator);

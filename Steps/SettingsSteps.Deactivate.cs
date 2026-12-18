@@ -14,7 +14,7 @@ public sealed partial class SettingsSteps
 {
     private const string DeactivateResultKey = "settings_deactivate_result";
     private const string WrongDeactivateResultsKey = "settings_wrong_deactivate_results";
-    private const string TokenBalanceKey = "settings_token_balance";
+    internal const string TokenBalanceKey = "settings_token_balance";
     private const string ReRegisterResultKey = "settings_reregister_result";
     private const string DeactivatedWrongLoginKey = "settings_deactivated_wrong_login";
 

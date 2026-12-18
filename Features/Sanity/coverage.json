@@ -1,0 +1,56 @@
+{
+  "_comment": "Sanity coverage map read by Tools/Sanity/sanity_report.py. Each area lists the sanity steps (S01..) that check it. A new app feature goes into notAutomatedYet (or regressionOnly) until it has a sanity step, so the report always says what was NOT checked.",
+  "budgetMinutes": {
+    "android": 12,
+    "ios": 18,
+    "android_bs": 15
+  },
+  "areas": [
+    { "area": "Welcome", "steps": ["S01", "S12"] },
+    { "area": "Waiting list", "steps": ["S01", "S12"] },
+    { "area": "Registration (waiting list + referral SHOPTEST)", "steps": ["S01"] },
+    { "area": "Onboarding tutorial", "steps": ["S02"] },
+    { "area": "Home (tokens, scratchcard button)", "steps": ["S02", "S03"] },
+    { "area": "Rewards (introduction, landing page)", "steps": ["S03"] },
+    { "area": "Scratchcards", "steps": ["S03"] },
+    { "area": "Tokens history", "steps": ["S03", "S11"] },
+    { "area": "My Profile / Demographics", "steps": ["S04", "S09"] },
+    { "area": "Settings (Facebook and Apple options)", "steps": ["S05"] },
+    { "area": "Change email", "steps": ["S05", "S06"] },
+    { "area": "Forgot password", "steps": ["S06"] },
+    { "area": "Change password", "steps": ["S06"] },
+    { "area": "Login / Logout", "steps": ["S06", "S08", "S09", "S12"] },
+    { "area": "Deactivate and reactivate account", "steps": ["S07"] },
+    { "area": "Delete account", "steps": ["S08"] },
+    { "area": "Menu and app version", "steps": ["S10"] },
+    { "area": "Tutorials (How-To)", "steps": ["S02", "S10"] },
+    { "area": "Terms and Conditions", "steps": ["S10"] },
+    { "area": "Privacy Policy", "steps": ["S10"] },
+    { "area": "Store, Redeem voucher, Vouchers", "steps": ["S11"] }
+  ],
+  "regressionOnly": [
+    "Field validations (login, registration, waiting list, change email/password, demographics)",
+    "Background / resume / rotation",
+    "Menu toggles (App Notifications, Send receipt via Wi-Fi)",
+    "FAQ",
+    "Prize draw",
+    "Watch videos",
+    "Store categories and voucher values",
+    "Tokens history filters",
+    "Household, Employment, Pets and Shopping details questions",
+    "Notifications (bell count, list, links, card buttons; no sanity step yet)",
+    "Known defects (@ignore scenarios)"
+  ],
+  "notAutomatedYet": [
+    "Receipt upload and receipt history",
+    "Surveys",
+    "Passive (email receipts)",
+    "Weekly challenge",
+    "Online tab",
+    "Nulink"
+  ],
+  "notTestable": [
+    "Real Facebook / Apple connect (no test identity)",
+    "iOS push notifications on BrowserStack (re-signed build)"
+  ]
+}

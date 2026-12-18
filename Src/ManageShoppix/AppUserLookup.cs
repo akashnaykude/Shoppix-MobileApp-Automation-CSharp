@@ -46,7 +46,11 @@ public static class AppUserLookup
         await using var connection = new SqlConnection(builder.ConnectionString);
         await connection.OpenAsync();
         await using var command = new SqlCommand(
-            "SELECT DISTINCT TOP 2 CONVERT(varchar(36), Id) FROM dbo.AppUser WHERE Email = @email OR ShoppixEmail = @email",
+            // Until the email is confirmed it is only in TemporaryEmail; ActiveSubmissionEmail is the
+            // user's receipt submission address (e.g. ace-cargo@staging.shoppix.me).
+            "SELECT DISTINCT TOP 2 CONVERT(varchar(36), Id) FROM dbo.AppUser " +
+            "WHERE Email = @email OR ShoppixEmail = @email OR TemporaryEmail = @email " +
+            "OR ActiveSubmissionEmail = @email",
             connection);
         command.Parameters.Add("@email", System.Data.SqlDbType.NVarChar, 256).Value = email.Trim();
 

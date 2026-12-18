@@ -33,6 +33,7 @@ public static class Waits
     /// <summary>presence_of_element_located</summary>
     public static AppiumElement Find(AppiumDriver driver, By locator, double timeout = 20)
     {
+        IosSourceMode.Full(driver);
         return NewWait(driver, timeout).Until(d =>
         {
             var elements = d.FindElements(locator);
@@ -43,6 +44,7 @@ public static class Waits
     /// <summary>element_to_be_clickable</summary>
     public static AppiumElement FindClickable(AppiumDriver driver, By locator, double timeout = 20)
     {
+        IosSourceMode.Full(driver);
         return NewWait(driver, timeout).Until(d =>
         {
             var elements = d.FindElements(locator);
@@ -66,6 +68,7 @@ public static class Waits
     /// <summary>visibility_of_element_located wrapped to return a boolean.</summary>
     public static bool IsVisible(AppiumDriver driver, By locator, double timeout = 10)
     {
+        IosSourceMode.Full(driver);
         try
         {
             NewWait(driver, timeout).Until(d =>

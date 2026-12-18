@@ -22,5 +22,11 @@ public static class TestHost
     public static string Password { get; set; } = "";
     public static string GmailAddress { get; set; } = "";
     public static string GmailAppPassword { get; set; } = "";
+
+    /// <summary>
+    /// Stage only lets a new account register directly with this referral code (REFERRAL_CODE, default SHOPTEST);
+    /// without it the backend answers "Invalid registration". Users invited from the waiting list need no code.
+    /// </summary>
+    public static string ReferralCode { get; set; } = "SHOPTEST";
     public static Core.LoginData LoginData { get; set; } = null!;
 }

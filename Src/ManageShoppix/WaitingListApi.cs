@@ -67,34 +67,37 @@ public sealed class WaitingListApi
         _client.Log($"Invitations sent to {inviteIds.Count} waiting list user(s).");
     }
 
-    /// <summary>For tests: waiting list ON for the scope, always OFF (2000) again on dispose.</summary>
+    /// <summary>For tests: waiting list ON for the scope; dispose puts the threshold back to what it was before.</summary>
     public static async Task<WaitingListScope> TurnOnForTestAsync(Action<string>? log = null)
     {
         var settings = ManageShoppixSettings.FromEnvironment(
             ManageShoppixSettings.FindRepoRoot(AppContext.BaseDirectory), allowMfa: false);
         var client = new ManageShoppixClient(settings, log ?? (m => Console.WriteLine($"[ManageShoppix] {m}")));
+        // Restore the previous value, never a fixed OFF: stage may have to stay ON (17/12/2026: kept ON against an attack).
+        var previous = (await client.WaitingList.GetStatusAsync()).ThresholdCount;
         try
         {
             await client.WaitingList.SetThresholdAsync(OnThreshold);
-            return new WaitingListScope(client);
+            return new WaitingListScope(client, previous);
         }
         catch
         {
-            await TryTurnOffAsync(client);
+            await TryRestoreAsync(client, previous);
             client.Dispose();
             throw;
         }
     }
 
-    internal static async Task TryTurnOffAsync(ManageShoppixClient client)
+    internal static async Task TryRestoreAsync(ManageShoppixClient client, int threshold)
     {
         try
         {
-            await client.WaitingList.SetThresholdAsync(OffThreshold);
+            await client.WaitingList.SetThresholdAsync(threshold);
         }
         catch (Exception e) when (e is HttpRequestException or InvalidOperationException or TaskCanceledException)
         {
-            client.Log($"!!! Could not turn the waiting list OFF ({e.Message}). Run: .\\Tools\\manage-shoppix.ps1 waiting-list off");
+            client.Log($"!!! Could not put the waiting list threshold back to {threshold} ({e.Message}). " +
+                       $"Run: .\\Tools\\manage-shoppix.ps1 waiting-list on --threshold {threshold}");
         }
     }
 
@@ -127,16 +130,22 @@ public sealed record LiveBuyersStatus(int ThresholdCount, int LiveBuyersCount)
     public bool WaitingListOn => LiveBuyersCount >= ThresholdCount;
 }
 
-/// <summary>Waiting list ON while alive; dispose turns it OFF (2000) again, also when the test failed.</summary>
+/// <summary>Waiting list ON while alive; dispose puts the previous threshold back, also when the test failed.</summary>
 public sealed class WaitingListScope : IAsyncDisposable
 {
-    internal WaitingListScope(ManageShoppixClient client) => Client = client;
+    private readonly int _previousThreshold;
+
+    internal WaitingListScope(ManageShoppixClient client, int previousThreshold)
+    {
+        Client = client;
+        _previousThreshold = previousThreshold;
+    }
 
     public ManageShoppixClient Client { get; }
 
     public async ValueTask DisposeAsync()
     {
-        await WaitingListApi.TryTurnOffAsync(Client);
+        await WaitingListApi.TryRestoreAsync(Client, _previousThreshold);
         Client.Dispose();
     }
 }

@@ -188,7 +188,7 @@ public sealed partial class DemographicsSteps
             _checks.Check(value.Length == 0, () => $"{Label(field)} of a new account shows '{value}' instead of being empty");
         }
 
-        var missing = YourDetailsPage.Placeholders.Where(p => !page.ShowsPlaceholder(p.Key)).Select(p => p.Value).ToList();
+        var missing = page.MissingPlaceholders();
         _checks.Check(missing.Count == 0, () =>
             $"Your details does not show the placeholders {Show(missing)} (evidence {page.SaveEvidence("details_placeholders")})");
         _checks.Check(!page.IsEnabled("Done"), () => $"Done is enabled on an empty Your details (evidence {page.SaveEvidence("details_done")})");

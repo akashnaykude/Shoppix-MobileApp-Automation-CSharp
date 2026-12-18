@@ -200,9 +200,28 @@ public abstract class RegistrationPage : BasePage
     public virtual void EnterEmail(string email)
     {
         var element = RFind(EmailInput, 8);
-        element.Clear();
-        element.SendKeys(email);
+        if (IsPrefilledAndLocked(element, email))
+        {
+            return;
+        }
+
+        try
+        {
+            element.Clear();
+            element.SendKeys(email);
+        }
+        catch (OpenQA.Selenium.InvalidElementStateException) when (string.Equals((element.Text ?? "").Trim(), email.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            // locked with the right email already in it
+        }
     }
+
+    /// <summary>
+    /// Waiting list form + referral code: the registration form opens with the email and the code filled in and locked
+    /// (Android 14.0.0 (1797496376); typing into it fails, run rw_and_f2).
+    /// </summary>
+    private static bool IsPrefilledAndLocked(OpenQA.Selenium.IWebElement element, string value) =>
+        !element.Enabled && string.Equals((element.Text ?? "").Trim(), value.Trim(), StringComparison.OrdinalIgnoreCase);
 
     public virtual void EnterCreatePassword(string password)
     {
@@ -222,8 +241,20 @@ public abstract class RegistrationPage : BasePage
     {
         ScrollToText("Have a referral code");
         var element = RFind(ReferralInput, 8);
-        element.Clear();
-        element.SendKeys(referralCode);
+        if (IsPrefilledAndLocked(element, referralCode))
+        {
+            return;
+        }
+
+        try
+        {
+            element.Clear();
+            element.SendKeys(referralCode);
+        }
+        catch (OpenQA.Selenium.InvalidElementStateException) when (string.Equals((element.Text ?? "").Trim(), referralCode.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            // locked with the right code already in it
+        }
     }
 
     /// <summary>Lower-case text of the screen used for the validation messages.</summary>
@@ -356,9 +387,7 @@ public abstract class RegistrationPage : BasePage
         try
         {
             var element = RFind(locator, 4);
-            var attrPassword = AttrLower(element, "password") == "true";
-            var textValue = Attr(element, "text") ?? "";
-            return attrPassword || textValue.Contains('\u2022');
+            return IsPasswordFieldMasked(element);
         }
         catch
         {
@@ -392,9 +421,7 @@ public abstract class RegistrationPage : BasePage
         try
         {
             var element = RFind(locator, 4);
-            var isVisibleAttr = AttrLower(element, "password") == "false";
-            var value = (Attr(element, "text") ?? "").Trim();
-            return isVisibleAttr && value == expected;
+            return IsPasswordFieldShowing(element, expected);
         }
         catch
         {
@@ -407,9 +434,8 @@ public abstract class RegistrationPage : BasePage
         try
         {
             var element = RFind(locator, 4);
-            var isMaskedAttr = AttrLower(element, "password") == "true";
             var value = (Attr(element, "text") ?? "").Trim();
-            return isMaskedAttr || value != plain;
+            return IsPasswordFieldMasked(element) || value != plain;
         }
         catch
         {

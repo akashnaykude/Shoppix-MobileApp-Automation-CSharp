@@ -45,7 +45,12 @@ My Profile, Your details, Household, Employment, Pets, Shopping details).
    - `SHOPPIX_LOGIN_PASSWORD`
 3. Start the Appium server on port 4723.
 4. Connect an Android device via adb (USB debugging enabled); confirm with `adb devices`.
-5. Ensure the `appium:udid` in `Configs/Profiles/stage.android.local.json` matches the device.
+   On Xiaomi/MIUI devices also enable Developer options > "USB debugging (Security settings)" and
+   "Install via USB"; without them taps/typing fail with `INJECT_EVENTS permission`.
+5. The device is picked automatically from the `devices` list in `Configs/Profiles/stage.android.local.json`
+   (Xiaomi Redmi 9A `OZ4L75ORKZ5DH6ZL` Android 10, and Realme GT 6T `7342ffa0` Android 16): the first listed one that
+   `adb devices` shows as connected is used. With both connected, choose one with `$env:ANDROID_UDID="7342ffa0"`.
+   For a new device, add its `udid` and `platformVersion` to that list.
 
 ## BrowserStack execution policy (IMPORTANT — default platform)
 
@@ -72,10 +77,51 @@ In short: BrowserStack = iOS unless the request explicitly says Android.
   `dotnet test --filter "TestCategory=welcome"`
 - Run a single scenario by name:
   `dotnet test --filter "Name=WelcomeScreenLoadsWithExpectedUIContent"`
+- Run on BrowserStack with result + speed audit (iOS by default, `-Platform android` for Android):
+  `.\Tools\BrowserStack\run_bs.ps1 -Filter "TestCategory=login" -Name ios_login1`
+  (log in `artifacts\runs\<name>.log`; needs `BROWSERSTACK_USERNAME` / `BROWSERSTACK_ACCESS_KEY` in `.env`).
+- Run on the local Android device (checks the device, starts and stops Appium, prints result + speed audit):
+  `.\Tools\Local\run_local.ps1 -Filter "TestCategory=login" -Name and_login1` (`-Device <udid>` to pick a device).
+  Rewards categories run in 2 passes, rewards account first, then `@empty_account` / `@unconfirmed_account` scenarios
+  (fewer account switches, one result file and report); `-OnePass` turns it off. When the latest APK folder holds several
+  APKs, the newest file is installed.
+- Probe a screen step by step (page source + screenshot in `artifacts\discovery\<probe>\`):
+  `python Tools/Discovery/disco.py p1 start stage.android.local`, then `src home`, `click acc Menu`, ..., `quit`.
 
 Feature categories available for `--filter "TestCategory=..."`:
-`welcome`, `waitlist_registration`, `registration`, `login`, `forgotpassword`, `settings`, `menu`, `my_profile`
-(per section: `your_details`, `household`, `employment`, `pets`, `shopping_details`).
+`welcome`, `waitlist_registration` (temporary email domains, ticket 225314: `temporary_email`), `registration`, `login`,
+`forgotpassword`, `settings`, `menu`, `my_profile`
+(per section: `your_details`, `household`, `employment`, `pets`, `shopping_details`), `sanity`.
+
+## Sanity suite (quick app status after a new build)
+
+`Features\Sanity\Sanity.feature` checks every main area in one flow (12 steps, S01-S12): one new account is registered
+through the waiting list with the referral code SHOPTEST, goes through Home, Rewards (introduction, Tokens history,
+welcome scratchcard), My Profile, Settings (Facebook / Apple options, Change email), Forgot password, Change password,
+Deactivate / Reactivate and is deleted; then the rewards account logs in once for My Profile, the menu (app version,
+How-To, Terms, Privacy) and a redeem, signs out and submits the waiting list. One registration and two logins in total.
+
+- Run: `.\Tools\Sanity\run_sanity.ps1` (Android local), `-Platform ios` (iOS BrowserStack), `-Platform both` (both in
+  parallel), `-Platform android_bs` (optional, only on request: not after an Android local run).
+- Report for the manager: `artifacts\sanity\<name>.md` (platform summary with app version and time vs budget, every
+  area PASS / FAIL / BLOCKED, every step with its time, failures, and what the sanity does NOT check); Allure single-file
+  HTML: `artifacts\sanity\<name>_<platform>_allure.html`.
+- Shareable copies, one folder per platform (`SANITY_REPORTS_DIR` overrides the root):
+  `<repo parent>\Reports\17-Dec-2026\Sanity\<Android-Local|iOS-BrowserStack|Android-BrowserStack>\` (a later run of the
+  same day: `_2`) with `Sanity_<Platform>_17-Dec-2026_Report.pdf` (every step with its Gherkin steps and last screen; Teams previews it),
+  `_Teams.txt` (message to paste in a Teams chat), `_Report.html` and `_Allure.html`. Every other run
+  (`run_local.ps1` / `run_bs.ps1`) publishes the same way to `Reports\17-Dec-2026\Regression\<Platform>\<Feature>\` (`Tools\Reports`).
+- Evidence: every sanity scenario (passed or failed) attaches its last screen to Allure; Android local also attaches a
+  video per scenario (`SANITY_VIDEO=0` turns it off); BrowserStack attaches the link to its session video with the time
+  each scenario starts in it (`Src\Support\ScenarioEvidence.cs`).
+- Re-run only some steps after a fix: `-Filter 'TestCategory=sanity_new_user'` (S01-S08) or `sanity_existing_user`
+  (S09-S12), then merge with the earlier run: `python Tools\Sanity\sanity_report.py <name> ios=<run1>+<run2>`.
+- When S01 cannot create the account, S02-S08 are reported BLOCKED (skipped with the reason), not failed.
+- `Features\Sanity\coverage.json`: which step checks which area, the time budgets, and the areas checked only by the
+  full regression or not automated yet. A new app feature goes there first, so the report shows it as not checked
+  until it gets a sanity step.
+- `Steps\SanitySteps.cs` reuses the regression step methods (Settings, Rewards, Menu, My Profile steps are injected and
+  called directly); only the flow (accounts, BLOCKED, background token top-up) lives there.
 
 ## Manage Shoppix tool (assign surveys)
 
@@ -114,14 +160,17 @@ From tests, without a process or MFA wait: `BulkLoadApi.AddTokensAsync(new[] { e
 Waiting List (`Src/ManageShoppix/WaitingListApi.cs`):
 
 - `.\Tools\manage-shoppix.ps1 waiting-list on | off | status`: the app shows the waiting list form instead of registration
-  while live buyers >= threshold. `on` = threshold 2, `off` = 2000 (the normal stage state: **always leave it off**).
+  while live buyers >= threshold. `on` = threshold 2, `off` = 2000. **It is always ON** (since 17/12/2026, stage was
+  attacked): never turn it off; new users register through the waiting list form with the referral code SHOPTEST.
+- The waiting list form is limited to 3 requests per IP every 5 minutes (`RequestBudget.Waitlist`); over it Android shows
+  the red inline "Sorry, something went wrong, please try again later" (run te_and2).
 - `.\Tools\manage-shoppix.ps1 invite [--registered-from 2026-12-14] [--age Age25To34] [--postcode SW]`: lists the invite
   ids of waiting list users who have not registered (the API gives ids only, no emails). `--invite-id <id>[,<id2>]`
   invites those, `--count N` invites N random ones (only use it on test entries). The user gets "Your Shoppix invite is
   here!" (~45 s) with a unique "Register here" link (valid ~3 weeks).
-- Tests: `await using var on = await WaitingListApi.TurnOnForTestAsync();` turns it on and back off (2000) on dispose,
-  also when the test fails. The toggle is shared by the whole stage environment: while it is on, registration tests of
-  every run (and real users) see the waiting list.
+- Tests: `await using var on = await WaitingListApi.TurnOnForTestAsync();` turns it on and puts the previous threshold
+  back on dispose, also when the test fails. The toggle is shared by the whole stage environment: while it is on,
+  registration tests of every run (and real users) see the waiting list.
 
 Bulk Load works like the website: get a SAS token, PUT the CSV to the bulk upload blob container as `<guid>.csv`, then
 POST the form fields with that file name (`/admins/me/bulk_incentives`, `/admins/me/bulk_notifications`;
@@ -144,6 +193,31 @@ get an API token (valid ~1 h, cached in `artifacts/state/manage_shoppix_token.js
 `artifacts/state/manage_shoppix_chrome`, so later logins are silent (~12 s). When Microsoft asks for MFA (first run or
 after that session expires), the tool prints the number to approve in Microsoft Authenticator; add `--show-browser` to
 see the window.
+
+## Receipt generator (receipt upload tests)
+
+`Tools/Receipts/make_receipt.py` makes store receipts (invoices) on invoice-generator.com (no account): it opens the
+editor with a prefilled `?data=` link, types the number, uploads the store logo and downloads the PDF (a JPG receipt is
+that PDF rendered, then the PDF is deleted).
+Store details, items and Bill To live in `Data/Receipts/stores.json`, logos in `Data/Receipts/Logos`.
+Every receipt: GBP, Payment Terms Cash, PO Number = invoice number, Due Date = Date, no tax/discount/shipping,
+Amount Paid = Total so Balance Due is £0.00 (checked in the PDF text; the tool fails otherwise).
+
+**Every file is a unique invoice.** A PDF and a JPG are never the same invoice: `--format both` (default) makes two
+different invoices per store. `Receipts\receipts_index.json` lists every receipt still on disk; a new one never repeats a
+number, a store's items + quantities, or a store's date + amount (random ones are re-drawn, `--number` / `--item` fail).
+
+```powershell
+python Tools/Receipts/make_receipt.py --list
+python Tools/Receipts/make_receipt.py --store tesco                      # 1 PDF + 1 JPG, 1-3 random items, date 0-6 days ago
+python Tools/Receipts/make_receipt.py --store all --days-ago 0           # every store, dated today (~5 s per receipt)
+python Tools/Receipts/make_receipt.py --store amazon --format pdf --number Amazon-2026-627 --date "Dec 16, 2026" --item "Colgate oral care:1:15"
+```
+
+Output: `C:\Users\<you>\source\Receipts\<today yyyy-MM-dd>\<number>.pdf` or `.jpg` (the `Receipts` folder next to the
+repo; `--out` changes the root) and one JSON line per receipt (number, date, total, items, path). Each run deletes day
+folders older than 6 days (only `yyyy-MM-dd` folders under that root).
+Needs `pip install playwright pymupdf` and `python -m playwright install chromium`.
 
 ## Settings feature
 
@@ -247,6 +321,26 @@ sections and their locked / completed state, the new-account journey, Employment
 - Run, e.g.:
   - `$env:RUN_PROFILE="stage.android.local"; dotnet test --filter "TestCategory=my_profile"`
   - `$env:RUN_PROFILE="stage.ios.browserstack"; dotnet test --filter "TestCategory=my_profile&TestCategory!=android"`
+
+## Notifications feature
+
+`Features/Notifications/Notifications.feature`: 3 scenarios (budget 5 min on every target). One batch of 14
+notifications (one per Manage Shoppix link) checks the Home bell (two-digit count), the list (heading, message, age,
+unread icon, newest first), pull to refresh with a long text with emoji / special characters, every link and its back,
+and the read state; the empty state (and that another account's notification does not show); the card buttons
+(View voucher, Scratch now, Start now). Table cells "iOS / Android" hold platform differences. Steps: `Steps/Notifications/NotificationsSteps.cs` (scoped to `@notifications`),
+page: `Src/Pages/Notifications/NotificationsPage.cs` with `.Android.cs` / `.Ios.cs` (one page source per read; iOS keeps
+the loaded rows below the screen in the tree, with their read / unread icon).
+
+- Accounts: the notifications account of each run target (`artifacts/state/notifications_account.<RUN_PROFILE>.json`,
+  gitignored: `Email`, `Password`, `AppUserId`). Scenarios send it their notifications through Manage Shoppix by app user
+  id (no Profile DB lookup; a missing `AppUserId` is looked up once and saved, a missing file registers a new account).
+  The card buttons use the Rewards account of the target (Rewards runs give it voucher, scratchcard and survey cards).
+  The empty-list scenario uses the empty account (`notifications_empty_account.<RUN_PROFILE>.json`, registered once;
+  nothing is ever sent to it, so one account can serve several targets).
+- Push cannot be checked on BrowserStack iOS (re-signed build, no APNs): the push scenario is `@ignore @push`.
+- `known_defects`: one `@ignore` scenario per open app defect; remove `@ignore` once the fix ships and run it on every target.
+- Run, e.g. `.\Tools\BrowserStack\run_bs.ps1 -Filter 'TestCategory=notifications' -Name nt_ios1 [-App bs://...]`.
 
 ## Platform-specific checks (Android back)
 

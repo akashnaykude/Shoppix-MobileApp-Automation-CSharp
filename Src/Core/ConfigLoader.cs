@@ -32,6 +32,16 @@ public sealed class RunProfile
     public ApkConfig? Apk { get; set; }
     public BrowserStackConfig? BrowserStack { get; set; }
     public Dictionary<string, object?> Capabilities { get; set; } = new();
+
+    /// <summary>Known local devices; the connected one is picked at run start (see DeviceSelector).</summary>
+    public List<LocalDevice> Devices { get; set; } = new();
+}
+
+public sealed class LocalDevice
+{
+    public string Udid { get; set; } = "";
+    public string PlatformVersion { get; set; } = "";
+    public string Name { get; set; } = "";
 }
 
 /// <summary>Loads JSON configuration files. Mirrors src/core/config_loader.py.</summary>
@@ -90,6 +100,19 @@ public static class ConfigLoader
         if (root.TryGetProperty("capabilities", out var caps))
         {
             profile.Capabilities = JsonConfig.ToDictionary(caps);
+        }
+
+        if (root.TryGetProperty("devices", out var devices) && devices.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var d in devices.EnumerateArray())
+            {
+                profile.Devices.Add(new LocalDevice
+                {
+                    Udid = d.TryGetProperty("udid", out var id) ? id.GetString() ?? "" : "",
+                    PlatformVersion = d.TryGetProperty("platformVersion", out var pv) ? pv.GetString() ?? "" : "",
+                    Name = d.TryGetProperty("name", out var nm) ? nm.GetString() ?? "" : "",
+                });
+            }
         }
 
         return profile;

@@ -10,7 +10,7 @@ namespace Shoppix.MobileApp.Automation.Steps;
 /// <summary>Port of Steps/RegistrationFlowWithWaitingListEnabled_steps.py.</summary>
 [Binding]
 [Scope(Feature = "Registration flow with waiting list enabled")]
-public sealed class WaitingListSteps
+public sealed partial class WaitingListSteps
 {
     private const string ValidUkPostcode = "SW1A 1AA";
     private const string NonUkPostcode = "12345";
@@ -85,7 +85,7 @@ public sealed class WaitingListSteps
         string src;
         try
         {
-            src = (Driver.PageSource ?? "").ToLowerInvariant();
+            src = (StepHelpers.FullSource() ?? "").ToLowerInvariant();
         }
         catch
         {
@@ -127,7 +127,8 @@ public sealed class WaitingListSteps
         var welcome = PageFactory.Welcome();
         if (!welcome.IsWelcomeVisible(2))
         {
-            SafeBack();
+            // A logged-in app (e.g. after a Rewards run) needs a sign-out first: one back never reaches welcome (run fr_and_auth).
+            AccountFlows.EnsureWelcomeScreen();
         }
 
         if (welcome.IsWelcomeVisible(3))
@@ -588,5 +589,74 @@ public sealed class WaitingListSteps
         RotateToPortrait();
         _checks.Check(WaitingList.IsWaitingListVisible(10), "Waiting list screen not displayed back in portrait");
         _checks.AssertAll();
+    }
+
+    // ---------- Referral code (registration while the waiting list is ON) ----------
+
+    private FreshAccount? _referralAccount;
+
+    [When("^user submits the waiting list form with a new email and referral code \"(.+)\"$")]
+    public void WhenSubmitWithReferral(string code)
+    {
+        var email = AccountFlows.FreshEmail("wr");
+        _context["referral_email"] = email;
+        _context["referral_code"] = code;
+        var page = WaitingList;
+        page.FillValidForm(email, ValidUkPostcode);
+        page.EnterReferralCode(code);
+        page.SetConsent(true);
+        page.TapContinue();
+    }
+
+    [Then("^registration should open with that email and the referral code filled in$")]
+    public void ThenRegistrationPrefilled()
+    {
+        var registration = PageFactory.Registration();
+        Assert.That(registration.IsRegistrationScreenVisible(12), Is.True,
+            $"The registration form did not open (evidence {WaitingList.SaveEvidence("referral_no_registration")})");
+        var email = registration.GetEmailValue();
+        var code = registration.GetReferralValue();
+        _checks.Check(email == _context.Get<string>("referral_email"), () =>
+            $"Registration shows the email '{email}' instead of '{_context.Get<string>("referral_email")}' (evidence {registration.SaveEvidence("referral_email")})");
+        _checks.Check(string.Equals(code, _context.Get<string>("referral_code"), StringComparison.OrdinalIgnoreCase), () =>
+            $"Registration shows the referral code '{code}' instead of '{_context.Get<string>("referral_code")}' (evidence {registration.SaveEvidence("referral_code")})");
+    }
+
+    [When("^user completes the registration with a valid password$")]
+    public void WhenCompleteRegistration()
+    {
+        var registration = PageFactory.Registration();
+        _referralAccount = new FreshAccount(_context.Get<string>("referral_email"), "Rewards*Pass1");
+        registration.EnterCreatePassword(_referralAccount.Password);
+        registration.EnterConfirmPassword(_referralAccount.Password);
+        registration.SetAgeCheckboxState(true);
+        registration.TapContinue();
+    }
+
+    [Then("^the new account should be created and reach the tutorial or home$")]
+    public void ThenAccountCreated()
+    {
+        Assert.That(AccountFlows.WaitForHome(), Is.True,
+            $"The new account did not reach the tutorial or home (evidence {PageFactory.Registration().SaveEvidence("referral_not_home")})");
+        _checks.AssertAll();
+    }
+
+    [AfterScenario]
+    public void DeleteReferralAccount()
+    {
+        if (_referralAccount is not { } account)
+        {
+            return;
+        }
+
+        _referralAccount = null;
+        if (AccountFlows.DeleteAccount(account, out var detail))
+        {
+            Console.WriteLine($"New account deleted: {account.Email}");
+        }
+        else
+        {
+            Console.WriteLine($"WARNING: new account {account.Email} (password {account.Password}) could not be deleted: {detail}");
+        }
     }
 }

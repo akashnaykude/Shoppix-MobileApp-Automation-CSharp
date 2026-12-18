@@ -1,0 +1,109 @@
+{
+  "bill_to": "Akash Naykude\nFlat 12\n45 Kensington High Street\nKensington\nLondon\nW8 5ED\nUnited Kingdom\nPhone: +44 7700 900456\nEmail: akash.naykude@email.co.uk",
+  "currency": "GBP",
+  "payment_terms": "Cash",
+  "stores": {
+    "tesco": {
+      "name": "Tesco", "prefix": "Tesco", "logo": "tesco.jpg",
+      "address": "Tesco House, Shire Park, Kestrel Way, Welwyn Garden City AL7 1GA, United Kingdom",
+      "email": "accounts@tesco.co.uk", "website": "www.tesco.com",
+      "items": [["Colgate Total Original Toothpaste 75ml", 3.00], ["Tesco British Semi Skimmed Milk 2.272L", 1.65], ["Warburtons Medium White Bread 800g", 1.45]]
+    },
+    "amazon": {
+      "name": "Amazon", "prefix": "Amazon", "logo": "amazon.png",
+      "address": "1 Principal Place, Worship Street, London EC2A 2FA, United Kingdom",
+      "email": "accounts@amazon.co.uk", "website": "www.amazon.co.uk",
+      "items": [["Colgate Max White Toothpaste 75ml (Pack of 3)", 6.50], ["Oral-B Pro 3 Electric Toothbrush", 39.99], ["Duracell Plus AA Batteries (Pack of 12)", 9.99]]
+    },
+    "asda": {
+      "name": "ASDA", "prefix": "ASDA", "logo": "asda.jpg",
+      "address": "Asda House, Great Wilson Street, Leeds LS11 5AD, United Kingdom",
+      "email": "accounts@asda.co.uk", "website": "www.asda.com",
+      "items": [["Colgate Cavity Protection Toothpaste 100ml", 1.50], ["ASDA Free Range Large Eggs x12", 3.10], ["Heinz Baked Beans 415g", 1.40]]
+    },
+    "sainsburys": {
+      "name": "Sainsbury's", "prefix": "Sainsburys", "logo": "sainsburys.jpg",
+      "address": "33 Holborn, London EC1N 2HT, United Kingdom",
+      "email": "accounts@sainsburys.co.uk", "website": "www.sainsburys.co.uk",
+      "items": [["Colgate Advanced White Toothpaste 75ml", 2.75], ["Sainsbury's Bananas x5", 0.95], ["PG Tips Tea Bags x80", 3.25]]
+    },
+    "morrisons": {
+      "name": "Morrisons", "prefix": "Morrisons", "logo": "morrisons.jpg",
+      "address": "Hilmore House, Gain Lane, Bradford BD3 7DL, United Kingdom",
+      "email": "accounts@morrisons.co.uk", "website": "www.morrisons.com",
+      "items": [["Colgate Sensitive Pro-Relief Toothpaste 75ml", 4.50], ["Morrisons Whole Milk 2.272L", 1.65], ["Hovis Wholemeal Bread 800g", 1.60]]
+    },
+    "waitrose": {
+      "name": "Waitrose", "prefix": "Waitrose", "logo": "waitrose.jpg",
+      "address": "Doncastle Road, Southern Industrial Area, Bracknell RG12 8YA, United Kingdom",
+      "email": "accounts@waitrose.co.uk", "website": "www.waitrose.com",
+      "items": [["Colgate Total Whitening Toothpaste 75ml", 3.50], ["Waitrose Duchy Organic Carrots 750g", 1.10], ["Lavazza Qualita Oro Ground Coffee 250g", 5.25]]
+    },
+    "aldi": {
+      "name": "ALDI", "prefix": "ALDI", "logo": "aldi.png",
+      "address": "Holly Lane, Atherstone, Warwickshire CV9 2SQ, United Kingdom",
+      "email": "accounts@aldi.co.uk", "website": "www.aldi.co.uk",
+      "items": [["Colgate Triple Action Toothpaste 100ml", 1.29], ["Everyday Essentials Pasta 500g", 0.49], ["Specially Selected Sourdough 400g", 1.49]]
+    },
+    "lidl": {
+      "name": "Lidl", "prefix": "Lidl", "logo": "lidl.jpg",
+      "address": "Lidl House, 14 Kingston Road, Surbiton KT5 9NU, United Kingdom",
+      "email": "accounts@lidl.co.uk", "website": "www.lidl.co.uk",
+      "items": [["Colgate Herbal Toothpaste 100ml", 1.49], ["Milbona Greek Style Yoghurt 500g", 0.99], ["Deluxe Butter Croissants x4", 1.79]]
+    },
+    "coop": {
+      "name": "Co-op", "prefix": "Coop", "logo": "coop.png",
+      "address": "1 Angel Square, Manchester M60 0AG, United Kingdom",
+      "email": "accounts@coop.co.uk", "website": "www.coop.co.uk",
+      "items": [["Colgate Total Original Toothpaste 75ml", 3.25], ["Co-op British Semi Skimmed Milk 1.136L", 1.15], ["Walkers Ready Salted Crisps 6 Pack", 2.00]]
+    },
+    "iceland": {
+      "name": "Iceland", "prefix": "Iceland", "logo": "iceland.jpg",
+      "address": "Second Avenue, Deeside Industrial Park, Deeside CH5 2NW, United Kingdom",
+      "email": "accounts@iceland.co.uk", "website": "www.iceland.co.uk",
+      "items": [["Colgate Cavity Protection Toothpaste 100ml", 1.50], ["Iceland Garden Peas 1kg", 1.25], ["McCain Home Chips 1.5kg", 3.00]]
+    },
+    "marks_spencer": {
+      "name": "Marks & Spencer", "prefix": "MandS", "logo": "marks_spencer.jpg",
+      "address": "Waterside House, 35 North Wharf Road, London W2 1NW, United Kingdom",
+      "email": "accounts@marksandspencer.com", "website": "www.marksandspencer.com",
+      "items": [["Colgate Max Fresh Toothpaste 75ml", 3.00], ["M&S Percy Pig Sweets 170g", 1.50], ["M&S All Butter Shortbread 200g", 2.75]]
+    },
+    "boots": {
+      "name": "Boots", "prefix": "Boots", "logo": "boots.jpg",
+      "address": "1 Thane Road West, Nottingham NG2 3AA, United Kingdom",
+      "email": "accounts@boots.co.uk", "website": "www.boots.com",
+      "items": [["Colgate Total Advanced Toothpaste 125ml", 5.00], ["Colgate Plax Mouthwash 500ml", 3.50], ["Boots Cotton Buds x200", 1.25]]
+    },
+    "superdrug": {
+      "name": "Superdrug", "prefix": "Superdrug", "logo": "superdrug.png",
+      "address": "118 Beddington Lane, Croydon CR0 4TB, United Kingdom",
+      "email": "accounts@superdrug.com", "website": "www.superdrug.com",
+      "items": [["Colgate Max White Expert Toothpaste 75ml", 4.00], ["Colgate 360 Toothbrush Medium", 3.00], ["Superdrug Micellar Water 400ml", 2.49]]
+    },
+    "ocado": {
+      "name": "Ocado", "prefix": "Ocado", "logo": "ocado.png",
+      "address": "Buildings One & Two, Trident Place, Mosquito Way, Hatfield AL10 9UL, United Kingdom",
+      "email": "accounts@ocado.com", "website": "www.ocado.com",
+      "items": [["Colgate Total Original Toothpaste 75ml", 3.00], ["Ocado Free Range Eggs x6", 2.00], ["Innocent Orange Juice 900ml", 3.25]]
+    },
+    "ikea": {
+      "name": "IKEA", "prefix": "IKEA", "logo": "ikea.png",
+      "address": "IKEA Wembley, 2 Drury Way, North Circular Road, London NW10 0TH, United Kingdom",
+      "email": "accounts@ikea.co.uk", "website": "www.ikea.com/gb",
+      "items": [["KALLAX Shelving Unit White", 45.00], ["FRAKTA Shopping Bag Large", 0.75], ["SKOGSFIBBLA LED Bulb E27", 4.00]]
+    },
+    "kfc": {
+      "name": "KFC", "prefix": "KFC", "logo": "kfc.png",
+      "address": "Orion Gate, Guildford Road, Woking GU22 7NJ, United Kingdom",
+      "email": "accounts@kfc.co.uk", "website": "www.kfc.co.uk",
+      "items": [["Zinger Burger Meal", 8.49], ["Popcorn Chicken Regular", 3.99], ["Pepsi Max Regular", 2.19]]
+    },
+    "neonmart": {
+      "name": "NeonMart", "prefix": "NeonMart", "logo": "neonmart.png",
+      "address": "Unit 4, Riverside Retail Park, 12 River Way, London E14 9XY, United Kingdom",
+      "email": "accounts@neonmart.co.uk", "website": "www.neonmart.co.uk",
+      "items": [["Colgate Total Original Toothpaste 75ml", 2.95], ["NeonMart Basmati Rice 1kg", 2.20], ["NeonMart Still Water 6 x 500ml", 1.80]]
+    }
+  }
+}

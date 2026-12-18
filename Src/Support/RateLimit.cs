@@ -34,17 +34,36 @@ public static class RateLimit
         {
             var chunk = end - DateTime.UtcNow;
             Thread.Sleep(chunk < TimeSpan.FromSeconds(30) ? chunk : TimeSpan.FromSeconds(30));
-            try
+            Ping();
+        }
+    }
+
+    /// <summary>
+    /// Waits for a long non-Appium task (Manage Shoppix, Tivian) while keeping the Appium session alive: run fr_and_rest
+    /// (17/12/2026) lost its session after a 687 s survey assignment (newCommandTimeout 300 s).
+    /// </summary>
+    public static T KeepAliveWhile<T>(Task<T> task)
+    {
+        while (!task.Wait(TimeSpan.FromSeconds(30)))
+        {
+            Ping();
+        }
+
+        return task.GetAwaiter().GetResult();
+    }
+
+    private static void Ping()
+    {
+        try
+        {
+            if (TestHost.Driver is { } driver && !string.IsNullOrEmpty(TestHost.AppPackage))
             {
-                if (TestHost.Driver is { } driver && !string.IsNullOrEmpty(TestHost.AppPackage))
-                {
-                    driver.GetAppState(TestHost.AppPackage);
-                }
+                driver.GetAppState(TestHost.AppPackage);
             }
-            catch
-            {
-                // keep-alive is best-effort
-            }
+        }
+        catch
+        {
+            // keep-alive is best-effort
         }
     }
 }
