@@ -325,21 +325,13 @@ public sealed partial class DemographicsSteps
         CheckOptions(PetsPage.OldestDog, page.ListOptions(PetsPage.OldestDog), expected, "With 2 dogs");
     }
 
-    [Then("^with one dog under 18 months the youngest dog should only offer \"(.+)\"$")]
-    public void ThenOneYoungDog(string age) => CheckOneYoungDog(age, check: true);
-
-    /// <summary>iOS also offers "From 1 to 3 years" (known defect candidate): answered, not checked there.</summary>
-    [Then("^with one dog under 18 months the youngest dog should only offer \"(.+)\" on Android$")]
-    public void ThenOneYoungDogOnAndroid(string age) => CheckOneYoungDog(age, check: IsAndroid);
-
-    private void CheckOneYoungDog(string age, bool check)
+    /// <summary>A dog of 12-17 months is under 18 months and "From 1 to 3 years" (agreed with the user 18/12/2026).</summary>
+    [Then("^with one dog under 18 months the youngest dog should offer (.+)$")]
+    public void ThenOneYoungDog(string list)
     {
         var page = Pet;
         page.EnterNumber(PetsPage.YoungDogsQuestion, "1");
-        if (check)
-        {
-            CheckOptions(PetsPage.YoungestDog, page.ListOptions(PetsPage.YoungestDog), new[] { age }, "With 1 dog under 18 months");
-        }
+        CheckOptions(PetsPage.YoungestDog, page.ListOptions(PetsPage.YoungestDog), Quoted(list), "With 1 dog under 18 months");
     }
 
     [Then("^the oldest dog should offer (.+)$")]
@@ -376,28 +368,15 @@ public sealed partial class DemographicsSteps
         }
     }
 
-    [Then("^all dogs under 18 months should only offer \"(.+)\" for the youngest and the oldest dog$")]
-    public void ThenAllYoungDogs(string age) => CheckAllYoungDogs(age, check: true);
-
-    /// <summary>iOS also offers "From 1 to 3 years" (known defect candidate): answered, not checked there.</summary>
-    [Then("^all dogs under 18 months should only offer \"(.+)\" for the youngest and the oldest dog on Android$")]
-    public void ThenAllYoungDogsOnAndroid(string age) => CheckAllYoungDogs(age, check: IsAndroid);
-
-    private void CheckAllYoungDogs(string age, bool check)
+    [Then("^all dogs under 18 months should offer (.+) for the youngest and the oldest dog$")]
+    public void ThenAllYoungDogs(string list)
     {
         var page = Pet;
         page.EnterNumber(PetsPage.YoungDogsQuestion, page.NumberValue(PetsPage.DogsQuestion));
-        var expected = new[] { age };
-        if (check)
-        {
-            CheckOptions(PetsPage.YoungestDog, page.ListOptions(PetsPage.YoungestDog), expected, "With every dog under 18 months");
-        }
-
-        page.Choose(PetsPage.YoungestDog, age);
-        if (check)
-        {
-            CheckOptions(PetsPage.OldestDog, page.ListOptions(PetsPage.OldestDog), expected, "With every dog under 18 months");
-        }
+        var expected = Quoted(list);
+        CheckOptions(PetsPage.YoungestDog, page.ListOptions(PetsPage.YoungestDog), expected, "With every dog under 18 months");
+        page.Choose(PetsPage.YoungestDog, expected[0]);
+        CheckOptions(PetsPage.OldestDog, page.ListOptions(PetsPage.OldestDog), expected, "With every dog under 18 months");
     }
 
     [Then("^the oldest dog should not offer ages below the youngest dog and the youngest dog should not offer ages above the oldest dog$")]

@@ -768,7 +768,7 @@ public abstract class HouseholdPage : DemographicsPage
         }
     }
 
-    /// <summary>A gender written the way this app version writes it in Household ("Non binary" on Android, "Non Binary" on iOS).</summary>
+    /// <summary>A gender written the way the app writes it in Household ("Non Binary"; Android before 14.0.0 (1798445344): "Non binary").</summary>
     public static string GenderAsShown(string gender) =>
-        string.Equals(gender, "Non binary", StringComparison.OrdinalIgnoreCase) ? (IsIos ? "Non Binary" : "Non binary") : gender;
+        string.Equals(gender, "Non binary", StringComparison.OrdinalIgnoreCase) ? "Non Binary" : gender;
 }

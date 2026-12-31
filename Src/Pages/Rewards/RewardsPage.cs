@@ -209,7 +209,7 @@ public abstract class RewardsPage : BasePage
                 return snapshot;
             }
 
-            Thread.Sleep(150);
+            Thread.Sleep(PollMs);
         }
         while (sw.Elapsed.TotalSeconds < timeout);
 
@@ -227,7 +227,10 @@ public abstract class RewardsPage : BasePage
         bool Has(string t) => texts.Contains(t);
         bool Starts(string t) => texts.Any(x => x.StartsWith(t, StringComparison.Ordinal));
 
-        if (Has("Submit") && Has("Cancel") && Starts("We'll send your"))
+        // 14.0.0 (1798455111): "Your £5 Amazon.co.uk voucher will be emailed to:" + the email row (PayPal: "Your £5 PayPal
+        // credit will be emailed to:", run rv_ios1); before: "We'll send your ...".
+        if (Has("Submit") && Has("Cancel") && (Starts("We'll send your") ||
+                                                texts.Any(x => x.StartsWith("Your ", StringComparison.Ordinal) && x.Contains(" will be emailed to", StringComparison.Ordinal))))
         {
             return RewardsScreen.RedeemDialog;
         }

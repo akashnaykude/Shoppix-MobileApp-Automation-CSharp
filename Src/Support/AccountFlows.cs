@@ -144,6 +144,12 @@ public static class AccountFlows
             return AppScreen.Home;
         }
 
+        // Android: the My Profile update reminder popup on Home is the only window in the tree while it shows (ut/t04).
+        if (lower.Contains("have you updated your profile") && Regex.IsMatch(source, ":id/dialog_\\w+_trigger\""))
+        {
+            return AppScreen.Home;
+        }
+
         return AppScreen.Other;
     }
 
@@ -242,8 +248,46 @@ public static class AccountFlows
         return ReturnToHome();
     }
 
+    private static bool s_relaunching;
+
     /// <summary>Navigates back until the home screen is shown. False when the app is logged out.</summary>
     public static bool ReturnToHome()
+    {
+        if (BackToHome())
+        {
+            return true;
+        }
+
+        return RelaunchWhenStuck(AppScreen.Home, () => ReturnToHomeAfterRelaunch());
+    }
+
+    /// <summary>
+    /// Back cannot leave some screens (a survey: Back opens "Leave survey?", the next Back closes it again; run
+    /// sanity_v14_1229bs cascaded 8 steps that way): relaunch the app once instead of failing every later step.
+    /// </summary>
+    private static bool RelaunchWhenStuck(AppScreen target, Func<bool> again)
+    {
+        var screen = Detect(out _);
+        if (s_relaunching || screen == target || screen is AppScreen.Login or AppScreen.Welcome or AppScreen.Reactivate
+                or AppScreen.LoggedOutNotice)
+        {
+            return screen == target;
+        }
+
+        s_relaunching = true;
+        try
+        {
+            Console.WriteLine($"Stuck on a screen Back cannot leave ({screen}): relaunching the app");
+            SoftRelaunchApp();
+            return again();
+        }
+        finally
+        {
+            s_relaunching = false;
+        }
+    }
+
+    private static bool BackToHome()
     {
         for (var i = 0; i < 6; i++)
         {
@@ -296,6 +340,32 @@ public static class AccountFlows
     /// left via "Login as existing user" (welcome -> login) or <see cref="LoginPage.OpenWelcome"/>.
     /// </summary>
     private static bool TryReach(AppScreen target)
+    {
+        if (TryReachOnce(target))
+        {
+            return true;
+        }
+
+        if (s_relaunching || Detect(out _) is AppScreen.Home or AppScreen.Login or AppScreen.Welcome)
+        {
+            return Detect(out _) == target;
+        }
+
+        s_relaunching = true;
+        try
+        {
+            Console.WriteLine($"Could not reach {target} with Back: relaunching the app");
+            SoftRelaunchApp();
+            ReturnToHomeAfterRelaunch();
+            return TryReachOnce(target);
+        }
+        finally
+        {
+            s_relaunching = false;
+        }
+    }
+
+    private static bool TryReachOnce(AppScreen target)
     {
         for (var i = 0; i < 8; i++)
         {
@@ -362,6 +432,12 @@ public static class AccountFlows
     }
 
     /// <summary>
+    /// <see cref="WaitForHome"/> stops on the onboarding tutorial instead of skipping it (a test that checks the tutorial of
+    /// a new account sets it around <see cref="RegisterFreshAccount"/>).
+    /// </summary>
+    public static bool StopAtTutorial { get; set; }
+
+    /// <summary>
     /// Waits for home after login/registration, accepting the iOS notification permission dialog and
     /// skipping the tutorial. False as soon as the app shows an alert (e.g. invalid credentials).
     /// </summary>
@@ -384,6 +460,11 @@ public static class AccountFlows
                         _lastWaitShowedReactivate = true;
                         return false;
                     case AppScreen.Tutorial:
+                        if (StopAtTutorial)
+                        {
+                            return true;
+                        }
+
                         Home.SkipTutorialIfPresent(10);
                         break;
                     case AppScreen.Outside:

@@ -3,7 +3,11 @@
 Usage: python Tools/Discovery/disco.py <state-name> <command> [args...]
 Commands: start <profile> | src <name> | tap <x> <y> | click <using> <value> |
           type <using> <value> <text|ENV:VAR> | back | alert <accept|dismiss> [label] |
-          swipe <up|down|left|right> | size | quit | ls
+          swipe <up|down|left|right> | size | quit | ls |
+          burst <name> [n] [x1,y1,x2,y2] (animation check) | net <off|on> (BrowserStack)
+Env: BS_APP, BS_DEVICE, BS_OS, BS_REDUCE_MOTION=false (lets iOS Lottie animations play), BS_UPLOAD_MEDIA,
+     BS_NETWORK_LOGS=true (HAR of the app's API calls; on iOS 13.1.0 it brings up the "Time for an update!"
+     sheet that cannot be closed, so do not use it for iOS app tests) ...
 """
 import base64
 import json
@@ -83,11 +87,25 @@ def start(name, profile_name):
             bs["resignApp"] = os.environ["BS_RESIGN"].lower() == "true"
         if os.environ.get("BS_SESSION"):
             bs["sessionName"] = os.environ["BS_SESSION"]
+        # Receipts: uploaded media (comma list of media://) and camera image injection (Tools/Receipts/bs_media.py).
+        if os.environ.get("BS_UPLOAD_MEDIA"):
+            bs["uploadMedia"] = [m.strip() for m in os.environ["BS_UPLOAD_MEDIA"].split(",") if m.strip()]
+        if os.environ.get("BS_CAMERA_MEDIA"):
+            bs["enableCameraImageInjection"] = True
+        # Animation checks: the profile sets reduceMotion, which can stop Lottie animations on iOS.
+        if os.environ.get("BS_REDUCE_MOTION"):
+            caps["appium:reduceMotion"] = os.environ["BS_REDUCE_MOTION"].lower() == "true"
+        # API call counts (e.g. PUT scratchcards): the session's HAR is fetched from the BrowserStack session API afterwards.
+        if os.environ.get("BS_NETWORK_LOGS", "").lower() == "true":
+            bs["networkLogs"] = True
+            bs["networkLogsOptions"] = {"captureContent": True}
         caps["bstack:options"] = bs
         url = "https://hub-cloud.browserstack.com/wd/hub"
     else:
-        url = prof["appium_server"]
+        url = os.environ.get("APPIUM_SERVER") or prof["appium_server"]
         caps.setdefault("appium:newCommandTimeout", 600)
+        if os.environ.get("ANDROID_SYSTEM_PORT"):
+            caps["appium:systemPort"] = int(os.environ["ANDROID_SYSTEM_PORT"])
         import subprocess
         if prof.get("devices"):
             adb = subprocess.run(["adb", "devices"], capture_output=True, text=True).stdout.splitlines()[1:]
@@ -209,7 +227,9 @@ def main():
             kind, name, key = text.split(":", 2)
             stem = f"fresh_account.{name}" if kind == "POOL" else name
             with open(os.path.join(ROOT, "artifacts", "state", f"{stem}.json"), encoding="utf-8-sig") as f:
-                text = json.load(f)[key]
+                text = json.load(f)
+            for part in key.split("."):  # nested keys: STATE:rewards_accounts.<profile>:Rewards.Password
+                text = text[part]
         eid = find(st, args[0], args[1])
         http("POST", S(st, f"/element/{eid}/click"), {})
         http("POST", S(st, f"/element/{eid}/clear"), {})
@@ -301,6 +321,33 @@ def main():
         except SystemExit as e:
             print("hidekb:", str(e)[:80])
         print("kb hidden")
+    elif cmd == "burst":
+        # burst <name> [n=4] [x1,y1,x2,y2 crop in screenshot pixels]: n screenshots back to back, saves them and prints
+        # the mean pixel difference of the crop between frames (animation check; > ~1 = moving).
+        import io
+        from PIL import Image, ImageChops, ImageStat
+        n = int(args[1]) if len(args) > 1 else 4
+        crop = tuple(int(v) for v in args[2].split(",")) if len(args) > 2 else None
+        frames = []
+        for i in range(n):
+            png = base64.b64decode(http("GET", S(st, "/screenshot"))["value"])
+            with open(os.path.join(out_dir, f"{args[0]}_{i}.png"), "wb") as f:
+                f.write(png)
+            img = Image.open(io.BytesIO(png)).convert("RGB")
+            frames.append((time.time(), img.crop(crop) if crop else img))
+        for (t0, a), (t1, b) in zip(frames, frames[1:]):
+            d = sum(ImageStat.Stat(ImageChops.difference(a, b)).mean) / 3
+            print(f"+{t1 - t0:.1f}s diff {d:.2f}")
+    elif cmd == "net":
+        # BrowserStack only: net off|on (network profile no-network / reset of this session).
+        env = load_env()
+        req = urllib.request.Request(
+            f"https://api-cloud.browserstack.com/app-automate/sessions/{st['sid']}/update_network.json",
+            data=json.dumps({"networkProfile": "no-network" if args[0] == "off" else "reset"}).encode(),
+            method="PUT", headers={"Content-Type": "application/json", "Authorization": "Basic " + base64.b64encode(
+                f"{env['BROWSERSTACK_USERNAME']}:{env['BROWSERSTACK_ACCESS_KEY']}".encode()).decode()})
+        with urllib.request.urlopen(req, timeout=120) as r:
+            print("network", args[0], r.status)
     elif cmd == "size":
         print(http("GET", S(st, "/window/rect"))["value"])
     elif cmd == "settings":

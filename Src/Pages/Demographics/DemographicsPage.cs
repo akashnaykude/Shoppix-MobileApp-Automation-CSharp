@@ -220,7 +220,11 @@ public abstract class DemographicsPage : BasePage
     /// Validation messages shown on the screen (texts that read like one, questions and labels ending with "?" aside), for
     /// checks and failure reports.
     /// </summary>
-    public List<string> Messages() => Texts().Where(t => MessagePattern.IsMatch(t) && !t.EndsWith('?')).Distinct().ToList();
+    public List<string> Messages() => Texts()
+        .Where(t => MessagePattern.IsMatch(t) && !t.EndsWith('?') && !SectionHints.Contains(t)).Distinct().ToList();
+
+    // Fixed hints that read like a message (Android 14.0.0 (1798445344) shows this one above the Household adult cards).
+    private static readonly HashSet<string> SectionHints = new(StringComparer.Ordinal) { "Persons aged 16 years or older" };
 
     // ---------- Screen ----------
 
@@ -342,6 +346,31 @@ public abstract class DemographicsPage : BasePage
         FindClickable(BottomButton(label), 8).Click();
         WaitForSettledScreen();
         KeyboardAfterButton();
+    }
+
+    /// <summary>
+    /// Taps the bottom button with this label once it is enabled (one lookup that waits, instead of a state read and a tap);
+    /// false when it stays disabled for <paramref name="timeout"/> seconds.
+    /// </summary>
+    public bool TapWhenEnabled(string label, double timeout)
+    {
+        var locator = IsIos
+            ? AppiumBy.XPath($"//XCUIElementTypeButton[@name='{label}' and @enabled='true' and {NotInToolbar}]")
+            : AppiumBy.XPath($"//android.view.View[@clickable='true' and @enabled='true'][android.widget.TextView[@text='{label}']]");
+        AppiumElement button;
+        try
+        {
+            button = Find(locator, timeout);
+        }
+        catch (WebDriverTimeoutException)
+        {
+            return false;
+        }
+
+        button.Click();
+        WaitForSettledScreen();
+        KeyboardAfterButton();
+        return true;
     }
 
     /// <summary>Taps Next or Done, whichever is shown.</summary>
@@ -488,6 +517,27 @@ public abstract class DemographicsPage : BasePage
 
     public bool LeaveDialogHasItsTexts() =>
         ShowsText(LeaveTitle) && ShowsText(LeaveText) && Present(DialogButton("Leave")) && Present(DialogButton("Continue"));
+
+    /// <summary>
+    /// The button of the "&lt;Section&gt; completed" dialog (one read): "Continue" (back to My Profile) when the section was
+    /// opened from My Profile, "Done" (to Home) when it was opened from the update reminder popup; "" when neither is shown.
+    /// Android: only the dialog is in the tree while it shows (ut/t25, t32_2), so the bottom bar's Done does not count.
+    /// </summary>
+    public string CompletedDialogButton()
+    {
+        var texts = Texts();
+        return new[] { "Continue", "Done" }.FirstOrDefault(texts.Contains) ?? "";
+    }
+
+    /// <summary>Taps a button of the completed dialog without waiting for My Profile (Done of the popup flow leads to Home).</summary>
+    public void TapCompletedDialogButton(string label)
+    {
+        var button = Find(DialogButton(label), 8);
+        if (IsIos || !TapElementCenter(button))
+        {
+            button.Click();
+        }
+    }
 
     // ---------- Option cards (choice questions) ----------
 
@@ -829,6 +879,8 @@ public abstract class DemographicsPage : BasePage
     /// <summary>The text at the top of a question (Android: shown again by <see cref="ScrollQuestionToTop"/>).</summary>
     protected virtual By TopMarker => ByTextStarting("Question ");
 
+    private static readonly By AnswersScroll = AppiumBy.XPath("//android.widget.ScrollView");
+
     /// <summary>The last option of the page's list, when fixed: a scan stops once it is seen (no drag to find the end).</summary>
     protected virtual string? LastOption => null;
 
@@ -838,6 +890,29 @@ public abstract class DemographicsPage : BasePage
     /// </summary>
     protected void ScrollQuestionToTop()
     {
+        // Android 14.0.0 (1798445344): the question stays above a ScrollView holding the answers, so a shown question no
+        // longer means the answers are scrolled to their top (probe pb s01-s05: "Asda" was never found again).
+        if (!IsIos && FindAll(AnswersScroll).FirstOrDefault() is { } scroll)
+        {
+            // scrollGesture says whether it can scroll more: no element lookup with the implicit wait (UiScrollable's
+            // scrollToBeginning cost ~5.9 s a call, run dm_and_v14_full1).
+            for (var i = 0; i < 6; i++)
+            {
+                var more = Driver.ExecuteScript("mobile: scrollGesture", new Dictionary<string, object>
+                {
+                    ["elementId"] = scroll.Id,
+                    ["direction"] = "up",
+                    ["percent"] = 1.0,
+                });
+                if (more is not true)
+                {
+                    break;
+                }
+            }
+
+            return;
+        }
+
         if (!IsIos && FindAll(TopMarker).Any(e => e.Displayed))
         {
             return;
@@ -891,6 +966,13 @@ public abstract class DemographicsPage : BasePage
         var (width, height) = ScreenSize();
         var distance = Math.Min(height * 60 / 100, Math.Max(60, pixels));
         var from = up ? height * 78 / 100 : height * 18 / 100;
+        if (!up && FindAll(AnswersScroll).Select(e => ParseBounds(Attr(e, "bounds"))).FirstOrDefault(b => b is not null) is { } scroll)
+        {
+            // Android 14.0.0: 18% is on the fixed question above the answers, where a drag moves nothing (run dm_and_v14_r3).
+            from = Math.Max(from, scroll.Y1 + height * 2 / 100);
+            distance = Math.Min(distance, height * 95 / 100 - from);
+        }
+
         var to = up ? from - distance : from + distance;
         var finger = new OpenQA.Selenium.Interactions.PointerInputDevice(OpenQA.Selenium.Interactions.PointerKind.Touch, "finger");
         var drag = new OpenQA.Selenium.Interactions.ActionSequence(finger, 0);

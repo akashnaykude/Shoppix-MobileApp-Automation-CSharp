@@ -26,7 +26,7 @@ public sealed class ForgotPasswordPageAndroid : ForgotPasswordPage
     protected override By SendContainer => AppiumBy.XPath(
         "//android.widget.TextView[@text='Send']/ancestor::android.view.View[@clickable='true'][1]");
 
-    protected override By BackButton => AppiumBy.XPath("//android.widget.ImageView[@content-desc='Back']");
+    protected override By BackButton => AppiumBy.XPath("//android.widget.ImageView[@content-desc='Back' or contains(@content-desc, '_button_back')]");
 
     protected override By ConfirmationMessage => AppiumBy.XPath(
         "//android.widget.TextView[contains(@text, 'you will receive an email shortly') "

@@ -14,16 +14,19 @@ public static class IosSourceMode
 {
     private const string LeanAttributes = "visible,accessible,enabled,index,traits";
 
-    // Session id of the driver the lean setting is on (null: full source).
+    // Session id of the driver the lean setting is on (null: full source), and the attributes it leaves out.
     private static string? _leanSession;
+    private static string _leanAttributes = LeanAttributes;
 
     public static bool IsLean(AppiumDriver driver) => _leanSession is not null && _leanSession == driver.SessionId?.ToString();
 
-    public static void Lean(AppiumDriver driver)
+    /// <summary>Leaves <paramref name="attributes"/> (default: the lean set) out of the source.</summary>
+    public static void Lean(AppiumDriver driver, string attributes = LeanAttributes)
     {
-        if (driver is IOSDriver && !IsLean(driver) && Set(driver, LeanAttributes))
+        if (driver is IOSDriver && !(IsLean(driver) && _leanAttributes == attributes) && Set(driver, attributes))
         {
             _leanSession = driver.SessionId?.ToString();
+            _leanAttributes = attributes;
         }
     }
 

@@ -109,9 +109,9 @@ public sealed class ManageShoppixAuth
             {
                 shownMfaNumber = await StepLoginAsync(page, shownMfaNumber);
             }
-            catch (PlaywrightException)
+            catch (Exception ex) when (ex is PlaywrightException or System.TimeoutException)
             {
-                // The page navigated while we looked at it; look again.
+                // The page navigated or was not ready while we looked at it; look again.
             }
 
             await Task.WhenAny(captured.Task, Task.Delay(1500));

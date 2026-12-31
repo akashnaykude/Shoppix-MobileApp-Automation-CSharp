@@ -32,6 +32,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pymupdf
+from playwright.sync_api import TimeoutError as PlaywrightTimeout
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -142,7 +143,12 @@ def value_right_of(sheet, label):
 
 
 def generate(page, r, out, fmt):
-    page.goto(EDITOR.format(urllib.parse.quote(json.dumps(r["doc"]))), wait_until="networkidle")
+    url = EDITOR.format(urllib.parse.quote(json.dumps(r["doc"])))
+    try:
+        page.goto(url, wait_until="networkidle")
+    except PlaywrightTimeout:
+        # The site sometimes keeps a request open (ASDA, 19/12/2026): the editor is usable once the page has loaded.
+        page.goto(url, wait_until="load", timeout=60000)
     # The ?data= prefill ignores "number"; type it into the "#" field.
     number = page.locator("xpath=//span[normalize-space()='#']/following-sibling::input").first
     number.fill(r["number"])

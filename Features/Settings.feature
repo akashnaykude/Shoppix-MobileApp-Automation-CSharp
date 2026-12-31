@@ -356,3 +356,82 @@ Feature: Settings screen
       Then login should be rejected as invalid credentials
       When user registers again with the deleted account email
       Then the deleted email should be registered as a new account
+
+  # A Facebook-only account (registered with Facebook) adds an email login; once that email is verified the account has two
+  # emails and chooses the one for notifications. Discovery: Docs/Settings/ContinueWithEmail_discovery.md (30/12/2026).
+  # [facebook] One new account per run with the only test Facebook account (FB_EMAIL): the Facebook email is the Android local
+  # rewards account's login email, so that account gets a + alias for the time of the test and gets it back once this account
+  # is deleted (approved by the user 30/12/2026). Runs on Android local (Facebook app logged in) and iOS BrowserStack
+  # (Facebook web login, new device code from Gmail); Android BrowserStack gets a Facebook captcha (not automatable).
+  # Never run two targets at the same time (one Facebook account). The scenarios share the account in title order; the second
+  # one deletes it. Behaviours that look wrong are recorded as OBSERVED in the log (known defects rule below).
+  @continue_with_email @facebook
+  Rule: Continue with email - A Facebook-only account adds an email login and chooses its email for notifications
+
+    @functional @validation @critical
+    Scenario: Continue with email 1 - A Facebook-only account is offered continue with email and the form refuses every invalid value
+      Given a new Facebook-only account is registered and user is on settings screen
+      Then settings should offer continue with email but no change email or change password
+      When user opens continue with email
+      Then continue with email screen should display expected UI content
+      And continue with email should not be submitted with empty fields
+      And continue with email should refuse an invalid email, a weak password and a not matching confirm password at once
+      And continue with email should refuse each password that breaks the password rules
+        | case                      | password              |
+        | shorter than 8 characters | Ab1*xyz               |
+        | no upper case             | abcd123*              |
+        | no lower case             | ABCD123*              |
+        | no number                 | Abcdefg*              |
+        | no special character      | Abcdefg1              |
+        | contains email local part | {email_local_part}A1* |
+      And continue with email password visibility toggles should show and mask the passwords
+      And continue with email should refuse a temporary email domain
+      And continue with email should refuse an email already registered to another account
+      And continue with email back should discard the typed values
+
+    @functional @critical
+    Scenario: Continue with email 2 - The email is connected and verified, chosen for notifications and logs in, then the account is deleted
+      Given the Facebook-only account is on continue with email screen
+      When user connects a new email with a special character password
+      Then the email should be connected and continue with email should not be offered again
+      When the verify email link of the new email is opened
+      Then email for notifications should list the new email selected and the Facebook email
+      When user chooses the Facebook email for notifications and cancels the confirmation
+      Then the notification email should stay unchanged
+      When user chooses the Facebook email for notifications and confirms
+      Then the Facebook email should be saved as the notification email and shown selected
+      And leaving email for notifications with back should not save another choice
+      When user chooses the new email for notifications and confirms
+      Then the new email should be saved as the notification email
+      When user logs out and logs in with Facebook
+      Then the same account should be logged in
+      When user logs out and logs in with the new email and its password
+      Then settings should offer change email with the new email and change password
+      When user deletes the account from its email login
+      Then the account should be deleted and Facebook freed for the next run
+
+  # Defect candidates seen in discovery (30/12/2026); the scenarios above log them as OBSERVED and do not fail on them.
+  @continue_with_email @known_defects @ignore
+  Rule: Continue with email known defects - waiting for the user's decision
+
+    # Android 14.0.0 (1798614205): the row says "Connect with email" while its screen says "Continue with email" (user: to be
+    # fixed soon).
+    Scenario: Continue with email known defect - Android settings row text matches its screen title
+      Given a new Facebook-only account is registered and user is on settings screen
+      Then the continue with email row should say "Continue with email"
+
+    # iOS 13.1.0: a temporary email domain gets "This account is already linked to a Shoppix account..." (Android: "Temporary
+    # email domains are not allowed"; reproduced 31/12/2026 with mailinator.com and yopmail.com); the form closes. Also iOS: a
+    # password containing the email's local part is not flagged while typing and the server connects the email with it
+    # (cwe_ios9; Android refuses it). Not defects (retest 31/12/2026): Settings rows after connect / verify update once Home is
+    # opened again (Android, iOS) or refreshed (Email for notifications after the verification).
+    Scenario: Continue with email known defect - iOS temporary email domain shows the temporary domain message
+      Given a new Facebook-only account is registered and user is on settings screen
+      When user opens continue with email
+      Then continue with email should refuse a temporary email domain with "Temporary email domains are not allowed"
+
+    # iOS 13.1.0 (runs cwe_ios9, cwe_ios11): no live error and the server connects the email with that password.
+    Scenario: Continue with email known defect - iOS refuses a password that contains the email local part
+      Given a new Facebook-only account is registered and user is on settings screen
+      When user opens continue with email
+      Then continue with email should not connect the email with a password containing its local part

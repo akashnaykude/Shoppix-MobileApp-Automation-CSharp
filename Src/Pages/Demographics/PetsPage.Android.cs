@@ -20,13 +20,21 @@ public sealed class PetsPageAndroid : PetsPage
 
     private static string ListPath(string question) => $"{QuestionPath(question)}/following-sibling::android.view.View[1]";
 
-    private static string OptionsPath(string question) => $"{ListPath(question)}//android.view.View[android.widget.TextView]";
+    // The "Select age" / "Select size" hint is a View with a TextView inside the EditText (Android 14.0.0): not an option.
+    private static string OptionsPath(string question) =>
+        $"{ListPath(question)}//android.view.View[android.widget.TextView][not(ancestor::android.widget.EditText)]";
 
-    protected override By NumberField(string question) =>
-        AppiumBy.XPath($"{QuestionPath(question)}/following-sibling::android.widget.EditText[1]");
+    // The count questions (dogs / cats) are followed by a ScrollView holding their field in Android 14.0.0 (1798445344),
+    // the follow-up number by the field itself (probe pb p05-p06); following:: is refused by UiAutomator2's XPath. Only a
+    // direct child counts: once scrolled away, the first EditText inside would be a follow-up list (run dm_abs_v14_4).
+    private static string NumberPath(string question) =>
+        $"({QuestionPath(question)}/following-sibling::*[1][self::android.widget.EditText] | " +
+        $"{QuestionPath(question)}/following-sibling::*[1]/android.widget.EditText)[1]";
+
+    protected override By NumberField(string question) => AppiumBy.XPath(NumberPath(question));
 
     protected override By Arrow(string question, bool up) =>
-        AppiumBy.XPath($"{QuestionPath(question)}/following-sibling::android.widget.EditText[1]/android.view.View[{(up ? 1 : 2)}]");
+        AppiumBy.XPath($"{NumberPath(question)}//android.view.View[contains(@content-desc,'{(up ? "_button_increment" : "_button_decrement")}')]");
 
     /// <summary>
     /// A tap on the arrow icon itself: the arrow nodes do not line up with the icons (the up node lies above the field, so
@@ -87,7 +95,9 @@ public sealed class PetsPageAndroid : PetsPage
                 .Where(b => b is { } x && x.Y1 < height * 0.84)
                 .Select(b => b!.Value.Y2).DefaultIfEmpty(0).Max();
             var key = string.Join("|", found.Select(f => f.Question));
-            if (content < height * 0.80 || (pass > 0 && key == previous))
+            // Android 14.0.0: the answers scroll in a ScrollView ending above the bottom buttons, so a list can go on below
+            // content that ends well under 80% of the height (run dm_abs_v14_2 missed the dog size questions).
+            if (content < ContentBottom() - height * 11 / 100 || (pass > 0 && key == previous))
             {
                 break;
             }
@@ -135,6 +145,13 @@ public sealed class PetsPageAndroid : PetsPage
             return true;
         }
 
+        // Android 14.0.0: the dogs / cats question stays on screen while its field scrolls away with the answers.
+        if (!roomBelow && !Present(NumberField(question)))
+        {
+            ScrollQuestionToTop();
+            return true;
+        }
+
         var top = ContentTop();
         if (roomBelow && b.Y1 > height * 0.22)
         {
@@ -178,7 +195,8 @@ public sealed class PetsPageAndroid : PetsPage
             }
 
             foreach (var option in list.Descendants()
-                         .Where(d => d.Name.LocalName == "android.view.View")
+                         .Where(d => d.Name.LocalName == "android.view.View" &&
+                                     !d.Ancestors().Any(a => a.Name.LocalName == "android.widget.EditText"))
                          .Select(d => d.Elements().FirstOrDefault(c => c.Name.LocalName == "android.widget.TextView"))
                          .Select(t => ((string?)t?.Attribute("text") ?? "").Trim())
                          .Where(t => t.Length > 0 && !options.Contains(t)))
@@ -186,15 +204,19 @@ public sealed class PetsPageAndroid : PetsPage
                 options.Add(option);
             }
 
+            // Android 14.0.0: the answers scroll inside a ScrollView below the fixed question, so the label must stay below its top.
+            var scrollTop = doc.Descendants().Where(e => e.Name.LocalName == "android.widget.ScrollView")
+                .Select(e => ParseBounds((string?)e.Attribute("bounds"))).FirstOrDefault(s => s is not null)?.Y1 ?? 0;
+            var listTop = Math.Max(ContentTop(), scrollTop + height / 100);
             if (ParseBounds((string?)list.Attribute("bounds")) is not { } b || b.Y2 < height * 0.80
-                || ParseBounds((string?)label!.Attribute("bounds")) is not { } top || top.Y1 - ContentTop() < 60)
+                || ParseBounds((string?)label!.Attribute("bounds")) is not { } top || top.Y1 - listTop < 60)
             {
                 break;
             }
 
             // The list goes on below the screen (the page could not scroll before it opened): moved up as far as its
             // question stays on screen, as the list is found by its question.
-            DragUp(top.Y1 - ContentTop());
+            DragUp(top.Y1 - listTop);
         }
 
         return options;

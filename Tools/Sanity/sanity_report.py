@@ -59,6 +59,8 @@ def read_run(run: str) -> dict:
             outcome = r.get("outcome", "")
             if outcome == "Passed":
                 status = "PASS"
+            elif "NOT APPLICABLE" in message:
+                status = "N/A"
             elif "BLOCKED" in message:
                 status = "BLOCKED"
             elif outcome == "Failed":
@@ -70,7 +72,7 @@ def read_run(run: str) -> dict:
     video = re.search(r"SANITY_VIDEO_URL: (\S+)", log)
     return {
         "steps": steps,
-        "version": version.group(1).strip() if version else "unknown (S10 did not read it)",
+        "version": version.group(1).strip() if version else "unknown (S14 did not read it)",
         "total": sum(s[1] for s in steps.values()),
         "video": video.group(1) if video else "",
     }
@@ -82,7 +84,7 @@ def read_runs(runs: str) -> dict:
     from report_names import run_finished
 
     last = runs.split("+")[-1]
-    merged = {"steps": {}, "version": "unknown (S10 did not read it)", "total": 0.0, "video": "", "run": runs.replace("+", " + "),
+    merged = {"steps": {}, "version": "unknown (S14 did not read it)", "total": 0.0, "video": "", "run": runs.replace("+", " + "),
               "finished": run_finished(ROOT / "artifacts" / "runs" / f"{last}.trx")}
     for run in runs.split("+"):
         res = read_run(run)
@@ -94,10 +96,17 @@ def read_runs(runs: str) -> dict:
     return merged
 
 
+def tally(steps: dict, titles: dict) -> tuple:
+    """(passed, applicable): steps that cannot run on the platform (N/A) are not counted."""
+    applicable = [s for s in titles if steps.get(s, ("NOT RUN",))[0] != "N/A"]
+    return sum(1 for s in applicable if steps.get(s, ("NOT RUN",))[0] == "PASS"), len(applicable)
+
+
 def area_status(statuses: list) -> str:
+    statuses = [s for s in statuses if s != "N/A"] or statuses
     if not statuses:
         return "NOT RUN"
-    for status in ("FAIL", "BLOCKED", "NOT RUN"):
+    for status in ("FAIL", "BLOCKED", "NOT RUN", "N/A"):
         if status in statuses:
             return status
     return "PASS"
@@ -119,11 +128,11 @@ def main() -> None:
     out.append("|---|---|---|---|---|---|---|")
     for platform, res in results.items():
         steps = res["steps"]
-        passed = sum(1 for s in steps.values() if s[0] == "PASS")
+        passed, applicable = tally(steps, titles)
         budget = coverage["budgetMinutes"].get(platform)
         minutes = res["total"] / 60
         over = f" (over budget by {minutes - budget:.1f})" if budget and minutes > budget else ""
-        out.append(f"| {LABELS.get(platform, platform)} | {res['version']} | {passed}/{len(titles)} steps passed | "
+        out.append(f"| {LABELS.get(platform, platform)} | {res['version']} | {passed}/{applicable} steps passed | "
                    f"{minutes:.1f} min{over} | {budget or '-'} min | {runs[platform]} | "
                    f"{f'[BrowserStack video]({res['video']})' if res['video'] else 'per scenario in the Allure report'} |")
 
@@ -169,8 +178,8 @@ def main() -> None:
 
 # ---------- Shareable report: HTML with screenshots, PDF (Teams previews it), Teams message, Reports folder ----------
 
-COLORS = {"PASS": "#1e8e3e", "FAIL": "#d93025", "BLOCKED": "#e37400", "NOT RUN": "#80868b"}
-EMOJI = {"PASS": "\u2705", "FAIL": "\u274c", "BLOCKED": "\u26a0\ufe0f", "NOT RUN": "\u23ed\ufe0f"}
+COLORS = {"PASS": "#1e8e3e", "FAIL": "#d93025", "BLOCKED": "#e37400", "NOT RUN": "#80868b", "N/A": "#5f6368"}
+EMOJI = {"PASS": "\u2705", "FAIL": "\u274c", "BLOCKED": "\u26a0\ufe0f", "NOT RUN": "\u23ed\ufe0f", "N/A": "\u2796"}
 EDGE = Path(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe")
 
 
@@ -234,12 +243,12 @@ def build_html(results: dict, titles: dict, coverage: dict) -> str:
          f"<h1>Shoppix app sanity report</h1><div class='muted'>Run finished {max(r['finished'] for r in results.values()):%d-%b-%Y %H:%M} - stage environment - report made {datetime.now():%d-%b-%Y %H:%M}</div><br>"]
     for platform, res in results.items():
         steps = res["steps"]
-        passed = sum(1 for s in steps.values() if s[0] == "PASS")
-        overall = "PASS" if passed == len(titles) else "FAIL"
+        passed, applicable = tally(steps, titles)
+        overall = "PASS" if passed == applicable else "FAIL"
         budget = coverage["budgetMinutes"].get(platform)
         video = f"<br><a href='{res['video']}'>BrowserStack video of the run</a>" if res["video"] else ""
         h.append(f"<div class='card'><b>{LABELS.get(platform, platform)}</b><br><span class='muted'>{esc(res['version'])}</span><br>"
-                 f"<span class='big' style='color:{COLORS[overall]}'>{passed}/{len(titles)}</span> steps passed<br>"
+                 f"<span class='big' style='color:{COLORS[overall]}'>{passed}/{applicable}</span> steps passed<br>"
                  f"Test time {res['total'] / 60:.1f} min (budget {budget} min){video}"
                  f"<br><span class='muted'>Run {esc(res['run'])}, finished {res['finished']:%d-%b-%Y %H:%M}</span></div>")
 
@@ -288,14 +297,14 @@ def teams_message(results: dict, titles: dict, coverage: dict) -> str:
     lines = [f"Shoppix sanity - {datetime.now():%d %b %Y %H:%M} (stage)"]
     for platform, res in results.items():
         steps = res["steps"]
-        passed = sum(1 for s in steps.values() if s[0] == "PASS")
-        lines.append(f"{EMOJI['PASS' if passed == len(titles) else 'FAIL']} {LABELS.get(platform, platform)} - {res['version']}: "
-                     f"{passed}/{len(titles)} passed in {res['total'] / 60:.1f} min")
+        passed, applicable = tally(steps, titles)
+        lines.append(f"{EMOJI['PASS' if passed == applicable else 'FAIL']} {LABELS.get(platform, platform)} - {res['version']}: "
+                     f"{passed}/{applicable} passed in {res['total'] / 60:.1f} min")
         for step, (status, _, message) in sorted(steps.items()):
             if status != "PASS":
                 lines.append(f"    {EMOJI[status]} {step} {titles.get(step, '').split(' - ')[0]}: {status} - {message[:150]}")
     failing = [a["area"] for a in coverage["areas"]
-               if any(area_status([r["steps"][s][0] for s in a["steps"] if s in r["steps"]]) != "PASS" for r in results.values())]
+               if any(area_status([r["steps"][s][0] for s in a["steps"] if s in r["steps"]]) not in ("PASS", "N/A") for r in results.values())]
     lines.append(f"Areas checked: {len(coverage['areas'])}, not OK: {', '.join(failing) if failing else 'none'}")
     lines.append("Not in sanity: " + ", ".join(coverage["notAutomatedYet"]) + " (not automated yet)")
     lines.append("Details: attached PDF (screenshots) and Allure HTML (steps and videos).")

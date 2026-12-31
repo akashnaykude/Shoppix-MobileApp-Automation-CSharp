@@ -95,11 +95,15 @@ Feature categories available for `--filter "TestCategory=..."`:
 
 ## Sanity suite (quick app status after a new build)
 
-`Features\Sanity\Sanity.feature` checks every main area in one flow (12 steps, S01-S12): one new account is registered
-through the waiting list with the referral code SHOPTEST, goes through Home, Rewards (introduction, Tokens history,
-welcome scratchcard), My Profile, Settings (Facebook / Apple options, Change email), Forgot password, Change password,
-Deactivate / Reactivate and is deleted; then the rewards account logs in once for My Profile, the menu (app version,
-How-To, Terms, Privacy) and a redeem, signs out and submits the waiting list. One registration and two logins in total.
+`Features\Sanity\Sanity.feature` checks every main area in one flow (19 steps, S01-S19), at least one positive flow of
+every automated feature: one new account is registered through the waiting list with the referral code SHOPTEST, goes
+through Home (every part and its links), Rewards (introduction, Tokens history, welcome scratchcard), Weekly challenge,
+a gallery receipt upload to History, a survey (Android; N/A on iOS), its notifications, all five My Profile sections,
+Settings (Facebook / Apple options, Change email), Forgot password, Change password, Deactivate / Reactivate and is
+deleted; then the rewards account logs in once for the menu (app version, How-To, Terms, Privacy) and a redeem, the
+passive account opens the passive landing, the online account checks the Online tab and connects / disconnects Marks &
+Spencer (Nulink), signs out and submits the waiting list. The survey and the notifications are sent in the background
+while other screens are checked.
 
 - Run: `.\Tools\Sanity\run_sanity.ps1` (Android local), `-Platform ios` (iOS BrowserStack), `-Platform both` (both in
   parallel), `-Platform android_bs` (optional, only on request: not after an Android local run).
@@ -114,9 +118,10 @@ How-To, Terms, Privacy) and a redeem, signs out and submits the waiting list. On
 - Evidence: every sanity scenario (passed or failed) attaches its last screen to Allure; Android local also attaches a
   video per scenario (`SANITY_VIDEO=0` turns it off); BrowserStack attaches the link to its session video with the time
   each scenario starts in it (`Src\Support\ScenarioEvidence.cs`).
-- Re-run only some steps after a fix: `-Filter 'TestCategory=sanity_new_user'` (S01-S08) or `sanity_existing_user`
-  (S09-S12), then merge with the earlier run: `python Tools\Sanity\sanity_report.py <name> ios=<run1>+<run2>`.
-- When S01 cannot create the account, S02-S08 are reported BLOCKED (skipped with the reason), not failed.
+- Re-run only some steps after a fix: `-Filter 'TestCategory=sanity_new_user'` (S01-S13), `sanity_existing_user`
+  (S14-S15) or `sanity_connected_user` (S16-S19), then merge with the earlier run: `python Tools\Sanity\sanity_report.py <name> ios=<run1>+<run2>`.
+- When S01 cannot create the account, S02-S13 are reported BLOCKED (skipped with the reason), not failed. A step that
+  cannot run on a platform (Surveys on iOS) is reported N/A and not counted; the Weekly challenge runs on the new account in S05 when it has one, else on the challenge account in S17 (the other one is N/A).
 - `Features\Sanity\coverage.json`: which step checks which area, the time budgets, and the areas checked only by the
   full regression or not automated yet. A new app feature goes there first, so the report shows it as not checked
   until it gets a sanity step.
@@ -218,6 +223,22 @@ Output: `C:\Users\<you>\source\Receipts\<today yyyy-MM-dd>\<number>.pdf` or `.jp
 repo; `--out` changes the root) and one JSON line per receipt (number, date, total, items, path). Each run deletes day
 folders older than 6 days (only `yyyy-MM-dd` folders under that root).
 Needs `pip install playwright pymupdf` and `python -m playwright install chromium`.
+
+## Approve paper receipts (stage)
+
+`Tools/Receipts/approve_receipt.py` approves paper receipts without a transcriber: it snaps a receipt with the app on
+the local Android device (`Tools/Receipts/snap_receipt.py`, no test checks), reads its Id from the stage Receipt DB and
+sends a transcription result (`Data/Receipts/transcription_template.json`, unique date/time and total, a UK store) to
+the Service Bus queue `transcriptionoutput`, then waits for APPROVED.
+
+```powershell
+python Tools/Receipts/approve_receipt.py --snap 1                           # snap + approve 1 (upload account, ~30 s; +13 s per extra receipt)
+python Tools/Receipts/approve_receipt.py --email <email> --all              # approve every pending paper receipt
+python Tools/Receipts/approve_receipt.py --receipt-id <id> --shop Tesco --total 12.34 --days-ago 0
+```
+
+Needs `az login --tenant 957d766b-8558-4771-b48f-a6c9e96a639f` (wp.numerator.com, MFA), office network/VPN and
+`pip install azure-servicebus pyodbc Appium-Python-Client`.
 
 ## Settings feature
 
@@ -341,6 +362,97 @@ the loaded rows below the screen in the tree, with their read / unread icon).
 - Push cannot be checked on BrowserStack iOS (re-signed build, no APNs): the push scenario is `@ignore @push`.
 - `known_defects`: one `@ignore` scenario per open app defect; remove `@ignore` once the fix ships and run it on every target.
 - Run, e.g. `.\Tools\BrowserStack\run_bs.ps1 -Filter 'TestCategory=notifications' -Name nt_ios1 [-App bs://...]`.
+
+## Receipts feature (History tab + Receipt tab)
+
+Discovery: `Docs/Receipts/discovery_android.md` (Android local) and `Docs/Receipts/discovery_ios.md` (iOS BrowserStack,
+platform differences). Features in `Features/Receipts/`:
+
+- `ReceiptHistory.feature` (`@receipt_history`): History screen, its links and complete rows; status chips (multi-select);
+  search; date filter (ranges, combined with a chip and search, kept after a receipt, reset by leaving the tab); receipt
+  details (approved: token summary, image, Challenge reasons without submitting; pending; rejected + Snap again); empty
+  history and its "Submit a receipt" sheet.
+- `ReceiptUpload.feature` (`@receipt_upload`): scanner (modes, tips, flash, info, gallery cancel, portrait); camera photos
+  (3 max, Retake, back dialog); camera upload and gallery upload through "Don't forget!", "Nearly done", the trip survey
+  and Thanks, with the new pending receipt in History (Pending chip + Last 24 hours, counted before and after); tilt
+  error (device not flat: runs on the BrowserStack iPhone); camera permission (Android local, adb); Online forward
+  address + Copy; email forward to History (`@ats`: only Monday-Friday 9:00-21:00 IST, else skipped).
+- Steps `Steps/Receipts/ReceiptsSteps*.cs` (scoped to `@receipts`), page `Src/Pages/Receipts/ReceiptsPage.cs` +
+  `.Android.cs` / `.Ios.cs`. One page source per read; Android reads without the UiAutomator2 idle wait
+  (`waitForIdleTimeout` 0 during the Receipts features), iOS with a lean source. Android chip selection is read from the
+  chip colour (one screenshot); iOS from the chip height.
+- Accounts: `artifacts/state/receipts_accounts.<RUN_PROFILE>.json` (gitignored) `{"History": {...}, "Upload": {...},
+  "Empty": {...}}`: History and Upload = the old account akash.naykude@wp.numerator.com (akash002@test.com stays fresh);
+  Empty = never submitted a receipt (when it has one, a new account is registered with SHOPTEST and stored).
+- Receipt files: `Src/Support/ReceiptFiles.cs` takes an unused JPG of today from `<repo parent>\Receipts\<yyyy-MM-dd>`
+  (`artifacts/state/receipts_used.json`), generates one with `make_receipt.py` when none is left, and `adb push`es it.
+  BrowserStack: `run_bs.ps1` runs `Tools/Receipts/bs_media.py`, which makes 2 new receipt JPGs and uploads them: one to
+  the gallery / camera roll (`uploadMedia`), one for camera image injection (the scanner photographs it).
+- Email forward (active submission): `python Tools/Receipts/send_receipt_email.py --to <account address> --file
+  <receipt>.pdf` (sends from `GMAIL_ADDRESS`; any sender address works on stage).
+- Run: `.\Tools\Local\run_local.ps1 -Category receipts -Name rc_and1` / `.\Tools\BrowserStack\run_bs.ps1 -Filter
+  'TestCategory=receipts' -Name rc_ios1 [-Platform android]` (2 passes: the empty account last).
+
+## Home and Weekly challenge features
+
+Discovery: `Docs/Home/discovery.md`, `Docs/WeeklyChallenge/discovery.md` (all three targets, 20/12/2026).
+
+- `Features/Home/Home.feature` (`@home`): Home from top to bottom (header, Weekly challenge card, token card, scratchcard
+  button, passive banner, banner slides, info cards incl. "Receipt approved!", tabs); every part's link and back; pull to
+  refresh after tokens given through Manage Shoppix; a new account (registered with SHOPTEST): tutorial Skip, its Home,
+  deleted at the end.
+- `Features/WeeklyChallenge/WeeklyChallenge.feature` (`@weekly_challenge`): guide (platform-specific first open, info
+  icon); week header (day, Monday-Sunday, days left); the 4 cards' states and the Home card message; forward address (copy,
+  email); paper receipt sent from "Snap receipt" (camera locally, gallery on BrowserStack) and approved with
+  `Tools/Receipts/approve_receipt.py` (`Src/Support/ReceiptApproval.cs`), scratched, claimed, Home balance; a second
+  receipt unlocks nothing; earlier weeks' cards ("Don't miss your scratchcard!"); email receipt (ATS hours only); known
+  defects (`@ignore`). A strict first-paper-receipt scenario using a disposable new account is also `@ignore` until its
+  first targeted device verification, including account deletion. An already-unlocked account does not prove that flow.
+- Steps `Steps/Challenge/HomeChallengeSteps*.cs` (scoped to `@home` and `@weekly_challenge`), page
+  `Src/Pages/Challenge/ChallengePage.cs` + `.Android.cs` / `.Ios.cs` (one page source per read with the Receipts reader).
+- Account: `artifacts/state/challenge_accounts.<RUN_PROFILE>.json` (gitignored) `{"Challenge": {"Email", "Password"}}`:
+  an account with Weekly challenge available. The guide scenario also logs in the rewards Empty account.
+- Run: `.\Tools\Local\run_local.ps1 -Filter 'TestCategory=home|TestCategory=weekly_challenge' -Name hc_and1` /
+  `.\Tools\BrowserStack\run_bs.ps1 -Filter 'TestCategory=home|TestCategory=weekly_challenge' -Name hc_ios1 [-Platform android]`
+  (BrowserStack runs get a new gallery receipt image from `Tools/Receipts/bs_media.py`).
+
+## Passive feature (inbox connection)
+
+Discovery: `Docs/Passive/discovery.md` (all three targets, 20/12/2026; Android BrowserStack (S23, Pixel 8) shows no passive banner after the first login on a new install; the tests relaunch the app once and it shows).
+
+- `Features/Passive/Passive.feature` (`@passive`, scenarios numbered for their run order): landing + tutorial (Info);
+  receipts (this run's mails from the whitelisted sender: scan, deselect, decline with confirm, submit, stage DB scan log);
+  approval (ATS hours only: History with the passive icon, +30, Tokens history, one "Receipt Approved" transaction);
+  Gmail (2-Step and app password screens, Google pages, every refused input, connect, Gmail limit); Yahoo (screens, connect,
+  3-account limit); disconnect / reconnect, then the test inboxes are removed (stage DB); Outlook (Microsoft sign-in opens
+  and closing it connects nothing); known defects (`@ignore`).
+- Steps `Steps/Passive/PassiveSteps*.cs`, page `Src/Pages/Passive/PassivePage.cs` + `.Android.cs` / `.Ios.cs`, data
+  `Src/Support/PassiveAccounts.cs` (`artifacts/state/passive_accounts.<RUN_PROFILE>.json`, gitignored).
+- Tools: `Tools/Passive/send_passive_email.ps1` (mail from akash.naykude@wp.numerator.com through Outlook desktop),
+  `Tools/Passive/passive_tool.py` (stage DB reads, inbox cleanup, IMAP check), `Tools/Defects/passive_defects.py`.
+- Run: `.\Tools\Local\run_local.ps1 -Filter 'TestCategory=passive' -Name pv_and1` /
+  `.\Tools\BrowserStack\run_bs.ps1 -Filter 'TestCategory=passive' -Name pv_ios1` (needs `az login`, office network/VPN).
+
+## Online tab and Nulink (retailer linking)
+
+Discovery: `Docs/Online/discovery.md` (all three targets, 21/12/2026). Top half of the Online tab = email forward (active
+submission), bottom half "Link your account" = Nulink: stores invited to the account (stage `UserInvitations`) connect
+with the store login; Nulink then sends the purchases (receipts in History) and the first connection gives the signup bonus.
+
+- `Features/Online/Online.feature` (`@online`, scenarios numbered for their run order): connect form (sheet texts,
+  Connect disabled while a field is empty, eye, close, details that do not exist go in progress); tab (iOS intro, forward
+  address + Copy, +25/+5, Learn more, both Info tabs, invited stores by connection state, Link Learn more); store pages
+  (Amazon / Walmart consent, bonuses = stage DB, Information, Terms, Privacy); failed connection ("connection not
+  established" notification, store page, list); connect with the M&S login (in progress -> connected, notification,
+  connected page, list, one signup bonus only, a Nulink receipt in History = stage DB); disconnect (confirm, Cancel,
+  Disconnect, list); known defects (`@ignore`).
+- Steps `Steps/Online/OnlineSteps*.cs`, page `Src/Pages/Online/OnlinePage.cs` + `.Android.cs` / `.Ios.cs`, data
+  `Src/Support/OnlineAccounts.cs` (`artifacts/state/online_accounts.json`, gitignored: the M&S login is not ours, connect
+  and disconnect only).
+- Tools: `Tools/Online/nulink_tool.py` (read-only stage DB: stores, invitations, connections, linking bonus, Nulink
+  purchases), `Tools/Defects/online_defects.py`.
+- Run (one target at a time: one M&S connection per account): `.\Tools\Local\run_local.ps1 -Filter 'TestCategory=online' -Name ol_and1` /
+  `.\Tools\BrowserStack\run_bs.ps1 -Filter 'TestCategory=online' -Name ol_ios1` (needs `az login`, office network/VPN).
 
 ## Platform-specific checks (Android back)
 

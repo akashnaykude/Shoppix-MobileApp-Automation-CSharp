@@ -53,7 +53,7 @@ public sealed class ScenarioEvidence
     public void StartEvidence(ScenarioContext scenario)
     {
         _startInSession = DateTime.UtcNow - Hooks.SessionStartedUtc;
-        if (!RecordVideo(scenario) || TestHost.Driver is not AndroidDriver android)
+        if (!RecordVideo(scenario) || TestHost.Driver is not AndroidDriver android || s_recordingBroken)
         {
             return;
         }
@@ -67,9 +67,14 @@ public sealed class ScenarioEvidence
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Screen recording could not start: {ex.Message.Split('\n')[0]}");
+            // A device that refuses screenrecord (Realme 7342ffa0 / ColorOS: "Permission denied" until Developer options >
+            // "Disable permission monitoring" is on) refuses it every time: not tried again in this run (5.5 s the first try).
+            s_recordingBroken = ex.Message.Contains("does not exist after", StringComparison.Ordinal);
+            Console.WriteLine($"Screen recording could not start (no videos in this run): {ex.Message.Split('\n')[0]}");
         }
     }
+
+    private static bool s_recordingBroken;
 
     [AfterScenario(Order = 1)]
     public void AttachEvidence(ScenarioContext scenario)

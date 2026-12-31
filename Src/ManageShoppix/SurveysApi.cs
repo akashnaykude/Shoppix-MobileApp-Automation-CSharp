@@ -73,7 +73,7 @@ public sealed class SurveysApi
 
         log($"Validated {qb}: \"{info.SurveyTitle}\".");
 
-        var expiry = options.Expiry ?? DateTime.Now.AddDays(3);
+        var expiry = options.Expiry ?? DateTime.UtcNow.AddDays(3);
         var existingIds = (await ListAsync()).Select(s => s.Id).ToHashSet();
         await CreateAsync(new NewSurvey(
             AllowNotification: true,
@@ -90,7 +90,7 @@ public sealed class SurveysApi
 
         var survey = await WaitForAsync(qb, s => !existingIds.Contains(s.Id), "the new survey to appear",
             TimeSpan.FromSeconds(30));
-        log($"Added {qb} (\"{survey.SurveyInAppName}\", {survey.Token}, expiry {survey.SurveyExpiryDateTime:yyyy-MM-dd HH:mm}).");
+        log($"Added {qb} (\"{survey.SurveyInAppName}\", {survey.Token}, expiry {survey.SurveyExpiryDateTime:yyyy-MM-dd HH:mm} UTC).");
 
         await RefreshUsersAsync(survey.Id);
         log("Refresh users started; waiting for the user list...");
@@ -120,7 +120,7 @@ public sealed class SurveysApi
                 return match;
             }
 
-            await Task.Delay(TimeSpan.FromSeconds(3));
+            await Task.Delay(TimeSpan.FromSeconds(1));
         }
 
         throw new TimeoutException($"Timed out after {timeout.TotalSeconds:0} s waiting for {what} of survey {qb} " +

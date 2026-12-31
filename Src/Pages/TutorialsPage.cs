@@ -94,8 +94,13 @@ public abstract class TutorialsPage : BasePage
         }
 
         ScrollListToTop();
-        return Guides.Where(g => !seen.Contains(g)).ToList();
+        // "Passive" is listed only for accounts with passive switched on (Statsig): akashtesting@test.com lists it, the
+        // rewards account does not (14.0.0 (1798455111), run sanity_v14_1229 and probe r14).
+        Console.WriteLine($"How-To Passive guide: {(seen.Contains(PassiveGuide) ? "listed" : "not listed (passive is off for this account)")}");
+        return Guides.Where(g => g != PassiveGuide && !seen.Contains(g)).ToList();
     }
+
+    public const string PassiveGuide = "Passive";
 
     public void OpenGuide(string guide)
     {

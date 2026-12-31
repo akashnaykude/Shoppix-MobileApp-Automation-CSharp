@@ -94,11 +94,12 @@ Feature: My Profile - Household
       Given user is logged in with the profile account and on Household question 4
       Then the info button should explain why the details are asked and OK should close it
       And an adult without a name, gender, birth year or birth month should keep Next disabled
-      And an adult's gender should offer "Male", "Female", "Non binary" and "Prefer not to say"
+      And an adult's gender should offer "Male", "Female", "Non Binary" and "Prefer not to say"
       And an adult's birth year and month should give these results
         | Answer                    | Android result                                | iOS result    |
         | year: turns 16 this year  | accepted                                      | accepted      |
         | year: turns 15 this year  | Adult age must be 16 years of age or older.   | Next disabled |
+        | year: 1900                | accepted                                      | accepted      |
         | year: next year           | Enter a valid year (1900-<this year>)         | Next disabled |
         | year: 19                  | Enter a valid year (1900-<this year>)         | Next disabled |
         | month: 0                  | Enter 1-12                                    | Next disabled |
@@ -199,8 +200,7 @@ Feature: My Profile - Household
       Given user is logged in with the profile account and another adult is the main shopper
       When user removes that adult from Household
       Then the main shopper question should pick the user as main shopper and show one more question
-      # iOS shows the removed adult's ethnicity: see the known defects below.
-      And the ethnicity question should be empty on Android and must be answered to save Household
+      And the ethnicity question should be empty and must be answered to save Household
 
   @household_single
   Rule: Household single person - Living alone or not sharing ends the survey at once
@@ -241,17 +241,6 @@ Feature: My Profile - Household
   @known_defects
   Rule: Known defects - Pending app fixes
 
-    # Your details refuses dates of birth more than 100 years ago; Household accepts any adult birth year from 1900.
-    @ignore @negative @validation
-    Scenario: Known defects - An adult's birth year follows the same 100-year limit as Your details
-      Given user is logged in with the profile account and on Household question 4
-      Then an adult's birth year 1900 should be refused
-
-    @ignore @negative @validation
-    Scenario: Known defects - A person's name refuses digits, symbols and names longer than 50 letters
-      Given user is logged in with the profile account and on Household question 4
-      Then a person's name should refuse "@@", "D4d" and 51 letters
-
     # iOS (run dm_ios_hh1, 12/12/2026): after saving "I live alone" (or not sharing) and picking "Share household with a
     # partner or family members" again, the household size shows 1 and question 3 shows 1 adult and 0 children; Android
     # shows them empty.
@@ -263,14 +252,6 @@ Feature: My Profile - Household
       Then "Household completed" should be shown
       When user picks "Share household with a partner or family members" again
       Then household size, age groups, people and children should all be empty
-
-    # iOS (run dm_ios_hh1, 12/12/2026): when the main shopper is removed and the user becomes the main shopper, the
-    # ethnicity question shows the removed adult's ethnicity ("Chinese") with Done enabled; Android shows it empty.
-    @ignore @functional @ios
-    Scenario: Known defects - iOS asks the new main shopper's ethnicity empty after the main shopper is removed
-      Given user is logged in with the profile account and another adult is the main shopper
-      When user removes that adult from Household
-      Then the ethnicity question should be empty and must be answered to save Household
 
     # iOS (run dm_ios_hh2, 12/12/2026): once as many children are marked as the household lost, the other child cards show
     # no delete button, so the mark cannot be moved to another child without unmarking first; Android moves it.

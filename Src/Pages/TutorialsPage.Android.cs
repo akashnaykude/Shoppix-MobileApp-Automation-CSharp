@@ -17,7 +17,9 @@ public sealed class TutorialsPageAndroid : TutorialsPage
     {
     }
 
-    protected override By BackButton => AppiumBy.AndroidUIAutomator("new UiSelector().className(\"android.widget.ImageView\").description(\"Back\")");
+    // 14.0.0 (1798455111) names it by test id (tutorials_button_back, tutorial_step_list_button_back); "Back" before.
+    protected override By BackButton => AppiumBy.AndroidUIAutomator(
+        "new UiSelector().className(\"android.widget.ImageView\").descriptionMatches(\"Back|.*_button_back\")");
 
     protected override bool IsCameraFlow(string source, List<string> texts) =>
         (source.Contains("permissioncontroller") && texts.Any(t => t.Contains("take pictures"))) || CameraPreview.IsMatch(source);

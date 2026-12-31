@@ -3,9 +3,16 @@ using NUnit.Framework;
 using Reqnroll;
 using Shoppix.MobileApp.Automation.ManageShoppix;
 using Shoppix.MobileApp.Automation.Pages;
+using Shoppix.MobileApp.Automation.Pages.Challenge;
 using Shoppix.MobileApp.Automation.Pages.Rewards;
+using Shoppix.MobileApp.Automation.Steps.Challenge;
 using Shoppix.MobileApp.Automation.Steps.Demographics;
+using Shoppix.MobileApp.Automation.Steps.Notifications;
+using Shoppix.MobileApp.Automation.Steps.Online;
+using Shoppix.MobileApp.Automation.Steps.Passive;
+using Shoppix.MobileApp.Automation.Steps.Receipts;
 using Shoppix.MobileApp.Automation.Steps.Rewards;
+using Shoppix.MobileApp.Automation.Steps.Surveys;
 using Shoppix.MobileApp.Automation.Support;
 using static Shoppix.MobileApp.Automation.Support.StepHelpers;
 
@@ -13,8 +20,10 @@ namespace Shoppix.MobileApp.Automation.Steps;
 
 /// <summary>
 /// Sanity (Features/Sanity/Sanity.feature): one flow through every main area. The checks of each area are the regression
-/// step methods (Settings, Rewards, Menu, My Profile steps are injected and called directly, their hooks stay out of scope);
-/// this class adds the flow: the accounts carried from scenario to scenario, BLOCKED reporting and the background token top-up.
+/// step methods (Settings, Rewards, Menu, My Profile, Home / Weekly challenge, Receipts, Surveys, Notifications, Passive and
+/// Online steps are injected and called directly, their hooks stay out of scope); this class adds the flow: the accounts
+/// carried from scenario to scenario, BLOCKED / N/A reporting and the slow server work run in the background (token
+/// top-up, survey assignment, notifications).
 /// </summary>
 [Binding]
 [Scope(Tag = "sanity")]
@@ -23,13 +32,33 @@ public sealed class SanitySteps
     private const string WaitlistPostcode = "SW1A 1AA";
     private const int RedeemCost = 3200;
 
+    // The link notifications S05 sends to the sanity account and S08 opens (the S08 table lists the same links).
+    private static readonly (string Link, string Opens, string Back)[] NotificationLinks =
+    {
+        ("my_vouchers", "Vouchers", "Notifications"),
+        ("see_vouchers", "Store", "Notifications"),
+    };
+
+    // The survey S05 assigns to the sanity account (Android: iOS has no Surveys build yet) and S07 takes. Its own Tivian
+    // survey 5498 (user, 29/12/2026): the Surveys feature assigns 5465 and every assignment wipes the earlier participants.
+    private static readonly SurveyValues Survey = new(Tokens: 25, Minutes: 1, DurationDays: 4, DurationHours: 0, Name: "Shoppix sanity survey");
+    private const int SurveyQb = 5498;
+
     // Carried between scenarios (Reqnroll creates the step classes per scenario).
     private static FreshAccount? _account;
     private static bool _accountDeleted;
     private static string _blockedReason = "S01 did not run";
     private static int? _balanceAfterScratch;
     private static Task<string>? _tokenTopUp;
+    private static Task<string>? _surveyAssign;
+    private static Task<string>? _notificationSend;
+    private static string _notificationRun = "";
+    private static bool _surveyTaken;
+    private static FileStream? _onlineLock;
+    private static bool _msConnectStarted;
     private static string _referralEmail = "";
+    // S04/S05: the new account shows the Weekly challenge (null: not seen yet); false makes S05 N/A and S17 run.
+    private static bool? _challengeOnNewAccount;
 
     private readonly ScenarioContext _context;
     private readonly SoftChecks _checks;
@@ -37,9 +66,17 @@ public sealed class SanitySteps
     private readonly RewardsSteps _rewards;
     private readonly DemographicsSteps _profile;
     private readonly MenuSteps _menu;
+    private readonly HomeChallengeSteps _home;
+    private readonly ReceiptsSteps _receipts;
+    private readonly SurveysSteps _surveys;
+    private readonly NotificationsSteps _notifications;
+    private readonly PassiveSteps _passive;
+    private readonly OnlineSteps _online;
+    private int? _bellBefore;
 
     public SanitySteps(ScenarioContext context, SoftChecks checks, SettingsSteps settings, RewardsSteps rewards,
-        DemographicsSteps profile, MenuSteps menu)
+        DemographicsSteps profile, MenuSteps menu, HomeChallengeSteps home, ReceiptsSteps receipts, SurveysSteps surveys,
+        NotificationsSteps notifications, PassiveSteps passive, OnlineSteps online)
     {
         _context = context;
         _checks = checks;
@@ -47,7 +84,15 @@ public sealed class SanitySteps
         _rewards = rewards;
         _profile = profile;
         _menu = menu;
+        _home = home;
+        _receipts = receipts;
+        _surveys = surveys;
+        _notifications = notifications;
+        _passive = passive;
+        _online = online;
     }
+
+    private static bool Ios => TestHost.Platform == MobilePlatform.Ios;
 
     private static WelcomePage Welcome => PageFactory.Welcome();
 
@@ -69,7 +114,7 @@ public sealed class SanitySteps
 
     private static string Evidence(string name) => R.SaveEvidence("sanity_" + name);
 
-    /// <summary>The sanity account for S02-S08; without it those scenarios are BLOCKED (skipped with the reason).</summary>
+    /// <summary>The sanity account for S02-S13; without it those scenarios are BLOCKED (skipped with the reason).</summary>
     private FreshAccount RequireAccount()
     {
         if (_account is null || _accountDeleted)
@@ -84,10 +129,201 @@ public sealed class SanitySteps
 
     private static (string Email, string Password) RewardsAccount => RewardsAccounts.Load(RewardsAccountKind.Rewards);
 
+    /// <summary>The sanity account on Home (logged in again when another account or screen is shown).</summary>
+    private FreshAccount AccountOnHome()
+    {
+        var account = RequireAccount();
+        AccountFlows.EnsureLoggedInAs(account.Email, account.Password);
+        return account;
+    }
+
+    // ---------- Background work, fast reads, the Online lock ----------
+
+    /// <summary>
+    /// Reads without the Android idle wait (like the Home / Receipts / Surveys / Notifications / Passive / Online regression
+    /// hooks; their steps wait for their own conditions). Put back after the scenario for the other areas.
+    /// </summary>
+    private static void StartFastReads(bool survey = false)
+    {
+        if (survey)
+        {
+            // Also includes invisible elements on BrowserStack Android: the S23 hides the Tivian WebView otherwise (run
+            // sanity_v14_1229bs: "Begin did not open the survey" with the survey on screen).
+            PageFactory.Surveys().StartSession();
+            _surveyReads = true;
+        }
+        else
+        {
+            PageFactory.Receipts().StartSession();
+        }
+
+        _fastReads = true;
+    }
+
+    private static bool _fastReads;
+    private static bool _surveyReads;
+
+    private static void EndFastReads()
+    {
+        if (!_fastReads)
+        {
+            return;
+        }
+
+        _fastReads = false;
+        var survey = _surveyReads;
+        _surveyReads = false;
+        try
+        {
+            if (TestHost.Driver is not null)
+            {
+                if (survey)
+                {
+                    PageFactory.Surveys().EndSession();
+                }
+                else
+                {
+                    PageFactory.Receipts().EndSession();
+                }
+            }
+        }
+        catch (Exception)
+        {
+            // no session
+        }
+    }
+
+    /// <summary>
+    /// S07's survey (Manage Shoppix + Tivian <see cref="SurveyQb"/>, ~15-20 s; Android only) and S08's link notifications
+    /// for the sanity account, started while S05 and S06 walk the app.
+    /// </summary>
+    private static void StartSurveyAndNotifications(string email)
+    {
+        if (_notificationSend is null)
+        {
+            _notificationRun = DateTime.Now.ToString("ddHHmmss");
+            var (heading, message) = NotificationsSteps.LinkTemplates(_notificationRun);
+            _notificationSend = Task.Run(async () =>
+            {
+                try
+                {
+                    var results = await BulkLoadApi.SendNotificationsAsync(new[] { email }, heading, message, NotificationLinks.Select(l => l.Link));
+                    return results.All(r => r.SuccessfulUserCount == 1) ? "sent" : $"failed ({results.Count(r => r.SuccessfulUserCount != 1)} not sent)";
+                }
+                catch (Exception ex)
+                {
+                    return $"failed: {ex.Message.Split('\n')[0]}";
+                }
+            });
+        }
+
+        if (!Ios && _surveyAssign is null)
+        {
+            _surveyAssign = Task.Run(async () =>
+            {
+                try
+                {
+                    var assignment = await SurveyAssigner.AssignAsync(new[] { email }, 1, Survey, qb: SurveyQb);
+                    return $"assigned in {assignment.Elapsed.TotalSeconds:0} s";
+                }
+                catch (Exception ex)
+                {
+                    return $"failed: {ex.Message.Split('\n')[0]}";
+                }
+            });
+        }
+    }
+
+    /// <summary>
+    /// One Marks &amp; Spencer connection per account: a lock file makes a parallel sanity run (Android local + iOS) wait
+    /// until the other one disconnected again (up to 8 min, with keep-alive commands for BrowserStack).
+    /// </summary>
+    private static void AcquireOnlineLock()
+    {
+        if (_onlineLock is not null)
+        {
+            return;
+        }
+
+        var path = Path.Combine(ManageShoppixSettings.FindRepoRoot(AppContext.BaseDirectory), "artifacts", "state", "sanity_online_ms.lock");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var sw = Stopwatch.StartNew();
+        while (true)
+        {
+            try
+            {
+                _onlineLock = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+                if (sw.Elapsed.TotalSeconds > 1)
+                {
+                    Console.WriteLine($"Online lock taken after {sw.Elapsed.TotalSeconds:0} s (another sanity run had Marks & Spencer)");
+                }
+
+                return;
+            }
+            catch (IOException)
+            {
+                if (sw.Elapsed.TotalMinutes > 8)
+                {
+                    Assert.Fail("Another sanity run kept the Marks & Spencer connection (lock artifacts/state/sanity_online_ms.lock) for 8 min");
+                }
+
+                if (sw.Elapsed.TotalSeconds < 1)
+                {
+                    Console.WriteLine("Another sanity run is connecting Marks & Spencer: waiting for it");
+                }
+
+                Thread.Sleep(10000);
+                KeepAlive();
+            }
+        }
+    }
+
+    private static void ReleaseOnlineLock()
+    {
+        _onlineLock?.Dispose();
+        _onlineLock = null;
+    }
+
+    /// <summary>A cheap Appium command: BrowserStack ends a session after ~90 s without one.</summary>
+    private static void KeepAlive()
+    {
+        try
+        {
+            _ = TestHost.Driver.Manage().Window.Size;
+        }
+        catch (Exception)
+        {
+            // the next real command reports a dead session
+        }
+    }
+
+    /// <summary>While M&amp;S is connected Nulink keeps sending purchases to the online account: a failed S18 is reported.</summary>
+    private static void WarnIfMsConnected()
+    {
+        if (!_msConnectStarted)
+        {
+            return;
+        }
+
+        try
+        {
+            var data = OnlineData.Load();
+            var c = NulinkTool.State(data.Account.Email).Of(OnlineData.MandSStore);
+            if (c?.Status is "Connected" or "ConnectionInProgress")
+            {
+                Console.WriteLine($"WARNING: Marks & Spencer of {data.Account.Email} is still {c.Status} after the sanity: disconnect it in the app");
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Marks & Spencer state not read: {ex.Message.Split('\n')[0]}");
+        }
+    }
+
     // ---------- Hooks ----------
 
     /// <summary>
-    /// Starts giving the rewards account back the tokens S11 spends (Manage Shoppix, ~10-60 s) while the UI runs S01-S08.
+    /// Starts giving the rewards account back the tokens S15 spends (Manage Shoppix, ~10-60 s) while the UI runs S01-S13.
     /// </summary>
     [BeforeScenario(Order = 100)]
     public void StartTokenTopUp()
@@ -126,6 +362,8 @@ public sealed class SanitySteps
     [AfterScenario(Order = 9500)]
     public void ReportChecks(ScenarioContext scenario)
     {
+        EndFastReads();
+        ReleaseOnlineLock();
         if (scenario.TestError is not null)
         {
             return;
@@ -147,10 +385,12 @@ public sealed class SanitySteps
         _checks.AssertAll();
     }
 
-    /// <summary>A sanity account that was not deleted by S08 (e.g. a failed step) is deleted at the end of the feature.</summary>
+    /// <summary>A sanity account that was not deleted by S13 (e.g. a failed step) is deleted at the end of the feature.</summary>
     [AfterFeature]
     public static void DeleteLeftoverAccount()
     {
+        ReleaseOnlineLock();
+        WarnIfMsConnected();
         if (_account is not { } account || _accountDeleted)
         {
             return;
@@ -427,9 +667,9 @@ public sealed class SanitySteps
     [Given("the sanity account is on Home")]
     public void GivenOnHome()
     {
-        var account = RequireAccount();
-        AccountFlows.EnsureLoggedInAs(account.Email, account.Password);
+        var account = AccountOnHome();
         _rewards.UseAccount(account.Email, account.Password);
+        _home.UseAccount(account.Email, account.Password);
     }
 
     [When("user opens Rewards for the first time")]
@@ -457,21 +697,333 @@ public sealed class SanitySteps
         _balanceAfterScratch = R.HomeBalance(R.Read());
     }
 
-    // ---------- S04 My Profile (DemographicsSteps) ----------
+    // ---------- S04 Home (HomeChallengeSteps) ----------
+
+    [Given("^the sanity account is on Home for the Home walk$")]
+    public void GivenOnHomeWalk()
+    {
+        GivenOnHome();
+        StartFastReads();
+    }
+
+    [Then("^Home should show the bell, \"Rewards\" and the menu at the top and the tabs \"Home\", \"History\", \"Receipt\", \"Online\" and \"Surveys\"$")]
+    public void ThenHomeHeader() => _home.ThenHeaderAndTabs();
+
+    /// <summary>
+    /// The Weekly challenge is switched on per account (Statsig): the new accounts of 29/12/2026 had none (run
+    /// sanity_v14_1229). A missing card is logged; S05 is then N/A and S17 checks the challenge on the challenge account.
+    /// </summary>
+    [Then("^the Weekly challenge card, when the account has it, should show \"Weekly challenge\", a message of the challenge and \"View challenge\"$")]
+    public void ThenHomeChallengeCard()
+    {
+        _challengeOnNewAccount = _home.HasChallengeCard();
+        if (_challengeOnNewAccount == true)
+        {
+            _home.ThenHomeChallengeCard();
+            return;
+        }
+
+        Console.WriteLine($"The new account's Home shows no Weekly challenge card: S17 checks it on the challenge account (evidence {Evidence("no_challenge_card")})");
+    }
+
+    [Then("^the token card should show the balance and the next-voucher message of that balance$")]
+    public void ThenTokenCard() => _home.ThenTokenCard();
+
+    [Then("^the banner should have (\\d+) slides$")]
+    public void ThenBannerSlides(int slides) => _home.ThenBannerSlides(slides);
+
+    [Then("^every info card should show its title, its text and its button$")]
+    public void ThenInfoCards() => _home.ThenInfoCards();
+
+    [Then("^Home should show no voucher card and no unread count on the bell$")]
+    public void ThenNoVoucherNoBell() => _home.ThenNewHomeHasNot();
+
+    [Then("^the \"Shoppix Online\" card should show the account's forward address, the same as Online$")]
+    public void ThenOnlineCard() => _home.ThenOnlineCardAddress();
+
+    [Then("^Home should end with \"([^\"]*)\"$")]
+    public void ThenHomeEnds(string last) => _home.ThenHomeEnds(last);
+
+    [Then("^each part of Home should open its screen and back should return to Home:$")]
+    public void ThenHomeLinks(Table table) => _home.ThenLinks(table);
+
+    // ---------- S05 Weekly challenge (HomeChallengeSteps) ----------
+
+    [Given("^the sanity account is on Home and its survey and notifications are being sent$")]
+    public void GivenOnHomeSending()
+    {
+        var account = AccountOnHome();
+        StartSurveyAndNotifications(account.Email);
+        _home.UseAccount(account.Email, account.Password);
+        _challengeOnNewAccount ??= _home.HasChallengeCard();
+        if (_challengeOnNewAccount == false)
+        {
+            Assert.Ignore("NOT APPLICABLE: the new account has no Weekly challenge (switched on per account); S17 checks it on the challenge account");
+        }
+
+        StartFastReads();
+    }
+
+    [When("^user taps \"View challenge\" on Home$")]
+    public void WhenViewChallenge() => _home.WhenTapsViewChallenge();
+
+    [Then("^the guide, when it shows, should explain the challenge and \"Start the challenge\" should open it$")]
+    public void ThenGuideWhenShown()
+    {
+        if (!_home.OnGuide)
+        {
+            Console.WriteLine("The first \"View challenge\" of this login opened the challenge without the guide");
+            return;
+        }
+
+        _home.ThenGuideShows("Weekly challenge", "Unlock 4 scratchcards", "Send 2 receipts a week for a chance to win tokens.");
+        _home.ThenGuideSteps();
+        _home.ThenGuideEnds("Ready to win? \U0001F381", "Send your first receipt this week and start scratching.", "Start the challenge");
+        _home.WhenStartChallenge();
+        _home.ThenChallengeShown();
+    }
+
+    [Then("^the challenge should show the title \"Weekly challenge\", back and the info icon$")]
+    public void ThenChallengeTitle() => _home.ThenTitleBackInfo();
+
+    [Then("^the week header should show today's day, this week's Monday to Sunday and the days left until next Monday$")]
+    public void ThenWeekHeader() => _home.ThenWeekHeader();
+
+    [Then("^the challenge should show \"Email receipt scratchcards:\" and \"Paper receipt scratchcards:\", each with an Instant and a Weekly card$")]
+    public void ThenChallengeSections() => _home.ThenSections();
+
+    [Then("^the challenge should show the forward address with \"([^\"]*)\" and \"Snap receipt\"$")]
+    public void ThenChallengeAddress(string tip) => _home.ThenAddressTipSnap(tip);
+
+    [Then("^all four cards of a new account should be locked$")]
+    public void ThenCardsLocked()
+    {
+        var cards = _home.Cards;
+        _checks.Check(cards.Count == 4 && cards.All(c => c.State == CardState.Locked),
+            () => $"A new account's challenge shows {string.Join(", ", cards.Select(c => c.ToString()))}, expected 4 locked cards (evidence {Evidence("challenge_cards")})");
+    }
+
+    [Then("^each of the four cards should show this week's state: locked, ready to scratch, scratched or available on Monday$")]
+    public void ThenCardsKnownState()
+    {
+        var cards = _home.Cards;
+        Console.WriteLine($"Challenge account cards: {string.Join(", ", cards.Select(c => c.ToString()))}");
+        _checks.Check(cards.Count == 4 && cards.All(c => c.State != CardState.Unknown),
+            () => $"The challenge shows {string.Join(", ", cards.Select(c => c.ToString()))}, expected 4 cards with a known state (evidence {Evidence("challenge_cards")})");
+    }
+
+    // ---------- S17 Weekly challenge on the challenge account (HomeChallengeSteps) ----------
+
+    [Given("^the challenge account is on Home because the new account had no Weekly challenge$")]
+    public void GivenChallengeAccount()
+    {
+        if (_challengeOnNewAccount == true)
+        {
+            Assert.Ignore("NOT APPLICABLE: the new account had the Weekly challenge, checked in S05");
+        }
+
+        _home.GivenOnHome();
+        StartFastReads();
+    }
+
+    [When("^user goes back from the challenge$")]
+    public void WhenBackFromChallenge() => _home.WhenBack();
+
+    [Then("^the Home Weekly challenge card should say what the cards say$")]
+    public void ThenHomeCardMatches() => _home.ThenHomeCardMatches();
+
+    // ---------- S06 Receipts (ReceiptsSteps) ----------
+
+    [Given("^the sanity account is on History$")]
+    public void GivenOnHistory()
+    {
+        AccountOnHome();
+        StartFastReads();
+        _receipts.WhenOpensTab("History");
+    }
+
+    [Then("^History should show \"No Receipts Yet!\" and \"(.*)\"$")]
+    public void ThenHistoryEmpty(string text) => _receipts.ThenEmpty(text);
+
+    [Given("^a new receipt JPG and a PDF are on the device$")]
+    public void GivenReceiptFiles() => _receipts.GivenFilesOnDevice();
+
+    [When("^user opens the Receipt tab$")]
+    public void WhenOpenReceiptTab() => _receipts.WhenOpensTab("Receipt");
+
+    [When("^user opens the Gallery of the scanner$")]
+    public void WhenOpenGallery() => _receipts.WhenOpensGallery();
+
+    [When("^user picks the receipt JPG$")]
+    public void WhenPickJpg() => _receipts.WhenPicksJpg();
+
+    [Then("^the preview should show \"Page 1 of 1\" and only \"Finish\"$")]
+    public void ThenGalleryPreview() => _receipts.ThenGalleryPreview();
+
+    [When("^user taps \"Finish\" on the preview$")]
+    public void WhenFinish() => _receipts.WhenFinish();
+
+    [Then("^\"Don't forget!\" should list \"([^\"]*)\", \"([^\"]*)\", \"([^\"]*)\" and \"([^\"]*)\" when it is shown$")]
+    public void ThenDontForget(string a, string b, string c, string d) => _receipts.ThenDontForget(a, b, c, d);
+
+    [When("^user confirms the receipt shows all of it$")]
+    public void WhenConfirmReceipt() => _receipts.WhenConfirms();
+
+    [Then("^the trip survey should ask \"Who paid for this trip\\?\" with \"Me\" and the recommend scale 0 to 10$")]
+    public void ThenTripSurvey() => _receipts.ThenSurvey();
+
+    [When("^user answers the trip survey$")]
+    public void WhenAnswerTripSurvey() => _receipts.WhenAnswersSurvey();
+
+    [Then("^\"Thanks for your receipt!\" should show \"([^\"]*)\", \"See receipts\", \"New\", \"Done\" and the account's forward address$")]
+    public void ThenThanks(string pending) => _receipts.ThenThanks(pending);
+
+    [When("^user taps \"(See receipts|New|Done)\" on Thanks$")]
+    public void WhenThanksButton(string button) => _receipts.WhenThanksButton(button);
+
+    [Then("^History should list only the new receipt, as pending$")]
+    public void ThenOnlyReceiptPending() => _receipts.CheckOnlyReceiptPending();
+
+    [When("^user opens the first receipt$")]
+    public void WhenOpenFirstReceipt() => _receipts.WhenOpensFirst();
+
+    [Then("^the receipt details should show \"([^\"]*)\"$")]
+    public void ThenReceiptDetails(string text) => _receipts.ThenDetailsShow(text);
+
+    // ATS (Mon-Fri 9:00-21:00 IST) can approve the receipt in the seconds between the pending list and the details (run
+    // sanity_v14_1229bs: "Approved" ~15 s after the upload): both are a working upload.
+    [Then("^the receipt details should show \"([^\"]*)\", or \"([^\"]*)\" when ATS already approved it$")]
+    public void ThenReceiptDetailsOrApproved(string pending, string approved)
+    {
+        var shown = _receipts.ThenDetailsShowOneOf(pending, approved);
+        if (shown == approved)
+        {
+            Console.WriteLine($"Receipt details: \"{approved}\" (ATS approved the receipt after the pending History list)");
+            ScenarioEvidence.AttachScreen($"Receipt details: {approved} by ATS");
+        }
+    }
+
+    // ---------- S07 Surveys (SurveysSteps) ----------
+
+    [Given("^the sanity account's survey is on the Surveys list with \"Available \\((\\d+)\\)\" and (\\d+) tokens$")]
+    public void GivenSurveyOnList(int count, int tokens)
+    {
+        if (Ios)
+        {
+            Assert.Ignore("NOT APPLICABLE: iOS has no Surveys build yet (user, 28/12/2026)");
+        }
+
+        var account = AccountOnHome();
+        var assigned = _surveyAssign is null ? "not started (S05 did not run)" : RateLimit.KeepAliveWhile(_surveyAssign);
+        Console.WriteLine($"Sanity survey: {assigned}");
+        Require(assigned.StartsWith("assigned", StringComparison.Ordinal), () => $"The sanity survey was not assigned: {assigned}");
+        Require(tokens == Survey.Tokens, () => $"The feature expects {tokens} tokens, the sanity assigns {Survey.Tokens}");
+        StartFastReads(survey: true);
+        _surveys.UseSanitySurvey(account.Email, account.Password, Survey, count);
+    }
+
+    [When("^user taps \"Begin\" on the Home survey card$")]
+    public void WhenBegin() => _surveys.WhenTapsBegin();
+
+    [Then("^the survey should open with its whole name as the title and its question, without the bottom bar$")]
+    public void ThenSurveyOpens() => _surveys.ThenSurveyOpens();
+
+    [When("^user answers the survey and taps CONTINUE$")]
+    public void WhenAnswerSurvey() => _surveys.WhenAnswers();
+
+    [Then(@"^""Survey completed!"" should say ""(.*)"" with the whole ""Scratch now"" and ""Continue"" \(stacked or side by side by the screen size\)$")]
+    public void ThenSurveyCompleted(string message)
+    {
+        _surveys.ThenPopup(message);
+        _surveyTaken = true;
+    }
+
+    [When("^user taps \"Continue\" on the popup$")]
+    public void WhenContinue() => _surveys.WhenTapsContinue();
+
+    [Then("^the Surveys list should show \"(.*)\" and \"(.*)\"$")]
+    public void ThenSurveysList(string available, string completed) => _surveys.ThenPopupClosed(available, completed);
+
+    [Then("^Home should show (\\d+) more tokens and (\\d+) more scratchcards?$")]
+    public void ThenSurveyHome(int tokens, int cards) => _surveys.CheckHomeCounts(tokens, cards);
+
+    // ---------- S08 Notifications (NotificationsSteps) ----------
+
+    [Given("^the sanity account is on Home with its notifications sent$")]
+    public void GivenNotificationsSent()
+    {
+        var account = AccountOnHome();
+        var sent = _notificationSend is null ? "not started (S05 did not run)" : RateLimit.KeepAliveWhile(_notificationSend);
+        Console.WriteLine($"Sanity notifications: {sent}");
+        Require(sent == "sent", () => $"The sanity notifications were not sent: {sent}");
+        StartFastReads();
+        _notifications.UseSent(account.Email, account.Password, _notificationRun, NotificationLinks);
+    }
+
+    [When("^user opens another tab and comes back to Home$")]
+    // Online, not Surveys: when S07 did not run to the end, the Surveys tab still shows its first-visit tutorial and the
+    // bell was read on it (run sanity_v14_1230). S04 already opened Online, so it shows no intro.
+    public void WhenTabAndBack() => _bellBefore = _notifications.BellAfterTabSwitch("Online");
+
+    [Then("^the bell should count at least the (\\d+) new notifications$")]
+    public void ThenBellAtLeast(int count) =>
+        _checks.Check(_bellBefore >= count, () => $"The bell counts {_bellBefore?.ToString() ?? "nothing"}, expected at least {count} unread (evidence {Evidence("bell")})");
+
+    [When("^user opens Notifications$")]
+    public void WhenOpenNotifications() => _notifications.WhenOpen();
+
+    [Then("^the new notifications should be listed with their heading, message and the unread icon$")]
+    public void ThenNotificationsListed() => _notifications.CheckSentListed();
+
+    [Then("^the survey notification \"(.*)\" should be listed on Android$")]
+    public void ThenSurveyNotification(string heading)
+    {
+        if (Ios || !_surveyTaken)
+        {
+            Console.WriteLine(Ios ? "iOS: no survey, no survey notification" : "The survey of S07 did not complete: its notification is not checked");
+            return;
+        }
+
+        _checks.Check(_notifications.IsListed(heading), () => $"Notifications does not list the survey notification \"{heading}\" (evidence {Evidence("survey_notification")})");
+    }
+
+    [Then("^each notification should open its screen and back should go to the screen in the table:$")]
+    public void ThenNotificationLinks(Table table)
+    {
+        var account = RequireAccount();
+        var links = table.Rows.Select(r => (r["Link"], r["Opens"], r["Back goes to"])).ToList();
+        _checks.Check(links.Select(l => l.Item1).SequenceEqual(NotificationLinks.Select(l => l.Link)),
+            "The S08 table lists other links than S05 sent (NotificationLinks in SanitySteps)");
+        _notifications.UseSent(account.Email, account.Password, _notificationRun, links);
+        _notifications.ThenLinks();
+    }
+
+    [When("^user goes back to Home, opens another tab and comes back to Home$")]
+    public void WhenBackTabAndBack()
+    {
+        _notifications.WhenBackTabAndBack();
+        var after = NotificationsSteps.SettledBell(PageFactory.Notifications().Read());
+        _context["sanity_bell_after"] = after ?? 0;
+        Console.WriteLine($"Bell after the list was opened: {after?.ToString() ?? "no count"}");
+    }
+
+    [Then("^the bell should count fewer unread notifications than before$")]
+    public void ThenBellFewer()
+    {
+        var after = _context.TryGetValue("sanity_bell_after", out int a) ? a : 0;
+        _checks.Check(after < (_bellBefore ?? 0), () => $"The bell counts {after} unread after the list was opened, {_bellBefore} before (evidence {Evidence("bell_after")})");
+    }
+
+    [Then("^the new notifications should show the read icon$")]
+    public void ThenNotificationsRead() => _notifications.ThenRead();
+
+    // ---------- S09 My Profile (DemographicsSteps) ----------
 
     [Given("the sanity account is on My Profile")]
     public void GivenOnMyProfile()
     {
         var account = RequireAccount();
         _profile.OpenMyProfileAs(account.Email, account.Password);
-    }
-
-    [Given("^user opens My Profile with the rewards account$")]
-    [When("^user opens My Profile with the rewards account$")]
-    public void WhenOpenMyProfileRewards()
-    {
-        var (email, password) = RewardsAccount;
-        _profile.OpenMyProfileAs(email, password);
     }
 
     [Then("^My Profile should show the \"([^\"]+)\" banner$")]
@@ -489,10 +1041,31 @@ public sealed class SanitySteps
     [Then("^Household should be unlocked and Employment, Pets and Shopping details should still be locked$")]
     public void ThenHouseholdUnlocked() => _profile.ThenHouseholdUnlocked();
 
+    [When("^user completes Household for the first time$")]
+    public void WhenCompleteHousehold() => _profile.WhenCompleteHouseholdFirstTime();
+
+    [Then("^Employment should be unlocked and Pets and Shopping details should still be locked$")]
+    public void ThenEmploymentUnlocked() => _profile.ThenEmploymentUnlocked();
+
+    [When("^user completes Employment for the first time$")]
+    public void WhenCompleteEmployment() => _profile.WhenCompleteEmploymentFirstTime();
+
+    [Then("^Pets should be unlocked and Shopping details should still be locked$")]
+    public void ThenPetsUnlocked() => _profile.ThenPetsUnlocked();
+
+    [When("^user completes Pets with no dogs and no cats$")]
+    public void WhenCompletePets() => _profile.WhenCompletePetsFirstTime();
+
+    [Then("^Shopping details should be unlocked$")]
+    public void ThenShoppingUnlocked() => _profile.ThenShoppingUnlocked();
+
+    [When("^user completes Shopping details for the first time$")]
+    public void WhenCompleteShopping() => _profile.WhenCompleteShoppingFirstTime();
+
     [Then("^My Profile should show the five sections in order, each marked \"Completed\"$")]
     public void ThenSectionsCompleted() => _profile.ThenSectionsCompleted();
 
-    // ---------- S05 Settings and Change email (SettingsSteps) ----------
+    // ---------- S10 Settings and Change email (SettingsSteps) ----------
 
     [Given("the sanity account is on settings screen")]
     public void GivenOnSettings()
@@ -552,14 +1125,14 @@ public sealed class SanitySteps
     [Then("change email success should be displayed")]
     public void ThenChangeEmailSuccess() => _settings.ThenChangeEmailSuccess();
 
-    // ---------- S06 Login and password (SettingsSteps) ----------
+    // ---------- S11 Login and password (SettingsSteps) ----------
 
     [Given("the sanity account changed its email")]
     public void GivenEmailChanged()
     {
         var account = RequireAccount();
         _checks.Check(!account.Email.Equals(_referralEmail.Length > 0 ? _referralEmail : "-", StringComparison.OrdinalIgnoreCase),
-            "The sanity account still has its registration email: S05 did not change it");
+            "The sanity account still has its registration email: S10 did not change it");
     }
 
     [When("user requests a password reset email")]
@@ -579,15 +1152,16 @@ public sealed class SanitySteps
     [Then(@"user should be signed out and only ""(.*)"" should log in")]
     public void ThenOnlyNewPassword(string password) => _settings.ThenSignedOutAndOnlyNewPasswordLogsIn(password);
 
-    // ---------- S07 Deactivate (SettingsSteps) ----------
+    // ---------- S12 Deactivate (SettingsSteps) ----------
 
     [Given("the sanity account is on deactivate account screen")]
     public void GivenOnDeactivate()
     {
         var account = RequireAccount();
         AccountFlows.EnsureLoggedInAs(account.Email, account.Password);
-        // When S03 did not finish, the balance is read on Home here so S07 still checks its own feature.
-        _context[SettingsSteps.TokenBalanceKey] = _balanceAfterScratch ?? R.HomeBalance(R.Read());
+        // The balance right before deactivating (S03's prize and S07's survey tokens included); S03's when Home shows none.
+        var home = R.WaitFor(s => R.HomeBalance(s) is not null, 10) ?? R.Read();
+        _context[SettingsSteps.TokenBalanceKey] = R.HomeBalance(home) ?? _balanceAfterScratch;
         AccountFlows.OpenDeactivateAccount();
     }
 
@@ -609,7 +1183,7 @@ public sealed class SanitySteps
     [Then("user should be logged in on the home screen")]
     public void ThenHomeAfterReactivate() => _settings.ThenLoggedInAfterReactivate();
 
-    // ---------- S08 Delete (SettingsSteps) ----------
+    // ---------- S13 Delete (SettingsSteps) ----------
 
     [Given("the sanity account is on delete account screen")]
     public void GivenOnDelete()
@@ -638,14 +1212,7 @@ public sealed class SanitySteps
     [Then("login should be rejected as invalid credentials")]
     public void ThenDeletedRejected() => _settings.ThenDeletedLoginRejected();
 
-    // ---------- S09-S12 Existing user ----------
-
-    [Given("user logs in with the rewards account")]
-    public void GivenLoginRewards()
-    {
-        var (email, password) = RewardsAccount;
-        AccountFlows.EnsureLoggedInAs(email, password);
-    }
+    // ---------- S14-S15 Existing user ----------
 
     [Given("the rewards account is on the menu")]
     public void GivenRewardsOnMenu()
@@ -752,8 +1319,155 @@ public sealed class SanitySteps
     [Then("^Tokens history should have a new top entry \"Award Redeemed\" \"Amazon.co.uk\" of \"-3200 tokens\" dated today$")]
     public void ThenRedeemEntry() => _rewards.ThenRedeemEntry();
 
-    [Given("the rewards account is logged in")]
-    public void GivenRewardsLoggedIn() => GivenLoginRewards();
+    // ---------- S16 Passive (PassiveSteps) ----------
+
+    [Given("^the passive account is on Home$")]
+    public void GivenPassiveOnHome()
+    {
+        StartFastReads();
+        // Another account (rewards, S15) is logged in deep in Rewards: a relaunch opens Home at once (run sanity_v14_1229b:
+        // 7 backs, ~8 s) before the account switch.
+        if (!string.Equals(AccountFlows.LoggedInEmail, PassiveData.Load().Account.Email, StringComparison.OrdinalIgnoreCase))
+        {
+            StepHelpers.SoftRelaunchApp();
+            AccountFlows.ReturnToHomeAfterRelaunch();
+        }
+
+        _passive.LoginWithoutMails();
+    }
+
+    [When("^user taps the passive banner$")]
+    public void WhenTapPassiveBanner() => _passive.WhenTapBanner();
+
+    [Then("^the passive landing should show \"([^\"]*)\", its text, Gmail, Outlook/Hotmail and Yahoo$")]
+    public void ThenPassiveLanding(string title) => _passive.ThenLandingParts(title);
+
+    [Then("^the passive landing should list the account's scan inbox$")]
+    public void ThenScanInbox() => _passive.CheckScanInboxListed();
+
+    [Then("^the passive landing should end with \"([^\"]*)\" and the account's forward address$")]
+    public void ThenPassiveForward(string prefix) => _passive.ThenForwardLink(prefix);
+
+    [When("^user taps Info on the passive landing$")]
+    public void WhenPassiveInfo() => _passive.WhenTapInfo();
+
+    [Then("^the tutorial should show \"([^\"]*)\", \"([^\"]*)\" and its steps:$")]
+    public void ThenPassiveTutorial(string title, string headline, Table table) => _passive.ThenTutorial(title, headline, table);
+
+    [When("^user goes back on the passive flow$")]
+    public void WhenPassiveBack() => _passive.WhenBack();
+
+    [Then("^the passive landing should be shown$")]
+    public void ThenPassiveLandingShown() => _passive.ThenLandingShown();
+
+    // ---------- S18 Online and Nulink (OnlineSteps) ----------
+
+    [Given("^the online account is on the Online tab with Marks & Spencer not connected$")]
+    public void GivenOnlineTab()
+    {
+        try
+        {
+            // From the passive landing of S16 (the Online flow does not know its screens).
+            PassiveSteps.BackToHome();
+        }
+        catch (Exception)
+        {
+            // the Online login finds its way from wherever the app is
+        }
+
+        StartFastReads();
+        // Locked before the state check: a leftover connection of a parallel run must not be disconnected under it.
+        AcquireOnlineLock();
+        _online.GivenMsNotConnected();
+    }
+
+    [Then("^the Online tab should show its title, \"Get even more tokens\", its text and the account's forward address$")]
+    public void ThenOnlineTop()
+    {
+        _online.ReadTop();
+        _online.ThenOnlineTop();
+    }
+
+    [Then("^the Online tab should show \"\\+25\" \"Tokens per receipt\" and \"\\+5\" \"Same-day bonus\"$")]
+    public void ThenOnlineBonuses() => _online.ThenBonuses();
+
+    [When("^user connects Marks & Spencer with the M&S login$")]
+    public void WhenConnectMs()
+    {
+        _msConnectStarted = true;
+        _online.WhenConnectReal();
+    }
+
+    [Then("^the Marks & Spencer page should say the connection is in progress and may take up to 24 hours$")]
+    public void ThenMsInProgress() => _online.ThenInProgressPage();
+
+    [Then("^the Online tab should list Marks & Spencer under \"In progress\"$")]
+    public void ThenMsListInProgress() => _online.ThenListInProgress();
+
+    [When("^user taps Info on the Online tab$")]
+    public void WhenOnlineInfo() => _online.WhenInfo();
+
+    [Then("^the \"Email receipts\" tab should show \"Send your email receipts\", \"Unlock even more tokens!\" and 3 steps with the forward address$")]
+    public void ThenOnlineInfoEmail() => _online.ThenInfoEmail();
+
+    [When("^user goes back on the Online flow$")]
+    public void WhenOnlineBack() => _online.WhenBack();
+
+    [Then("^the stage DB should show Marks & Spencer connected within 3 minutes$")]
+    public void ThenMsConnected() => _online.ThenDbConnected();
+
+    [Then("^the Online tab should list Marks & Spencer under \"Active\" with \"View\"$")]
+    public void ThenMsListActive() => _online.ThenListActive();
+
+    [When("^user opens Marks & Spencer with \"View\" and taps \"Disconnect account\"$")]
+    public void WhenOpenMsDisconnect() => _online.WhenOpenDisconnect();
+
+    [Then("^\"Are you sure you want to disconnect\\?\" should list what disconnecting means with \"Cancel\" and \"Disconnect\"$")]
+    public void ThenMsDisconnectDialog() => _online.ThenDisconnectDialog();
+
+    [When("^user taps \"Disconnect account\" and confirms with \"Disconnect\"$")]
+    public void WhenMsDisconnect() => _online.WhenDisconnect();
+
+    [Then("^the Marks & Spencer page should show \"Account disconnected\", \"We'll miss you!\", its text and \"Accept & Connect\"$")]
+    public void ThenMsDisconnectedPage() => _online.ThenDisconnectedPage();
+
+    [Then("^the stage DB should show the Marks & Spencer connection disconnected$")]
+    public void ThenMsDbDisconnected()
+    {
+        _online.ThenDbDisconnected();
+        _msConnectStarted = false;
+    }
+
+    [Then("^the Online tab should list Marks & Spencer under \"Disconnected\" with \"Reconnect\"$")]
+    public void ThenMsListDisconnected() => _online.ThenListDisconnected();
+
+    // ---------- S19 Waiting list ----------
+
+    /// <summary>The account the flow ended with (the online account); the rewards account when the app is logged out.</summary>
+    [Given("^a user is logged in$")]
+    public void GivenAnyUserLoggedIn()
+    {
+        if (AccountFlows.LoggedInEmail is not null)
+        {
+            try
+            {
+                // S18 ends on the Online tab, a tab without a back.
+                OnlineSteps.BackToHome();
+            }
+            catch (Exception)
+            {
+                // checked below
+            }
+
+            if (AccountFlows.ReturnToHome())
+            {
+                return;
+            }
+        }
+
+        var (email, password) = RewardsAccount;
+        AccountFlows.EnsureLoggedInAs(email, password);
+    }
 
     /// <summary>
     /// Signs out and stays on the logged-out screen the app shows (welcome or login). Not walked to Welcome: on BrowserStack

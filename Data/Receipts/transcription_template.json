@@ -1,0 +1,87 @@
+{
+  "messageDescription": {
+    "transcriptionType": "ORIGINAL",
+    "status": "SUCCESS_OCR",
+    "transcriptionVersion": "FINAL",
+    "manuallyTranscribed": false,
+    "ocrApiUsed": "GCV",
+    "ocrApiVersion": "2022.01.21",
+    "mlVersion": null,
+    "imageType": "paperReceipt",
+    "isPreProcessingEnhancementDone": false,
+    "preProcessingModelVersion": null,
+    "processedAfterRetry": false,
+    "manualCorrectionReason": null
+  },
+  "confidenceScores": {
+    "shopName": 0.9998,
+    "receiptDateTime": 0.9759,
+    "totalPaid": 0.9791,
+    "shopPhoneNumber": 0.0,
+    "shopInternalCode": 0.0,
+    "shopAddress": 0.0,
+    "shopPostcode": 0.0
+  },
+  "receipt": {
+    "providerId": 1,
+    "providerReceiptId": "71861B79-D6A9-4308-B5F4-2740CF644887",
+    "intermediateOcr": "",
+    "metadata": {
+      "ungroundedValues": [],
+      "unmatchedKeyValues": []
+    },
+    "shopName": "Dummy 4",
+    "shopDetails": "",
+    "shopAddress": "Pincents Kiln Industrial Park, Pincents Ln, Theale, Reading RG31 7SD, United Kingdom",
+    "shopPostcode": "RG31 7SD",
+    "shopPhoneNumber": "+44 8800 900456",
+    "shopVatNumber": "",
+    "shopInternalCode": "",
+    "paymentMethod": "VISA",
+    "currency": "£",
+    "total": 115.14,
+    "subtotal": 115.14,
+    "totalPaid": 115.14,
+    "paymentCardNumber": "1236",
+    "receiptNumber": "9990205360050261407",
+    "receiptDateTime": "2026-11-27T01:07:07+00:00",
+    "quantity": 22,
+    "loyaltyCard": false,
+    "loyaltyCardNumber": "",
+    "loyaltyCardBalance": null,
+    "receiptHeader": null,
+    "receiptFooter": null
+  },
+  "receiptLines": [
+    {
+      "confidenceScore": 0.0,
+      "receiptLineMetadata": null,
+      "metadata": {
+        "ungroundedValues": [],
+        "unmatchedKeyValues": []
+      },
+      "receiptLineNumber": null,
+      "multiLine": null,
+      "lineType": "ITEM",
+      "lineNumber": 1,
+      "description1": "FRUIT BROOMTELESCOPIC",
+      "description2": "",
+      "shopItemCode1": "",
+      "shopItemCode2": "",
+      "barcode": "",
+      "totalPrice": 4.0,
+      "unitPrice": null,
+      "quantity": null,
+      "measure": "",
+      "symbol": "",
+      "currency": "",
+      "packs": null,
+      "volume": null,
+      "promoType": "",
+      "promoAmount": null,
+      "promoDescription": "",
+      "originalPrice": null
+    }
+  ],
+  "coupons": []
+}

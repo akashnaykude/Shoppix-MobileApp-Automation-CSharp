@@ -13,7 +13,9 @@ public sealed class MenuPageAndroid : MenuPage
     {
     }
 
-    protected override By BackButton => AppiumBy.AndroidUIAutomator("new UiSelector().className(\"android.widget.ImageView\").description(\"Back\")");
+    // Android 14.0.0 (1798445344) names it "settings_button_back"; older builds "Back".
+    protected override By BackButton => AppiumBy.AndroidUIAutomator(
+        "new UiSelector().className(\"android.widget.ImageView\").descriptionMatches(\"Back|settings_button_back\")");
 
     // Android's own runtime permission dialog (permission controller).
     protected override By NotificationPermissionDialog => AppiumBy.AndroidUIAutomator(

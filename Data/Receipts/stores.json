@@ -13,7 +13,10 @@
       "name": "Amazon", "prefix": "Amazon", "logo": "amazon.png",
       "address": "1 Principal Place, Worship Street, London EC2A 2FA, United Kingdom",
       "email": "accounts@amazon.co.uk", "website": "www.amazon.co.uk",
-      "items": [["Colgate Max White Toothpaste 75ml (Pack of 3)", 6.50], ["Oral-B Pro 3 Electric Toothbrush", 39.99], ["Duracell Plus AA Batteries (Pack of 12)", 9.99]]
+      "items": [["Colgate Max White Toothpaste 75ml (Pack of 3)", 6.50], ["Oral-B Pro 3 Electric Toothbrush", 39.99], ["Duracell Plus AA Batteries (Pack of 12)", 9.99],
+                ["Amazon Basics USB-C Cable 1.8m", 7.49], ["Fire TV Stick 4K", 59.99], ["Kindle Paperwhite Cover", 14.99],
+                ["Ziploc Freezer Bags (Pack of 40)", 4.29], ["Fairy Platinum Dishwasher Tablets (100)", 18.50],
+                ["Andrex Toilet Roll (Pack of 16)", 11.00], ["Lavazza Crema e Gusto Coffee Beans 1kg", 15.99]]
     },
     "asda": {
       "name": "ASDA", "prefix": "ASDA", "logo": "asda.jpg",

@@ -50,8 +50,9 @@ public sealed class HomePageAndroid : HomePage
     protected override By SignOutRow => AppiumBy.XPath(
         "//android.widget.TextView[@text='Sign Out']/ancestor::android.view.View[@clickable='true'][1]");
 
+    // 14.0.0 (1798455111) says "Are you sure you want to sign out?" (earlier builds: "... wish to sign out?").
     protected override By SignOutConfirmText => AppiumBy.XPath(
-        "//android.widget.TextView[@text='Are you sure you wish to sign out?']");
+        "//android.widget.TextView[starts-with(@text,'Are you sure you') and contains(@text,'to sign out?')]");
 
     protected override By SignOutYes => AppiumBy.XPath("//android.widget.TextView[@text='Yes']");
 }

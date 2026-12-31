@@ -380,26 +380,11 @@ public sealed partial class RewardsSteps
     [Then("^Scratchcards should show \"No scratchcards available!\" and \"You have no scratchcards at the moment. You can get more by snapping receipts and completing surveys.\"$")]
     public void ThenNoScratchcards()
     {
-        // iOS known defect (Rule Known defects): "you can" with a small "y".
-        var iosDefect = TestHost.Platform == MobilePlatform.Ios && !_current!.Has(NoCardsText) &&
-                        _current.Texts.Any(t => string.Equals(t, NoCardsText, StringComparison.OrdinalIgnoreCase));
-        if (iosDefect)
-        {
-            Console.WriteLine("Known defect (iOS): the no-scratchcards text says \"you can\" with a small \"y\"");
-        }
-
-        _checks.Check(_current!.Has("No scratchcards available!") && (_current.Has(NoCardsText) || iosDefect),
+        _checks.Check(_current!.Has("No scratchcards available!") && _current.Has(NoCardsText),
             () => $"Scratchcards without cards shows [{string.Join(" | ", _current!.Texts)}] (evidence {Evidence("no_scratchcards")})");
     }
 
     private const string NoCardsText = "You have no scratchcards at the moment. You can get more by snapping receipts and completing surveys.";
-
-    [Then("^Scratchcards should say exactly \"You have no scratchcards at the moment. You can get more by snapping receipts and completing surveys.\"$")]
-    public void ThenNoScratchcardsExact()
-    {
-        _checks.Check(_current!.Has(NoCardsText),
-            () => $"Scratchcards without cards shows [{string.Join(" | ", _current!.Texts)}] (evidence {Evidence("no_cards_text")})");
-    }
 
     [Then("^\"(Submit receipt|Get snapping)\" should open the receipt camera$")]
     public void ThenOpensCamera(string button)

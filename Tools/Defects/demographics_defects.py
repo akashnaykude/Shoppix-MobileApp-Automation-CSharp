@@ -1,6 +1,6 @@
 """Shoppix My Profile (Demographics) defect sheet for developers.
 
-Status after the QA review of 18/12/2026 against the v14 builds. Only confirmed defects are listed (2+ reproductions);
+Status on Android 14.0.0 (1798445344), retested 28-29/12/2026 (iOS: QA review 18/12/2026; the iOS Household ethnicity pre-fill is fixed in iOS 13.1.0 (261224124644), run tk_ios1 30/12/2026). Only confirmed defects are listed (2+ reproductions);
 items closed as "not a defect / by design" and fixed ones are left out on purpose.
 IDs are numbered DM-01, DM-02, ... in this sheet's own order (no gaps).
 """
@@ -11,14 +11,16 @@ from openpyxl.styles import Alignment, Font, PatternFill, Border, Side
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT_DIR = os.path.join(os.path.dirname(REPO), "Defects")
 SHOTS = os.path.join(REPO, "artifacts", "screenshots")
-DATE = "2026-12-18"
+DATE = "2026-12-29"
 EV_NAME = f"Demographics_evidence_{DATE}"
 EV_DIR = os.path.join(OUT_DIR, EV_NAME)
 
-AND = "Found on: Android app 13.0.0 (1796633504), Xiaomi Redmi 9A, Android 10"
+AND = ("Found on: Android app 13.0.0 (1796633504), Xiaomi Redmi 9A, Android 10\n"
+       "Still on: Android app 14.0.0 (1798445344), Xiaomi Redmi 9A (Android 10) and Samsung Galaxy S23 (BrowserStack)")
 IOS = "Found on: iOS app 13.0.0 (261209114313), iPhone 17, iOS 26 (BrowserStack)"
 BOTH = AND + "\n" + IOS
-OPEN = "Open - still valid on the v14 build (QA review 18/12/2026)"
+OPEN = "Open - still valid on Android 14.0.0 (1798445344) (retest 28-29/12/2026)"
+FUTURE = "Open - the fix is planned for a future build (29/12/2026)"
 
 LOGIN = ("1. Open the Shoppix app (stage) and log in with an account whose My Profile is fully completed "
          "(all 5 sections show 'Completed').\n")
@@ -33,55 +35,6 @@ def steps(section, *rest, login=LOGIN):
 
 
 D = [
- dict(id="DM-01",
-  t="Household: after removing the main shopper, the user's ethnicity is pre-filled with the removed person's ethnicity",
-  s="Household", p="iOS", sev="High",
-  d="When the person who is the main shopper is removed from the household, the app makes the user ('Me') the main shopper "
-    "and asks 'What is the main shopper's ethnicity?' again. On iOS this question is already filled with the ethnicity of "
-    "the person who was removed, and Done is enabled. The user can tap Done without noticing and their ethnicity is saved "
-    "wrong. Ethnicity is sensitive personal data. Android shows the question empty (correct).",
-  pre="Account with My Profile completed and this Household: 'Share household with a partner or family members', household "
-      "size 3, 2 adults (Me + 'Partner'), 1 child. Main shopper = Me, with ethnicity 'Asian or Asian British > Indian'.",
-  st=LOGIN + "Part A - make Partner the main shopper:\n"
-     "2. Menu > My Profile > Household.\n"
-     "3. Tap Next on every question without changing anything until 'Who is mainly responsible for the grocery shopping?'.\n"
-     "4. Select 'Partner' and tap Next.\n"
-     "5. On 'What is the main shopper's ethnicity?' select 'Chinese' and tap Done. 'Household completed' is shown; tap Continue.\n"
-     "Part B - remove Partner:\n"
-     "6. Open Household again. Question 1 ('What type of household do you live in?'): tap Next.\n"
-     "7. Question 2 ('Household size'): change 3 to 2, tap Next and confirm the new size with Yes.\n"
-     "8. Question 3: 'Aged 16 years or older?' 2 -> 1 (keep 'Under 16 years old?' = 1), tap Next.\n"
-     "9. Question 4 ('Who's who in your household?'): tap the trash icon on the 'Partner' card. The card shows 'This member will be removed from your household.'\n"
-     "10. Tap Next until 'Who is mainly responsible for the grocery shopping?'. 'Me' is selected automatically. Tap Next.\n"
-     "11. Look at 'What is the main shopper's ethnicity?' (Question 7 out of 7).",
-  a="The ethnic group field already shows 'Chinese' (Partner's ethnicity, not the user's own 'Indian') and Done is enabled. "
-    "Tapping Done saves 'Chinese' as the user's ethnicity although the user never chose it.",
-  e="The ethnicity question is empty and Done stays disabled until the user picks their own ethnicity (as on Android).",
-  ev=["household_ethnicity_value_120007.png", "household_ethnicity_done_120008.png", "household_ethnicity_value_100832.png"],
-  b=IOS, rep="iOS 3x: 12/12 dm_ios_hh1, 17/12 fr_ios_dm, 17/12 dm01_ios (retest). Android: not reproducible (dm01_and passed)."),
-
- dict(id="DM-02",
-  t="Employment: answers of the employed questions come back after 'Full time education' was saved",
-  s="Employment", p="Android", sev="Medium",
-  d="When the chief income earner's status is changed from an 'Employed' status to 'Full time education' and saved, only 3 "
-    "questions are asked, so the 8 employed questions should be cleared. On Android, when the user opens Employment again "
-    "(same app session) and picks an 'Employed' status again, all 8 follow-up questions still show the old answers with Next "
-    "enabled. The user can save these old answers without looking at them. Not checked: whether the old answers are also "
-    "still stored on the server.",
-  pre="Account with Employment saved with status 'Employed - over 30 hours a week' and these answers: working in the last 6 "
-      "months 'Yes', state benefits only 'Yes', occupation 'Engineer', company type 'Retail', 'Non-manual', qualifications "
-      "'Degree', workforce '25 - 199', staff responsible for '1 - 4'.",
-  st=steps("Employment",
-     "Tap Next until 'What is the Highest Earner's employment status?'.",
-     "Select 'Full time education'. The button changes to Done. Tap Done; 'Employment completed' is shown; tap Continue.",
-     "Without closing the app, open Employment again and tap Next until the employment status question.",
-     "Select 'Employed - over 30 hours a week' and tap Next through the following questions, reading each answer."),
-  a="Every follow-up question shows the old answer: 'Yes', 'Yes', 'Engineer', 'Retail', 'Non-manual', 'Degree', '25 - 199', "
-    "'1 - 4', with Next enabled.",
-  e="After 'Full time education' is saved, the employed questions are empty and must be answered again.",
-  ev=["employment_not_empty_100609.png", "employment_not_empty_100619.png", "employment_not_empty_100641.png"],
-  b=AND, rep="Android 2x: dm_employment2 (10/12), fr_and_dm (17/12). iOS: not reproducible."),
-
  dict(id="DM-03",
   t="Your details: UK phone numbers in +44 format are refused",
   s="Your details", p="Both", sev="Medium",
@@ -99,152 +52,40 @@ D = [
     "The number cannot be saved on either platform.",
   e="+447700900123 is accepted and saved (or converted to 07700900123).",
   ev=["accepted_message_092206.png", "accepted_done_092208.png", "accepted_message_092624.png"],
-  b=BOTH, rep="Android 3x: dm_phase1, dm_phase1_run2, fr_and_dm. iOS 2x: fr_ios_dm, rt_ios."),
+  status=FUTURE,
+  b=BOTH, rep="Android 3x: dm_phase1, dm_phase1_run2, fr_and_dm; Android 14.0.0 (1798445344): dm_abs_v14_full3 (28/12). "
+              "iOS 2x: fr_ios_dm, rt_ios."),
 
- dict(id="DM-05",
-  t="Your details: a date of birth more than 100 years ago cannot be saved on Android",
-  s="Your details", p="Android", sev="Medium",
-  d="A user older than 100 years cannot save Your details on Android: a date of birth more than 100 years before today is "
-    "refused with 'Please enter a valid date of birth'. Agreed rule (QA review 18/12/2026): such a date must be accepted and "
-    "saved. iOS saves the same date (correct).",
-  pre="Any account with Your details completed. Write down the current 'Date of Birth' to put it back at the end.",
-  st=steps("Your details",
-     "Tap the 'Date of Birth' field and clear it.",
-     "Type the date exactly 101 years before today in DD/MM/YYYY (example: on 18/12/2026 type 18/12/1925).",
-     "Tap Done.",
-     "Read the message under 'Date of Birth' and look at the Done button.",
-     "Put the original Date of Birth back and tap Done."),
-  a="'Please enter a valid date of birth' is shown under Date of Birth and Your details is not saved.",
-  e="The date is accepted: 'Your details completed' is shown and, when Your details is opened again, Date of Birth shows "
-    "18/12/1925 (as on iOS).",
-  ev=[], b=AND,
-  rep="Android 4x: dm_phase1 (11/12), dm_phase1_run2, dm_phase1_run3, fr_and_dm (17/12). iOS saves it (correct): fr_ios_dm, rt_ios."),
-
- dict(id="DM-08",
-  t="Pets: on Android the youngest dog cannot be 'From 1 to 3 years' when a dog is under 18 months",
-  s="Pets", p="Android", sev="Medium",
-  d="'How many of your dogs are less than 18 months old?' counts dogs up to 17 months. A dog of 12 to 17 months is under 18 "
-    "months AND 'From 1 to 3 years' old. When 1 or more dogs are under 18 months, Android offers only 'Less than 1 year' for "
-    "'What is the age of your youngest dog?', so the owner of a 12-17 month old dog cannot give the right age and has to save "
-    "a wrong one. iOS offers 'Less than 1 year' and 'From 1 to 3 years' (correct, confirmed in the QA review 18/12/2026).",
-  pre="Any account with Pets completed. Write down the current Pets answers to put them back at the end.",
-  st=steps("Pets",
-     "In 'How many dogs are in your household?' clear the value and type 3.",
-     "In 'How many of your dogs are less than 18 months old?' clear the value and type 1.",
-     "Tap 'What is the age of your youngest dog?' to open its list and read every option.",
-     "Close the list, put the original Pets answers back and tap Done (or leave Pets without saving)."),
-  a="The youngest dog list shows only 'Less than 1 year'.",
-  e="The youngest dog list shows 'Less than 1 year' and 'From 1 to 3 years' (as on iOS).",
-  ev=[], b=AND,
-  rep="Android 9x: dm_pets2, dm_pets4 (10/12), dm_full1, dm_full2, dm_and_ps1 (11/12), dm_and_full5, dm_abs_a1, dm_abs_pt2 "
-      "(12/12, also Android BrowserStack), fr_and_dm (17/12). iOS correct: dm_ios_pt1, fr_ios_dm, rt_ios."),
-
- dict(id="DM-12",
-  t="Your details: a first name containing a digit (Ak1sh) is saved",
-  s="Your details", p="Both", sev="Low",
-  d="The First Name field refuses a name made only of digits ('12345') or symbols, but a name that mixes letters and digits "
-    "is saved. A real first name never contains a digit.",
-  pre="Any account with Your details completed. Write down the current 'First Name'.",
-  st=steps("Your details",
-     "Tap 'First Name', clear it and type Ak1sh.",
-     "Look under the field: no error message is shown.",
-     "Tap Done.",
-     "Tap Continue, open Your details again and read 'First Name'.",
-     "Put the original first name back and tap Done."),
-  a="'Your details completed' is shown and First Name is saved as 'Ak1sh'.",
-  e="'Please enter a valid first name' is shown under First Name and nothing is saved.",
-  ev=[], b=BOTH, rep="Android 3x: dm_phase1, dm_phase1_run2, fr_and_dm. iOS 2x: fr_ios_dm, rt_ios."),
-
- dict(id="DM-13",
-  t="Your details: Address Line 1 made only of symbols (@@@) is saved",
-  s="Your details", p="Both", sev="Low",
-  d="Address Line 1 accepts a value that has no letter and no digit, so an address that cannot exist is saved.",
-  pre="Any account with Your details completed. Write down the current 'Address Line 1'.",
-  st=steps("Your details",
-     "Tap 'Address Line 1', clear it and type @@@.",
-     "Tap Done.",
-     "Tap Continue, open Your details again and read 'Address Line 1'.",
-     "Put the original Address Line 1 back and tap Done."),
-  a="'Your details completed' is shown and Address Line 1 is saved as '@@@'.",
-  e="'Please enter a valid address' is shown under Address Line 1 and nothing is saved.",
-  ev=[], b=BOTH, rep="Android 3x: dm_phase1, dm_phase1_run2, fr_and_dm. iOS 2x: fr_ios_dm, rt_ios."),
-
- dict(id="DM-14",
-  t="Household: a person's name accepts digits, symbols and more than 50 letters",
-  s="Household", p="Both", sev="Low",
-  d="The 'Name or alias' field of a household member does not follow the Your details name rules (letters only, at most 50 "
-    "letters). Android accepts digits, symbols and 51+ letters; iOS refuses symbols but accepts digits and 51+ letters.",
-  pre="Account with Household 'Share household with a partner or family members' and at least 2 adults (Me + 1 more).",
-  st=steps("Household",
-     "Tap Next (without changing anything) until question 4 'Who's who in your household?'.",
-     "On the 'Person 2' card tap 'Name or alias', clear it and type @@. Look under the field and at the Next button.",
-     "Clear it and type D4d. Look under the field and at the Next button.",
-     "Clear it and type a name of 51 letters (e.g. 51 times the letter a). Look under the field and at the Next button.",
-     "Tap the back arrow and leave without saving, so the original name stays."),
-  a="Android: all three values are accepted (no message, Next enabled).\n"
-    "iOS: '@@' is refused, 'D4d' and the 51-letter name are accepted.",
-  e="Names with digits or symbols and names longer than 50 letters are refused with a message, as in Your details.",
-  ev=["household_refused_094927.png", "household_refused_094932.png", "household_refused_100711.png"],
-  b=BOTH, rep="Android 2x: dm_household1, fr_and_dm. iOS 2x: fr_ios_dm, rt_ios."),
-
- dict(id="DM-15",
-  t="Employment: text answers accept only spaces and 300 characters",
-  s="Employment", p="Android", sev="Low",
-  d="The occupation, company type and qualification answers need at least 2 characters, but an answer made only of spaces "
-    "counts as valid, and there is no maximum length (300 characters are accepted).",
-  pre="Account with Employment saved with an 'Employed' status (e.g. 'Employed - over 30 hours a week').",
+ dict(id="DM-EMP",
+  t="Employment: 'Full time education' is saved as 'Retired' and 'Retired' as 'Full time education'",
+  s="Employment", p="Android", sev="High",
+  d="The two answers 'Full time education' and 'Retired' of 'What is the Highest Earner's employment status?' are swapped "
+    "when they are saved. The Android app sends option id 14 for 'Full time education' and id 15 for 'Retired' (the app's "
+    "own test ids are employment_workingSituation_option_14 = 'Full time education' and _option_15 = 'Retired'), but the "
+    "server lookup table stage-shoppix-d-db dbo.WorkingSituation and the backend enum say 14 = 'Retired' and "
+    "15 = 'Full time education'. So every user who answers 'Full time education' is stored as retired and every retired "
+    "user as a student. In the last 30 days id 15 was never saved from 'Full time education'. The app still shows the "
+    "answer the user picked, so the user does not notice. iOS: not checked yet.",
+  pre="Any account with My Profile completed (test account used: akashshoppix+dm1796805396439@gmail.com, AppUserId "
+      "FDCF0F4E-DD9B-4CAA-8F93-04420BF22F4E). Read access to stage-shoppix-d-db to check the saved value.",
   st=steps("Employment",
-     "Tap Next (without changing anything) until 'What is the Highest Earner's most recent or current occupation?'.",
-     "Clear the answer and type 3 spaces only. Look under the field and at the Next button.",
-     "Clear it and type a text of 300 characters. Look under the field and at the Next button.",
-     "Tap the back arrow and leave without saving, so the original answer stays."),
-  a="Both answers are accepted: no message is shown and Next is enabled.",
-  e="Only spaces are refused ('Please enter at least 2 characters') and the answer has a sensible maximum length.",
-  ev=["employment_spaces_100710.png", "employment_300_100712.png"], b=AND,
-  rep="Android 3x: dm_employment1, dm_employment2, fr_and_dm."),
+     "Tap Next until 'What is the Highest Earner's employment status?' (Question 3).",
+     "Select 'Full time education'. The button changes to Done. Tap Done; 'Employment completed' is shown; tap Continue.",
+     "In the database run: SELECT WorkingSituationId FROM dbo.Employment WHERE AppUserId = '<AppUserId>'; and compare with "
+     "SELECT * FROM dbo.WorkingSituation.",
+     "Open Employment again, tap Next until the status question, select 'Retired' and tap Next.",
+     "On 'Is the Highest Earner on state benefits or state pension only?' select 'Yes'; 'Employment completed' is shown.",
+     "Run the same SELECT again."),
+  a="After 'Full time education': WorkingSituationId = 14, which dbo.WorkingSituation names 'Retired'.\n"
+    "After 'Retired': WorkingSituationId = 15, which dbo.WorkingSituation names 'Full time education'.",
+  e="'Full time education' is saved as 15 and 'Retired' as 14 (as in dbo.WorkingSituation and the backend enum), or the "
+    "app and the server use the same ids.",
+  ev=[r"artifacts\discovery\lp\l23.png"],
+  status=FUTURE,
+  b=AND, rep="Android 14.0.0 (1798445344) 3x: 'Full time education' saved as 14 on 2 accounts (28/12, runs dm_and_v14_full1 "
+             "and dm_abs_v14_full3), 'Retired' saved as 15 (29/12, manual check on the Redmi 9A)."),
 
- dict(id="DM-16",
-  t="Your details: spelling mistake 'Please select a option' in the empty Gender field",
-  s="Your details", p="Android", sev="Low",
-  d="On a new account the empty Gender dropdown shows the placeholder 'Please select a option' (grammar mistake: 'a' must be "
-    "'an'). The same text was seen once on iOS (17/12/2026) but could not be retested there.",
-  pre="A newly registered account (Your details not submitted yet). With the waiting list ON, register through the waiting "
-      "list form with the referral code SHOPTEST.",
-  st="1. Register a new account in the Shoppix app (stage) and log in.\n"
-     "2. Tap the menu icon (top left) > My Profile > Your details.\n"
-     "3. Look at the empty Gender field before choosing anything.",
-  a="The Gender field shows 'Please select a option'.",
-  e="The Gender field shows 'Please select an option'.",
-  ev=["gender_placeholder_092321.png", "gender_placeholder_092812.png"], b=AND,
-  rep="Android 3x: dm_phase1, dm_phase1_run2, fr_and_dm. iOS: seen once (fr_ios_dm), not retested."),
 
- dict(id="DM-20",
-  t="Gender option written differently in Your details ('Non Binary') and Household ('Non binary')",
-  s="Your details / Household", p="Android", sev="Low",
-  d="The same gender option is written with different capitalisation on two screens of My Profile. iOS writes 'Non Binary' "
-    "in both places.",
-  pre="Any account with Your details and Household completed; Household with at least 2 adults.",
-  st=steps("Your details",
-     "Tap the Gender dropdown and read the options: 'Non Binary'. Close it and tap the back arrow (leave without saving).",
-     "Open My Profile > Household and tap Next until question 4 'Who's who in your household?'.",
-     "On the 'Person 2' card tap the Gender dropdown and read the options: 'Non binary'.",
-     "Tap the back arrow and leave without saving."),
-  a="Your details shows 'Non Binary'; Household shows 'Non binary'.",
-  e="The same text in both places ('Non Binary', as on iOS).",
-  ev=[], b=AND, rep="Android 2x: fr_and_dm, rt_and."),
-
- dict(id="DM-21",
-  t="Shopping details: the completed message has no full stop",
-  s="Shopping details", p="Android", sev="Low",
-  d="Every other My Profile section, and Shopping details on iOS, end the completed message with a full stop; Android "
-    "Shopping details does not.",
-  pre="Any account with Shopping details completed.",
-  st=steps("Shopping details",
-     "Do not change anything; tap Done.",
-     "Read the message on the 'Shopping details completed' screen."),
-  a="'Thanks for sharing your responses' (no full stop).",
-  e="'Thanks for sharing your responses.' (with a full stop, as in the other sections and on iOS).",
-  ev=["shopping_message_101420.png"], b=AND, rep="Android 2x: dm_shop1, fr_and_dm."),
 ]
 
 for i, x in enumerate(D, 1):
@@ -279,20 +120,20 @@ ws.append(["ID", "Title", "Section", "Platform", "Severity", "Description", "Pre
 for x in D:
     files = []
     for f in x["ev"]:
-        src = os.path.join(SHOTS, f)
+        src = os.path.join(REPO, f) if "\\" in f else os.path.join(SHOTS, f)
         if os.path.exists(src):
-            name = f"{x['id']}_{f}"
+            name = f"{x['id']}_{os.path.basename(f)}"
             shutil.copy2(src, os.path.join(EV_DIR, name))
             files.append(name)
     ws.append([x["id"], x["t"], x["s"], x["p"], x["sev"], x["d"], x["pre"], x["st"], x["a"], x["e"], x["b"], x["rep"],
-               "\n".join(files) if files else "Automated test run log (no screenshot)", OPEN])
+               "\n".join(files) if files else "Automated test run log (no screenshot)", x.get("status", OPEN)])
 style(ws, [8, 40, 14, 10, 9, 55, 40, 75, 45, 40, 32, 36, 38, 28])
 for r in range(2, ws.max_row + 1):
     ws.cell(r, 5).fill = PatternFill("solid", fgColor=fill[ws.cell(r, 5).value])
 
 s = wb.create_sheet("Summary")
 s.append(["Shoppix - My Profile (Demographics) defects"])
-s.append(["Environment: stage. Found by the automated regression (10-17/12/2026); status reviewed against the v14 builds on 18/12/2026."])
+s.append(["Environment: stage. Found by the automated regression (10-17/12/2026); Android retested on 14.0.0 (1798445344) on 28-29/12/2026, iOS reviewed on 18/12/2026."])
 s.append(["Rule: an issue is listed only when it was reproduced 2 or more times (column 'Reproduced')."])
 s.append([AND])
 s.append([IOS])

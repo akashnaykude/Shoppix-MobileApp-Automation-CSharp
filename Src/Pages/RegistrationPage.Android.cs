@@ -17,7 +17,7 @@ public sealed class RegistrationPageAndroid : RegistrationPage
     protected override By Subtitle => AppiumBy.XPath(
         "//android.widget.TextView[contains(@text, 'Start snapping receipts') and contains(@text, 'earning rewards')]");
 
-    protected override By BackButton => AppiumBy.XPath("//android.widget.ImageView[@content-desc='Back']");
+    protected override By BackButton => AppiumBy.XPath("//android.widget.ImageView[@content-desc='Back' or contains(@content-desc, '_button_back')]");
 
     protected override By EmailLabel => AppiumBy.XPath("//android.widget.TextView[@text='Email']");
 

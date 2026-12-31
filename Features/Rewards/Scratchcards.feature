@@ -60,15 +60,3 @@ Feature: Rewards - Scratchcards
       When user opens "Check now" on Rewards
       Then Scratchcards should show "No scratchcards available!" and "You have no scratchcards at the moment. You can get more by snapping receipts and completing surveys."
       And "Submit receipt" should open the receipt camera
-
-  # App defects waiting for a fix. Remove @ignore from a scenario once its fix ships and run it on every target.
-  @known_defects
-  Rule: Known defects - Pending app fixes
-
-    # iOS (15/12/2026, artifacts/discovery/re2/e03): "...at the moment. you can get more..." with a small "y" (Android "You
-    # can"). Until the fix, the empty scratchcards scenario accepts it on iOS.
-    @ignore @ui @ios @empty_account
-    Scenario: Known defects - The no-scratchcards text starts its second sentence with a capital letter
-      Given user is logged in with the empty account and on Home
-      When user opens "Check now" on Rewards
-      Then Scratchcards should say exactly "You have no scratchcards at the moment. You can get more by snapping receipts and completing surveys."

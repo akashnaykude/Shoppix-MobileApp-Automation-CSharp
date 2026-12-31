@@ -771,7 +771,7 @@ public sealed partial class DemographicsSteps
         var page = House;
         var expected = new[] { first, second, third, fourth };
         var shown = page.CardGenderOptions(_testCard);
-        // The case of "Non binary" is checked by a known defect (Your details and Household write it differently).
+        // The case of "Non Binary" is checked by the Your details scenario that compares both screens.
         _checks.Check(shown.Select(s => DemographicsPage.Norm(s).ToLowerInvariant()).SequenceEqual(expected.Select(e => DemographicsPage.Norm(e).ToLowerInvariant())), () =>
             $"'{_testCard}' offers the genders {Show(shown)} instead of {Show(expected)} (evidence {page.SaveEvidence("household_genders")})");
     }
@@ -1289,21 +1289,11 @@ public sealed partial class DemographicsSteps
     }
 
     [Then("^the ethnicity question should be empty and must be answered to save Household$")]
-    public void ThenEthnicityRequired() => CheckEthnicityRequired(emptyChecked: true);
-
-    /// <summary>iOS shows the removed adult's ethnicity (known defect candidate): only the answer and Done are checked there.</summary>
-    [Then("^the ethnicity question should be empty on Android and must be answered to save Household$")]
-    public void ThenEthnicityRequiredEmptyOnAndroid() => CheckEthnicityRequired(emptyChecked: IsAndroid);
-
-    private void CheckEthnicityRequired(bool emptyChecked)
+    public void ThenEthnicityRequired()
     {
         var page = House;
         page.Tap("Next");
-        if (emptyChecked)
-        {
-            ThenEthnicityEmpty();
-        }
-
+        ThenEthnicityEmpty();
         page.PickEthnicity(false, "Chinese");
         _checks.Check(page.IsEnabled("Done"), () => $"Done stays disabled with the ethnicity 'Chinese' (evidence {page.SaveEvidence("household_ethnicity_answered")})");
         _checks.AssertAll();
@@ -1472,44 +1462,6 @@ public sealed partial class DemographicsSteps
         _checks.Check(size == _household.Size.ToString(), () => $"Reopened Household shows the size '{size}' instead of {_household.Size}");
         LeaveSections();
         _checks.AssertAll();
-    }
-
-    // ---------- Known defects ----------
-
-    [Then("^an adult's birth year 1900 should be refused$")]
-    public void ThenYear1900Refused()
-    {
-        var adult = Others(House.Cards()).First();
-        CheckCardValueRefused(adult, PersonField.BirthYear, "1900");
-        _checks.AssertAll();
-    }
-
-    [Then("^a person's name should refuse \"(.*)\", \"(.*)\" and 51 letters$")]
-    public void ThenNameRefused(string first, string second)
-    {
-        var adult = Others(House.Cards()).First();
-        foreach (var name in new[] { first, second, Letters(51) })
-        {
-            CheckCardValueRefused(adult, PersonField.Name, name);
-        }
-
-        _checks.AssertAll();
-    }
-
-    /// <summary>A refused value shows a message or keeps Next disabled; the saved value is typed back afterwards.</summary>
-    private void CheckCardValueRefused(PersonCard card, PersonField field, string value)
-    {
-        var page = House;
-        var shown = page.SetCardText(card.Header, field, value);
-        var messages = page.Messages();
-        var refused = messages.Count > 0 || !page.IsEnabled("Next");
-        _checks.Check(refused, () => $"'{card.Header}' accepts the {field} '{value}' (shows '{shown}'; evidence {page.SaveEvidence("household_refused")})");
-        page.SetCardText(card.Header, field, field switch
-        {
-            PersonField.Name => card.Name,
-            PersonField.BirthYear => card.BirthYear,
-            _ => card.BirthMonth,
-        });
     }
 
     [Then("^Gender options should be written the same as in Household$")]

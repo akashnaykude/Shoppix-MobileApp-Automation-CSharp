@@ -17,7 +17,7 @@ public sealed class NotificationsPageAndroid : NotificationsPage
 
     private static readonly HashSet<string> CardButtons = new()
     {
-        "View voucher", "Scratch now", "Start now", "Snap now", "Forward my e-receipt", "See Receipt", "Connect now",
+        "View voucher", "Scratch now", "Start now", "Snap now", "Forward my e-receipt", "See Receipt", "Connect now", "Learn how",
     };
 
     public NotificationsPageAndroid(AppiumDriver driver) : base(driver)
@@ -54,7 +54,9 @@ public sealed class NotificationsPageAndroid : NotificationsPage
 
         var nodes = Nodes(source);
         var (_, h) = ScreenSize();
-        return nodes.Any(n => n.Desc == "Back" && n.Y2 < h / 8) && nodes.Any(n => n.Text == "Notifications" && n.Y2 < h / 8);
+        // Header bottom: y 297 of 2376 on the Realme 7342ffa0 (= h / 8), so h / 6 (run sanity_v14_1229).
+        return nodes.Any(n => (n.Desc == "Back" || n.Desc == "notifications_button_back") && n.Y2 <= h / 6) &&
+               nodes.Any(n => n.Text == "Notifications" && n.Y2 <= h / 6);
     }
 
     protected override List<NotificationItem> ParseItems(string source)
@@ -68,7 +70,10 @@ public sealed class NotificationsPageAndroid : NotificationsPage
             var t = texts[i];
             if (!Age.IsMatch(t.Text))
             {
-                if (CardButtons.Contains(t.Text) && items.Count > 0 && pending.Count == 0 && items[^1].Button is null)
+                // A card button sits centred under the age, a heading starts at the left with the other texts ("Learn how"
+                // of "Earn more with email receipts" was read as the next heading, run sanity_v14_1229f).
+                var centred = items.Count > 0 && t.X1 > items[^1].Body.X1 + 80;
+                if ((CardButtons.Contains(t.Text) || centred) && items.Count > 0 && pending.Count == 0 && items[^1].Button is null)
                 {
                     items[^1] = items[^1] with { Button = t.Text, ButtonNode = t };
                     continue;
@@ -118,6 +123,7 @@ public sealed class NotificationsPageAndroid : NotificationsPage
     protected override (int Top, int Bottom) ListArea()
     {
         var (_, h) = ScreenSize();
-        return (h * 200 / 1600, h - 80);
+        // Bottom above a 3-button navigation bar (Realme 7342ffa0: bar from y 2244 of 2376; h - 80 started the scroll in it).
+        return (h * 200 / 1600, Math.Min(h - 80, h * 92 / 100));
     }
 }
