@@ -51,7 +51,25 @@ public sealed class ContinueWithEmailPageIos : ContinueWithEmailPage
         return missing;
     }
 
-    private List<AppiumElement> OrderedFields() => FindAll(Fields).OrderBy(e => e.Location.Y).ToList();
+    // Document order is the screen order (artifacts/discovery/cwi i26-i33): no rect call per field (each one is an internet
+    // round trip on BrowserStack, run cwe_ios11: 32 rect calls in the toggles step alone).
+    private List<AppiumElement> OrderedFields() => FindAll(Fields).ToList();
+
+    private static readonly System.Text.RegularExpressions.Regex FieldNode = new(
+        "<XCUIElementType(TextField|SecureTextField)\\b[^>]*>", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    /// <summary>Type and value of the three fields in screen order, from one page-source read (a placeholder = empty).</summary>
+    private List<(bool Secure, string Value)> FieldStates() => FieldNode.Matches(PageSource()).Select(m =>
+    {
+        string Attribute(string name)
+        {
+            var a = System.Text.RegularExpressions.Regex.Match(m.Value, $"\\b{name}=\"([^\"]*)\"");
+            return a.Success ? System.Net.WebUtility.HtmlDecode(a.Groups[1].Value) : "";
+        }
+
+        var (value, placeholder) = (Attribute("value"), Attribute("placeholderValue"));
+        return (m.Groups[1].Value == "SecureTextField", placeholder.Length > 0 && value == placeholder ? "" : value);
+    }).ToList();
 
     public override void Fill(string email, string password, string confirm)
     {
@@ -114,17 +132,13 @@ public sealed class ContinueWithEmailPageIos : ContinueWithEmailPage
         WaitForCondition(() => !Present(Ok), 4);
     }
 
-    public override void ToggleVisibility(int field) => FindAll(Toggles).OrderBy(e => e.Location.Y).ElementAt(field - 1).Click();
+    public override void ToggleVisibility(int field) => FindAll(Toggles).ElementAt(field - 1).Click();
 
-    public override bool IsShowing(int field, string expected)
-    {
-        var element = OrderedFields()[field];
-        return element.TagName == "XCUIElementTypeTextField" && FieldValue(element) == expected;
-    }
+    public override bool IsShowing(int field, string expected) => FieldStates() is var f && field < f.Count && !f[field].Secure && f[field].Value == expected;
 
-    public override bool IsMasked(int field) => OrderedFields()[field].TagName == "XCUIElementTypeSecureTextField";
+    public override bool IsMasked(int field) => FieldStates() is var f && field < f.Count && f[field].Secure;
 
-    public override List<string> Values() => OrderedFields().Select(FieldValue).ToList();
+    public override List<string> Values() => FieldStates().Select(f => f.Value).ToList();
 
     public override void TapBack()
     {

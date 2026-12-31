@@ -11,8 +11,6 @@ namespace Shoppix.MobileApp.Automation.Pages;
 /// </summary>
 public sealed class EmailForNotificationsPageIos : EmailForNotificationsPage
 {
-    private static readonly By EmailButtons = AppiumBy.XPath("//XCUIElementTypeButton[contains(@label,'@')]");
-
     public EmailForNotificationsPageIos(AppiumDriver driver) : base(driver)
     {
     }
@@ -33,20 +31,32 @@ public sealed class EmailForNotificationsPageIos : EmailForNotificationsPage
         return missing;
     }
 
+    private static readonly System.Text.RegularExpressions.Regex EmailRow = new(
+        "<XCUIElementTypeButton\\b[^>]*\\blabel=\"([^\"]*@[^\"]*)\"[^>]*>", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    private static System.Drawing.Size? s_window;
+
     public override List<Option> Options()
     {
-        var rows = FindAll(EmailButtons).OrderBy(e => e.Location.Y).ToList();
+        // One page-source read for the rows (label, x, y) instead of a find + rect + label call per row (BrowserStack).
+        var rows = EmailRow.Matches(PageSource()).Select(m =>
+        {
+            int Number(string name) =>
+                int.TryParse(System.Text.RegularExpressions.Regex.Match(m.Value, $"\\b{name}=\"(-?\\d+)").Groups[1].Value, out var n) ? n : 0;
+            return (Email: System.Net.WebUtility.HtmlDecode(m.Groups[1].Value), X: Number("x"), Y: Number("y"));
+        }).OrderBy(r => r.Y).ToList();
         if (rows.Count == 0)
         {
             return new List<Option>();
         }
 
         var image = PngImage.Decode(Driver.GetScreenshot().AsByteArray);
-        var scale = (double)image.Width / Driver.Manage().Window.Size.Width;
+        s_window ??= Driver.Manage().Window.Size;
+        var scale = (double)image.Width / s_window.Value.Width;
         return rows.Select(row =>
         {
             // The radio's centre: 29 pt from the row's left edge, 18 pt from its top (i36: row y 265, radio 48,283).
-            int cx = (int)((row.Location.X + 29) * scale), cy = (int)((row.Location.Y + 18) * scale);
+            int cx = (int)((row.X + 29) * scale), cy = (int)((row.Y + 18) * scale);
             var turquoise = 0;
             for (var dx = -6; dx <= 6; dx += 3)
             {
@@ -60,7 +70,7 @@ public sealed class EmailForNotificationsPageIos : EmailForNotificationsPage
                 }
             }
 
-            return new Option(Attr(row, "label") ?? "", turquoise >= 5);
+            return new Option(row.Email, turquoise >= 5);
         }).ToList();
     }
 

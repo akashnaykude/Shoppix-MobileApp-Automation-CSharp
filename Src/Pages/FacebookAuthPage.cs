@@ -39,6 +39,7 @@ public sealed class FacebookAuthPage : BasePage
         var seenFacebook = false;
         var codeRequestedAt = DateTime.UtcNow;
         var credentialsTyped = false;
+        var loginRetaps = 0;
         while (sw.Elapsed.TotalSeconds < timeout)
         {
             try
@@ -108,8 +109,17 @@ public sealed class FacebookAuthPage : BasePage
                     var password = FindAll(AppiumBy.XPath("//*[@package='com.facebook.katana']//android.widget.EditText"));
                     if (password.Count > 0 && lower.Contains("password") && !credentialsTyped)
                     {
-                        password[0].Click();
-                        password[0].SendKeys(FacebookAccount.Password);
+                        // A fresh Facebook app (BrowserStack with BS_OTHER_APPS) shows the email field above the password.
+                        if (password.Count >= 2)
+                        {
+                            password[0].Click();
+                            password[0].Clear();
+                            password[0].SendKeys(FacebookAccount.Email);
+                            codeRequestedAt = DateTime.UtcNow;
+                        }
+
+                        password[^1].Click();
+                        password[^1].SendKeys(FacebookAccount.Password);
                         credentialsTyped = true;
                         // Google's autofill list and the keyboard cover the Log in button: close them first.
                         for (var i = 0; i < 2 && (PageSource().Contains("package=\"com.google.android.gms\"") || KeyboardShown()); i++)
@@ -206,7 +216,8 @@ public sealed class FacebookAuthPage : BasePage
 
                 if (source.Contains("package=\"com.android.chrome\""))
                 {
-                    return "Facebook opened its web login in Chrome (no Facebook app session on this device)";
+                    seenFacebook = true;
+                    return ChromeStep(source, lower);
                 }
 
                 // Right after the tap Shoppix is still in front: give the Facebook app time to open (run cwe_and11).
@@ -226,12 +237,16 @@ public sealed class FacebookAuthPage : BasePage
                 return null;
             }
 
-            var continueAs = FindAll(new ByIosNSPredicate("type == 'XCUIElementTypeButton' AND label BEGINSWITH 'Continue as'"));
-            if (continueAs.Count > 0)
+            // Each find is an internet round trip on BrowserStack: look in the source first, find only what is there (cwe_ios11).
+            if (lower.Contains("continue as"))
             {
-                continueAs[0].Click();
-                Thread.Sleep(800);
-                return null;
+                var continueAs = FindAll(new ByIosNSPredicate("type == 'XCUIElementTypeButton' AND label BEGINSWITH 'Continue as'"));
+                if (continueAs.Count > 0)
+                {
+                    continueAs[0].Click();
+                    Thread.Sleep(800);
+                    return null;
+                }
             }
 
             if (!lower.Contains("facebook.com"))
@@ -244,7 +259,8 @@ public sealed class FacebookAuthPage : BasePage
                 return "Facebook asks for a human challenge (captcha): Facebook sign-in cannot be automated on this device";
             }
 
-            if (Present(AppiumBy.XPath("//XCUIElementTypeTextField[@name='Mobile number or email address']")) && !credentialsTyped)
+            if (!credentialsTyped && source.Contains("Mobile number or email address") &&
+                Present(AppiumBy.XPath("//XCUIElementTypeTextField[@name='Mobile number or email address']")))
             {
                 Find(AppiumBy.XPath("//XCUIElementTypeTextField[@name='Mobile number or email address']"), 4).SendKeys(FacebookAccount.Email);
                 Find(AppiumBy.XPath("//XCUIElementTypeSecureTextField"), 4).SendKeys(FacebookAccount.Password);
@@ -256,7 +272,7 @@ public sealed class FacebookAuthPage : BasePage
             }
 
             // Passkey sheet of iOS ("You don't have any passwords or passkeys saved ..."), then Facebook's "Something went wrong".
-            if (Present(new ByIosNSPredicate("type == 'XCUIElementTypeButton' AND name == 'close'")) && lower.Contains("passkey"))
+            if (lower.Contains("passkey") && Present(new ByIosNSPredicate("type == 'XCUIElementTypeButton' AND name == 'close'")))
             {
                 Find(new ByIosNSPredicate("type == 'XCUIElementTypeButton' AND name == 'close'"), 3).Click();
                 Thread.Sleep(700);
@@ -320,7 +336,150 @@ public sealed class FacebookAuthPage : BasePage
                 return null;
             }
 
-            Thread.Sleep(1000);
+            // A page source on BrowserStack takes ~1 s by itself: a short pause is enough between two looks.
+            Thread.Sleep(400);
+            return null;
+        }
+
+        // Android without the Facebook app (BrowserStack): m.facebook.com in a Chrome tab (artifacts/discovery/cwa a02-a12):
+        // login form -> Google passkey sheet (Back) -> "Use face scan ... Try another way" -> "Choose a way to confirm" -> Email
+        // -> code from Gmail -> Continue. A human challenge (FunCaptcha) is reported, never solved.
+        string? ChromeStep(string source, string lower)
+        {
+            By Web(string text) => AppiumBy.XPath(
+                $"//*[@package='com.android.chrome' and (@text='{text}' or @content-desc='{text}')]");
+
+            bool TapWeb(string text)
+            {
+                var found = FindAll(Web(text));
+                if (found.Count == 0)
+                {
+                    return false;
+                }
+
+                found[^1].Click();
+                return true;
+            }
+
+            if (lower.Contains("running security checks"))
+            {
+                Thread.Sleep(1500);
+                return null;
+            }
+
+            // The cookie consent sheet covers the login form and swallows the "Log in" tap (run cwe_abs6, 31/12/2026).
+            if (lower.Contains("allow the use of cookies") && (TapWeb("Decline optional cookies") || TapWeb("Allow all cookies")))
+            {
+                Thread.Sleep(1200);
+                return null;
+            }
+
+            // Same login form still showing after the cookie sheet: the first "Log in" tap was lost, tap it again.
+            if (credentialsTyped && loginRetaps < 2 && source.Contains("m_login_password") && !lower.Contains("allow the use of cookies"))
+            {
+                loginRetaps++;
+                TapWeb("Log in");
+                Thread.Sleep(2500);
+                return null;
+            }
+
+            if (lower.Contains("save password?") && (TapWeb("Never") || TapWeb("No thanks") || TapWeb("Not now")))
+            {
+                Thread.Sleep(600);
+                return null;
+            }
+
+            if (!credentialsTyped && source.Contains("m_login_email"))
+            {
+                var email = FindAll(AppiumBy.XPath("//*[@resource-id='m_login_email']"));
+                var password = FindAll(AppiumBy.XPath("//*[@resource-id='m_login_password']"));
+                if (email.Count > 0 && password.Count > 0)
+                {
+                    email[0].Click();
+                    email[0].SendKeys(FacebookAccount.Email);
+                    password[0].Click();
+                    password[0].SendKeys(FacebookAccount.Password);
+                    credentialsTyped = true;
+                    codeRequestedAt = DateTime.UtcNow;
+                    if (KeyboardShown())
+                    {
+                        SafeBack();
+                    }
+
+                    TapWeb("Log in");
+                    Thread.Sleep(2500);
+                    return null;
+                }
+            }
+
+            if ((lower.Contains("enter the code") || lower.Contains("check your email")) && !codeTyped)
+            {
+                var code = FetchSecurityCode(codeRequestedAt.AddSeconds(-30));
+                if (code is null)
+                {
+                    return "the Facebook security code mail did not arrive";
+                }
+
+                var field = FindAll(AppiumBy.XPath("//*[@package='com.android.chrome']//android.widget.EditText")).FirstOrDefault();
+                if (field is null)
+                {
+                    Thread.Sleep(800);
+                    return null;
+                }
+
+                field.Click();
+                field.SendKeys(code);
+                codeTyped = true;
+                if (KeyboardShown())
+                {
+                    SafeBack();
+                }
+
+                TapWeb("Continue");
+                Thread.Sleep(2500);
+                return null;
+            }
+
+            if (lower.Contains("choose a way to confirm"))
+            {
+                var email = FindAll(AppiumBy.XPath(
+                    "//*[@package='com.android.chrome' and (starts-with(@text,'Email,') or starts-with(@content-desc,'Email,'))]"));
+                if (email.Count == 0)
+                {
+                    return "Facebook offers no email code to confirm the login";
+                }
+
+                codeRequestedAt = DateTime.UtcNow;
+                email[0].Click();
+                Thread.Sleep(500);
+                TapWeb("Continue");
+                codeAsked = true;
+                Thread.Sleep(2500);
+                return null;
+            }
+
+            if (lower.Contains("try another way") && !codeAsked && TapWeb("Try another way"))
+            {
+                Thread.Sleep(2000);
+                return null;
+            }
+
+            if (lower.Contains("save your login info") && TapWeb("Not now"))
+            {
+                Thread.Sleep(1200);
+                return null;
+            }
+
+            var cont = FindAll(AppiumBy.XPath(
+                "//*[@package='com.android.chrome' and (starts-with(@text,'Continue as') or starts-with(@content-desc,'Continue as'))]"));
+            if (cont.Count > 0)
+            {
+                cont[0].Click();
+                Thread.Sleep(1500);
+                return null;
+            }
+
+            Thread.Sleep(700);
             return null;
         }
     }
@@ -337,11 +496,11 @@ public sealed class FacebookAuthPage : BasePage
         return true;
     }
 
-    /// <summary>"12345678 is your security code" mail from Facebook to the Facebook email.</summary>
+    /// <summary>"12345678 is your security code" mail from Facebook to the Facebook email (Appium kept alive while waiting).</summary>
     private static string? FetchSecurityCode(DateTime sentAfterUtc)
     {
-        var mail = GmailReader.FetchEmail(TestHost.GmailAddress, TestHost.GmailAppPassword, "is your security code",
-            FacebookAccount.Email, sentAfterUtc, timeoutSeconds: 90, pollSeconds: 3);
+        var mail = RateLimit.KeepAliveWhile(Task.Run(() => GmailReader.FetchEmail(TestHost.GmailAddress, TestHost.GmailAppPassword,
+            "is your security code", FacebookAccount.Email, sentAfterUtc, timeoutSeconds: 90, pollSeconds: 3)));
         var code = mail is null ? null : Regex.Match(mail.Subject, @"\b(\d{6,8})\b").Groups[1].Value;
         Console.WriteLine($"Facebook security code mail: {(string.IsNullOrEmpty(code) ? "not found" : "found")}");
         return string.IsNullOrEmpty(code) ? null : code;

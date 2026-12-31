@@ -312,8 +312,11 @@ Notes: `Docs\Demographics\user_trigger_discovery.md`. Feature `Features\Demograp
 Notes: `Docs\Settings\ContinueWithEmail_discovery.md`. Rule `@continue_with_email` in `Features\Settings.feature` (steps
 `Steps\SettingsSteps.ContinueWithEmail.cs`). Rules agreed with the user (30/12/2026):
 
-- Budget 5 min per platform (measured: Android local 4.9 in cwe_and17 31/12/2026, iOS BrowserStack 7.9 before the speed fixes; iOS BrowserStack got a Facebook reCAPTCHA when Facebook runs came less than ~10-30 min apart). A captcha is not a blocker (user, 31/12/2026): never solve it, quit, wait ~25-30 min and retry in a new session (or find another way); keep Facebook runs ~30 min apart..
-- One test Facebook account (`FB_EMAIL`); never run two targets at once. Each run registers a Facebook-only account and deletes
+- Budget 5 min per platform (measured 31/12/2026: Android local 4.8 (cwe_and18), iOS BrowserStack 6.6 (cwe_ios12); the user wants 3 min local / 3-5 min BrowserStack, which needs a second test Facebook account and two devices in parallel (floor on one device ~4.5 / ~6 min, Docs\Settings\ContinueWithEmail_discovery.md); iOS BrowserStack got a Facebook reCAPTCHA when Facebook runs came less than ~10-30 min apart). A captcha is not a blocker (user, 31/12/2026): never solve it, quit, wait ~25-30 min and retry in a new session (or find another way); keep Facebook runs ~30 min apart..
+- Two test Facebook accounts (user, 31/12/2026): `FB_EMAIL` (Android local + iOS BrowserStack) and `FB2_EMAIL` / `FB2_PASSWORD`
+  ("Akash New Shoppix", made on a phone number; Android BrowserStack, chosen by `FacebookAccount.UsesSecond`, `FB_ACCOUNT=1|2`
+  forces one). FB2 needs an email (Gmail + alias) on the Facebook account before use: security codes and the Shoppix email come from it.
+- Never run two targets at once on the same Facebook account. Each run registers a Facebook-only account and deletes
   it. Its email equals the Android local rewards account's email: the tests give that account `akashshoppix+fbswap@gmail.com`
   for the time of the test and restore it (approved DB swap; `artifacts\state\fb_email_swap.json`). Approved unlink statement:
   `UPDATE AppUser SET FacebookEmail=NULL, FaceBookId=NULL WHERE Id='<id>'` (stage-shoppix-p-db, only our test accounts).
