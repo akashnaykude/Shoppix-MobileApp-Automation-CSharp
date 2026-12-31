@@ -25,9 +25,21 @@ public static class FacebookAccount
     private const string VerifyApi = "https://staging-api.shoppixapp.com/api/shoppixpublic/me/valid_email";
     private static readonly HttpClient Http = new(new HttpClientHandler { AllowAutoRedirect = true }) { Timeout = TimeSpan.FromSeconds(30) };
 
-    public static string Email => Env("FB_EMAIL");
+    /// <summary>
+    /// Second test Facebook account (FB2_EMAIL / FB2_PASSWORD, user 31/12/2026) for Android BrowserStack, so the Chrome logins there
+    /// do not add to the first account's login count (captcha). FB_ACCOUNT=1|2 forces one.
+    /// </summary>
+    public static bool UsesSecond => Environment.GetEnvironmentVariable("FB_ACCOUNT") switch
+    {
+        "2" => true,
+        "1" => false,
+        _ => TestHost.Platform == MobilePlatform.Android && string.IsNullOrEmpty(Hooks.LocalUdid)
+             && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("FB2_EMAIL")),
+    };
 
-    public static string Password => Env("FB_PASSWORD");
+    public static string Email => Env(UsesSecond ? "FB2_EMAIL" : "FB_EMAIL");
+
+    public static string Password => Env(UsesSecond ? "FB2_PASSWORD" : "FB_PASSWORD");
 
     private static string SwapFile => Path.Combine(Hooks.FindProjectRoot(), "artifacts", "state", "fb_email_swap.json");
 
@@ -36,9 +48,11 @@ public static class FacebookAccount
     /// <summary>The active Shoppix account linked to the test Facebook account (null when none).</summary>
     public static Row? LinkedAccount()
     {
+        // A Facebook account made on a phone number gives Shoppix no email (FB2, run cwe_abs8): the test types it, so the row
+        // has the Facebook id with the typed email as login email and maybe no FacebookEmail.
         using var command = Command(
             "SELECT CAST(Id AS varchar(36)), Email, TemporaryEmail, ShoppixEmail, FacebookEmail, AccountStatus FROM AppUser " +
-            "WHERE FacebookEmail = @fb AND AccountStatus <> 1");
+            "WHERE (FacebookEmail = @fb OR (Email = @fb AND FaceBookId IS NOT NULL)) AND AccountStatus <> 1");
         command.Parameters.AddWithValue("@fb", Email);
         using var reader = command.ExecuteReader();
         return reader.Read() ? ReadRow(reader) : null;
@@ -69,9 +83,8 @@ public static class FacebookAccount
         var changes = new List<string>();
         if (LinkedAccount() is { } linked)
         {
-            using var unlink = Command("UPDATE AppUser SET FacebookEmail = NULL, FaceBookId = NULL WHERE Id = @id AND FacebookEmail = @fb");
+            using var unlink = Command("UPDATE AppUser SET FacebookEmail = NULL, FaceBookId = NULL WHERE Id = @id");
             unlink.Parameters.AddWithValue("@id", Guid.Parse(linked.Id));
-            unlink.Parameters.AddWithValue("@fb", Email);
             unlink.ExecuteNonQuery();
             changes.Add($"Facebook unlinked from {linked.Email} ({linked.Id})");
         }

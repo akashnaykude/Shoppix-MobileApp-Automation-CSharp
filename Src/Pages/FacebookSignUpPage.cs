@@ -58,6 +58,18 @@ public sealed class FacebookSignUpPage : BasePage
             {
                 try
                 {
+                    if (!Ios)
+                    {
+                        // Facebook gave no email (an account made on a phone number, FB2): the field is empty and editable.
+                        var emailField = FindAll(AppiumBy.XPath("//android.widget.EditText[@resource-id='waitlist_textfield_email']")).FirstOrDefault();
+                        if (emailField is not null && emailField.Enabled &&
+                            (string.IsNullOrEmpty(emailField.Text) || emailField.Text == "Enter your email"))
+                        {
+                            Console.WriteLine("Facebook gave Shoppix no email: typing " + FacebookAccount.Email);
+                            waitingList.EnterEmail(FacebookAccount.Email);
+                        }
+                    }
+
                     waitingList.EnterPostcode(postcode);
                     waitingList.SelectAgeRange(age);
                     waitingList.EnterReferralCode(referral);
@@ -68,6 +80,7 @@ public sealed class FacebookSignUpPage : BasePage
                 catch (WebDriverException ex)
                 {
                     Console.WriteLine("Facebook waiting list form: retrying after " + ex.GetType().Name);
+                    DismissKeyboardIfNeeded();
                 }
 
                 Thread.Sleep(1500);

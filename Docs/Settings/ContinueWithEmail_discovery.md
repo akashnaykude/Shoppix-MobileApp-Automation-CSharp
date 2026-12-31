@@ -37,6 +37,38 @@ iOS `.\Tools\BrowserStack\run_bs.ps1 -Filter '<same>' -Name <run>`.
   "Something went wrong" OK -> "Try another way" -> Email -> code from Gmail -> "Continue as Akash". No captcha seen.
 - Android BrowserStack: m.facebook.com in a Chrome tab; the first attempt reached the passkey / email-code choice, the second
   attempt got "Complete a challenge to verify you're a human" (FunCaptcha): not automatable. Android BrowserStack is optional.
+- 31/12/2026 Android BrowserStack, 3 more tries (all FunCaptcha right after the credentials, never solved):
+  - cwe_abs1: Galaxy S23, Chrome tab (the Chrome flow is now automated in `FacebookAuthPage.ChromeStep`).
+  - cwe_abs4: Galaxy S22 with the Facebook app installed (`BS_DEVICE`, `BS_OS_VERSION`, `BS_OTHER_APPS` = the Redmi's
+    Facebook 591 APK, 32-bit only, uploaded as bs://7aad3381e3a987523a91f34a48cae47be3c5b541): Shoppix still opened the Chrome
+    tab (BrowserStack instruments other apps, so the Facebook SDK does not use them, most likely).
+  - cwe_abs5: Galaxy S23 through a BrowserStackLocal --force-local tunnel (`BS_LOCAL`, office IP): still the challenge, so it
+    is the fresh browser / device and the many logins of the day, not the cloud IP.
+  Next try: after a long pause (next day), first Facebook login of the day (user, 31/12/2026: Android BrowserStack first,
+  the other platforms after it). Command (default Galaxy S23, Chrome flow, no tunnel / other apps):
+  `.\Tools\BrowserStack\run_bs.ps1 -Filter 'TestCategory=continue_with_email&TestCategory!=known_defects' -Name cwe_abs6 -Platform android -App bs://1ecfc63854c66dde92104088735a619469a33608`
+  On a captcha: stop, no retry the same morning. The Chrome flow after the login form (passkey sheet, Try another way, email
+  code) is written from the cwa screens but not run yet: check the first run's screenshots.
+  - cwe_abs6 (31/12/2026 16:22 IST, ~6 h pause): no captcha, but Facebook's "Allow the use of cookies by Facebook on this
+    browser?" sheet covered the filled form and swallowed the "Log in" tap (timeout 150 s). Fixed in `ChromeStep`: tap
+    "Decline optional cookies" (else "Allow all cookies"), then tap "Log in" again while the form still shows (max 2).
+  - cwe_abs7 (16:27 IST, the rerun with the fix): "Confirm you are human" reCAPTCHA Enterprise right after the login. Stopped,
+    not solved. Next: next morning, first Facebook login of the day, Android BrowserStack before the other platforms.
+  - 31/12/2026 second test Facebook account FB2 (made on a phone number, email theabnstuff@gmail.com added and confirmed):
+    cwe_abs8-10, 3 Chrome logins, no captcha. Facebook gives Shoppix no email for it: the waiting list Email field is empty and
+    editable, so `FacebookSignUpPage` types `FB2_EMAIL` (keyboard closed by `WaitingListPage.EnterEmail`). cwe_abs10: Scenario 1
+    passed (2.9 min, every validation); Scenario 2 passed connect, verify and Email for notifications, then Login with Facebook
+    ("Continue as") showed "Sorry - Incorrect email. Please try again." (seen once, from the session video at 11:58 UTC; the
+    account was deleted by the cleanup).
+  - cwe_abs11 (12:13 UTC, phone number already removed from the Facebook account by the user): same result, reproduced a
+    2nd time: Facebook consent lists "Email address", Shoppix still gets no email (waiting list Email empty), Scenario 1
+    passed (3.0 min), Scenario 2 "Incorrect email" on Login with Facebook. Evidence
+    `artifacts\screenshots\cwe_abs8_fb2_consent_email.png`, `cwe_abs8_fb2_waitlist_email_empty.png`,
+    `cwe_abs10_fb2_login_incorrect_email.png`, `cwe_abs11_fb2_login_incorrect_email.png`. Not raised: the user thinks it is the
+    Facebook account setup (the email was "Only me" until ~18:00 IST 31/12/2026, then made public).
+  - cwe_abs12 (18:06 IST, after the email was made public): FunCaptcha "Complete a challenge to verify you're a human" on FB2
+    (5th login in ~1 h, right after the account's contact/visibility changes). Stopped. Next: first login of the next morning
+    with FB2; check whether the waiting list Email now comes filled from Facebook.
 - **30/12/2026 ~21:45 IST: after ~15 Facebook logins in one evening (local + BrowserStack), the Facebook app showed "Akash, change
   your password to keep your account secure - Meta took steps to protect your account because someone may have hacked it".
   Not touched (user's decision). No more Facebook logins until the user has looked at it.**
@@ -114,6 +146,13 @@ Email for notifications (after verification; Android after a Home pull-to-refres
 | cwe_ios10 (31/12) | iOS BrowserStack | ~6 min later: reCAPTCHA. Rule: keep Facebook runs ~30 min apart, retry in a new session | - |
 | cwe_ios11 (31/12) | iOS BrowserStack | ~27 min later, one credentials login per run (new order: Facebook re-login before the email login, delete from the email login): 2/2 passed | 7.5 min |
 | cwe_and18 (31/12) | Android local | same design + speed fixes (iOS refresh straight after verify, one options read): 2/2 passed | 4.8 min (budget 5) |
+| cwe_and19 (31/12) | Android local | after the second speed batch: 2/2 passed (+15 s: the app started logged in to another account) | 5.1 min (~4.8 without the logout) |
+| cwe_ios12 (31/12) | iOS BrowserStack | second speed batch (fields in document order, field states / email rows from one page source, Facebook web loop looks in the source before finding): 2/2 passed | 6.6 min (was 7.5) |
+
+Speed floor (31/12/2026, user target 3 min local / 3-5 min BrowserStack): the fixed flows alone (Facebook registration, Facebook
+re-login, email login, delete) take ~2.4 min on Android and ~2.8 min on iOS, the rest are ~25 validations (server cases 4-7 s
+each). On one device with one Facebook account the floor is ~4.5-4.8 min Android and ~6-6.5 min iOS without dropping checks; the
+target needs the two scenarios in parallel on two devices with a second test Facebook account (not available).
 
 Speed audit (cwe_ios3): Facebook registration 92 s (web login + email code), password rules 62 s, two server cases 48 s, Facebook
 login 43 s, delete 42 s, email login 33 s. Applied (not yet verified, blocked): iOS keyboard closed once per form instead of per

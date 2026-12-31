@@ -284,7 +284,9 @@ public sealed partial class SettingsSteps
         Check(row.Email == FacebookAccount.Email && row.ShoppixEmail is null,
             $"A Facebook-only account should have the Facebook email as login and no Shoppix email (Email {row.Email}, ShoppixEmail {row.ShoppixEmail})");
         AccountFlows.NoteLoggedIn(FacebookAccount.Email);
-        OpenSettingsScreen();
+        // The registration ends on Home: open Settings straight away (no "already on settings?" lookups).
+        PageFactory.Home().OpenSettingsFromHome();
+        Assert.That(Settings.IsDisplayed(12), Is.True, "Settings screen was not displayed");
     }
 
     [Then("settings should offer continue with email but no change email or change password")]

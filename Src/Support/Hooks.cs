@@ -472,7 +472,8 @@ public sealed class Hooks
         _platformLabel = profile.Platform.Equals("ios", StringComparison.OrdinalIgnoreCase) ? "iOS" : "Android";
         bstackOptions["sessionName"] = $"{_platformLabel} - Automation run";
 
-        // BrowserStack's W3C protocol expects device/OS selection inside bstack:options.
+        // BrowserStack's W3C protocol expects device/OS selection inside bstack:options. BS_DEVICE / BS_OS_VERSION pick another
+        // device for one run (e.g. a 32-bit capable Galaxy S22 for the Facebook app of the Continue with email tests).
         if (caps.TryGetValue("appium:deviceName", out var deviceName) && deviceName is not null)
         {
             bstackOptions["deviceName"] = deviceName.ToString()!;
@@ -483,6 +484,31 @@ public sealed class Hooks
         {
             bstackOptions["osVersion"] = osVersion.ToString()!;
             caps.Remove("appium:platformVersion");
+        }
+
+        if (Environment.GetEnvironmentVariable("BS_DEVICE") is { Length: > 0 } device)
+        {
+            bstackOptions["deviceName"] = device.Trim();
+            if (Environment.GetEnvironmentVariable("BS_OS_VERSION") is { Length: > 0 } os)
+            {
+                bstackOptions["osVersion"] = os.Trim();
+            }
+        }
+
+        // BS_LOCAL=<identifier>: the device's traffic goes through a BrowserStackLocal --force-local tunnel on this machine, so
+        // sites see the office network instead of a cloud IP (Facebook web login asked a human challenge from the cloud).
+        if (Environment.GetEnvironmentVariable("BS_LOCAL") is { Length: > 0 } localId)
+        {
+            bstackOptions["local"] = true;
+            bstackOptions["localIdentifier"] = localId.Trim();
+        }
+
+        // Apps installed next to Shoppix (bs:// ids), e.g. the Facebook app so the Facebook login runs in the app, not in a
+        // Chrome tab that gets a human challenge (Android BrowserStack, 31/12/2026). BrowserStack takes it as a top-level
+        // appium capability (inside bstack:options it is refused as BROWSERSTACK_INVALID_CAPS).
+        if (Environment.GetEnvironmentVariable("BS_OTHER_APPS") is { Length: > 0 } otherApps)
+        {
+            caps["appium:otherApps"] = otherApps.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         }
 
         caps["bstack:options"] = bstackOptions;
