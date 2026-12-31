@@ -58,6 +58,12 @@ Feature: My Profile - Your details
       When user signs out, logs in again and opens Your details
       Then Your details should show the changed answers
 
+    # Android before 14.0.0 (1798445344) wrote "Non binary" in Household (fixed, run dm_and_v14_r2 29/12/2026).
+    @ui @android
+    Scenario: Your details - Gender options are written the same in Your details and Household
+      Given user is logged in with the profile account and on Your details
+      Then Gender options should be written the same as in Household
+
   @your_details_validation
   Rule: Your details validation - Wrong or missing answers are never saved
 
@@ -90,15 +96,15 @@ Feature: My Profile - Your details
         | 51 letters  | Please enter a valid <field>     | <Field> must be 50 characters or fewer       |
 
     @negative @validation
-    Scenario: Your details - Date of birth accepts only real dates of users from 18 to 100 years old
+    Scenario: Your details - Date of birth accepts real dates of users 18 or older, also more than 100 years ago
       Given user is logged in with the profile account and on Your details
-      # iOS accepts a 101st birthday today: see the known defect below.
+      # A date of birth more than 100 years ago must be accepted and saved (agreed with the user 18/12/2026).
       Then date of birth should give these results and an invalid date should never be saved
         | Date of birth                 | Android result                     | iOS result                               |
         | 18th birthday is today        | accepted                           | accepted                                 |
         | 18th birthday is tomorrow     | You must be at least 18 years old  | You must be 18 or older to use Shoppix   |
         | 101st birthday in three weeks | accepted                           | accepted                                 |
-        | 101st birthday is today       | Please enter a valid date of birth | not checked                              |
+        | 101st birthday is today       | accepted                           | accepted                                 |
         | a year in the future          | Please enter a valid year          | Done disabled                            |
         | year 1899                     | Please enter a valid year          | Done disabled                            |
         | day 00                        | Day must be between 01 and 31      | Done disabled                            |
@@ -160,38 +166,11 @@ Feature: My Profile - Your details
   @known_defects
   Rule: Known defects - Pending app fixes
 
-    @ignore @negative @validation
-    Scenario: Known defects - First name refuses letters mixed with digits
-      Given user is logged in with the profile account and on Your details
-      Then first name "Ak1sh" should be refused with "Please enter a valid first name"
-
-    @ignore @negative @validation
-    Scenario: Known defects - Address Line 1 refuses an address made only of symbols
-      Given user is logged in with the profile account and on Your details
-      Then Address Line 1 "@@@" should be refused with "Please enter a valid address"
-
     @ignore @validation
     Scenario: Known defects - Phone numbers accept the +44 format and refuse numbers that are too short
       Given user is logged in with the profile account and on Your details
       Then both phone numbers should accept "+447700900123"
       And both phone numbers should refuse "123" as too short
-
-    @ignore @ui
-    Scenario: Known defects - Your details shows "Please select an option" for an empty gender
-      Given user is logged in with a new account and on Your details
-      Then empty Gender should show "Please select an option"
-
-    # Android writes "Non Binary" in Your details and "Non binary" in Household (iOS writes "Non Binary" in both).
-    @ignore @ui @android
-    Scenario: Known defects - Android writes the gender options the same in Your details and Household
-      Given user is logged in with the profile account and on Your details
-      Then Gender options should be written the same as in Household
-
-    # iOS saves a date of birth more than 100 years ago; Android refuses it. To be discussed with the developers.
-    @ignore @validation @ios
-    Scenario: Known defects - iOS refuses a date of birth more than 100 years ago
-      Given user is logged in with the profile account and on Your details
-      Then date of birth "101st birthday is today" should be refused on Done
 
     # iOS keeps "sw1a 1aa" as typed, also after picking an address; Android changes it to "SW1A 1AA".
     @ignore @ui @ios

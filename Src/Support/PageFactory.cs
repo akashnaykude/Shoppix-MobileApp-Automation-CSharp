@@ -32,6 +32,16 @@ public static class PageFactory
 
     public static SettingsPage Settings() => Ios ? new SettingsPageIos(Driver) : new SettingsPageAndroid(Driver);
 
+    public static ContinueWithEmailPage ContinueWithEmail() =>
+        Ios ? new ContinueWithEmailPageIos(Driver) : new ContinueWithEmailPageAndroid(Driver);
+
+    public static EmailForNotificationsPage EmailForNotifications() =>
+        Ios ? new EmailForNotificationsPageIos(Driver) : new EmailForNotificationsPageAndroid(Driver);
+
+    public static FacebookAuthPage FacebookAuth() => new(Driver);
+
+    public static FacebookSignUpPage FacebookSignUp() => new(Driver);
+
     public static ChangePasswordPage ChangePassword() =>
         Ios ? new ChangePasswordPageIos(Driver) : new ChangePasswordPageAndroid(Driver);
 
@@ -66,9 +76,26 @@ public static class PageFactory
 
     public static ShoppingDetailsPage ShoppingDetails() => Ios ? new ShoppingDetailsPageIos(Driver) : new ShoppingDetailsPageAndroid(Driver);
 
+    public static UpdateReminderPopup UpdateReminder() => Ios ? new UpdateReminderPopupIos(Driver) : new UpdateReminderPopupAndroid(Driver);
+
     public static Pages.Rewards.RewardsPage Rewards() =>
         Ios ? new Pages.Rewards.RewardsPageIos(Driver) : new Pages.Rewards.RewardsPageAndroid(Driver);
 
     public static Pages.Notifications.NotificationsPage Notifications() =>
         Ios ? new Pages.Notifications.NotificationsPageIos(Driver) : new Pages.Notifications.NotificationsPageAndroid(Driver);
+
+    public static Pages.Receipts.ReceiptsPage Receipts() =>
+        Ios ? new Pages.Receipts.ReceiptsPageIos(Driver) : new Pages.Receipts.ReceiptsPageAndroid(Driver);
+
+    public static Pages.Challenge.ChallengePage Challenge() =>
+        Ios ? new Pages.Challenge.ChallengePageIos(Driver) : new Pages.Challenge.ChallengePageAndroid(Driver);
+
+    public static Pages.Passive.PassivePage Passive() =>
+        Ios ? new Pages.Passive.PassivePageIos(Driver) : new Pages.Passive.PassivePageAndroid(Driver);
+
+    public static Pages.Online.OnlinePage Online() =>
+        Ios ? new Pages.Online.OnlinePageIos(Driver) : new Pages.Online.OnlinePageAndroid(Driver);
+
+    public static Pages.Surveys.SurveysPage Surveys() =>
+        Ios ? new Pages.Surveys.SurveysPageIos(Driver) : new Pages.Surveys.SurveysPageAndroid(Driver);
 }

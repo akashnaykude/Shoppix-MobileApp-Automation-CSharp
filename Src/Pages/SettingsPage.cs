@@ -12,6 +12,10 @@ public enum SettingsOption
     Apple,
     Deactivate,
     Delete,
+    /// <summary>Facebook / Apple-only account: adds an email login ("Connect with email" on Android 14.0.0 (1798614205)).</summary>
+    ContinueWithEmail,
+    /// <summary>Account with two verified emails: which one gets the email notifications.</summary>
+    EmailForNotifications,
 }
 
 /// <summary>Menu -> Settings screen (account options list).</summary>
@@ -38,6 +42,12 @@ public abstract class SettingsPage : BasePage
 
     /// <summary>True when the screen offers an Apple login option.</summary>
     public abstract bool HasAppleOption();
+
+    /// <summary>
+    /// The option rows shown, top to bottom (one page-source read); null on iOS, where the visible list is not in the
+    /// XCUITest tree.
+    /// </summary>
+    public abstract List<string>? OptionTexts();
 
     /// <summary>
     /// The Facebook login started by the Facebook option: Android opens m.facebook.com in a Chrome custom tab (or the

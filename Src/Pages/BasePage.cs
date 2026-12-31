@@ -17,6 +17,12 @@ public abstract class BasePage
     protected BasePage(AppiumDriver driver) => Driver = driver;
 
     /// <summary>
+    /// Pause between two reads of a screen-reader WaitFor (a page source read itself takes ~240 ms on a local Android
+    /// device, 150-650 ms on BrowserStack): 100 ms instead of 150-250 ms (sanity speed audit, run sanity_v14_1229b).
+    /// </summary>
+    protected const int PollMs = 100;
+
+    /// <summary>
     /// Default for a platform-specific locator that the current platform subclass
     /// has not provided yet (e.g. an iOS locator still pending). Returns a locator
     /// that never matches so visibility checks degrade to false instead of throwing.

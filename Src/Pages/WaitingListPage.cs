@@ -368,7 +368,13 @@ public abstract class WaitingListPage : BasePage
     {
         // A focused field's keyboard (e.g. referral, focused by the age option tap) hides the checkbox and Continue.
         DismissKeyboardIfNeeded();
-        ScrollToText("consent to Worldpanel");
+        // UiScrollable costs 1.3-3 s (3 s and a 404 when the text is already in view, run sanity_v14_1229b): on Android only
+        // when the checkbox is not in the tree (iOS keeps elements below the screen in the tree, so it always scrolls).
+        if (TestHost.Platform == MobilePlatform.Ios || !Present(ConsentCheckbox))
+        {
+            ScrollToText("consent to Worldpanel");
+        }
+
         if (!Present(ConsentCheckbox))
         {
             // Not in the tree yet (e.g. the age dropdown still closing, run wl_android_local_run3): scroll further down.

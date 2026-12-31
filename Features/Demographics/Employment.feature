@@ -81,6 +81,15 @@ Feature: My Profile - Employment
       Then the questions after the employment status should still show their saved answers
       And answering No to working in the last 6 months or to state benefits should not change the number of questions
 
+    # Fixed in Android 14.0.0 (1798445344), retest dm02_retest_and2 (28/12/2026): earlier Android builds brought the old
+    # answers back in the same app session.
+    @functional
+    Scenario: Employment - Saving a shorter survey clears the answers of the employed questions
+      Given user is logged in with the profile account and Employment is saved as employed
+      When user saves Employment with "Full time education"
+      And user picks an "Employed" status again
+      Then the questions after the employment status should be empty
+
   @employment_text
   Rule: Employment text answers - Occupation, company type and qualification need at least 2 characters
 
@@ -149,12 +158,3 @@ Feature: My Profile - Employment
       Given user is logged in with the profile account and on the Employment question "What is the Highest Earner's most recent or current occupation?"
       Then an answer of only spaces should be refused
       And an answer of 300 characters should be refused
-
-    # Saving "Full time education" must clear the answers of the employed questions. Android (run 10/12/2026): in the same
-    # app session the old answers (even unsaved changes) come back when an employed status is picked again.
-    @ignore @functional
-    Scenario: Known defects - Saving a shorter survey clears the answers of the employed questions
-      Given user is logged in with the profile account and Employment is saved as employed
-      When user saves Employment with "Full time education"
-      And user picks an "Employed" status again
-      Then the questions after the employment status should be empty

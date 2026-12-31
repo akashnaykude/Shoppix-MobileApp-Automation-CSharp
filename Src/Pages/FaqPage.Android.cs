@@ -10,7 +10,7 @@ public sealed class FaqPageAndroid : FaqPage
     {
     }
 
-    protected override By BackButton => AppiumBy.AndroidUIAutomator("new UiSelector().className(\"android.widget.ImageView\").description(\"Back\")");
+    protected override By BackButton => AppiumBy.AndroidUIAutomator("new UiSelector().className(\"android.widget.ImageView\").descriptionMatches(\"Back|.*_button_back\")");
 
     protected override By ClickHereLink => AppiumBy.XPath("//android.widget.TextView[@text='Click here']");
 

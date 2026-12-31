@@ -45,7 +45,7 @@ public abstract class YourDetailsPage : DemographicsPage
     {
         [DetailField.FirstName] = "Enter First Name",
         [DetailField.LastName] = "Enter Last Name",
-        [DetailField.Gender] = "Please select a option",
+        [DetailField.Gender] = "Please select an option",
         [DetailField.DateOfBirth] = "DD/MM/YYYY",
         [DetailField.HomePhone] = "Phone Number (Home)",
         [DetailField.MobilePhone] = "Phone Number (Mobile)",

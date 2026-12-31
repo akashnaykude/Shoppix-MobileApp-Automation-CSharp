@@ -16,9 +16,9 @@ using var client = new ManageShoppixClient(settings, message => Console.WriteLin
 var appIds = OptionAll("--appid");
 var emails = OptionAll("--email");
 var qb = int.Parse(Option("--qb") ?? (appIds.Count + emails.Count > 0 ? "5465" : "5498"), CultureInfo.InvariantCulture);
-if (qb is not (5465 or 5498))
+if (!TivianParticipants.AllowedProjectIds.Contains(qb))
 {
-    Console.Error.WriteLine("Only surveys 5465 and 5498 may be used.");
+    Console.Error.WriteLine($"Only surveys {string.Join(", ", TivianParticipants.AllowedProjectIds)} may be used.");
     return 2;
 }
 
@@ -37,7 +37,8 @@ try
             foreach (var s in surveys)
             {
                 Console.WriteLine($"{s.DateCreated:yyyy-MM-dd HH:mm}  {s.QuestbackSurveyId}  {s.Status,-18} " +
-                                  $"users {s.UserCount,-4} {s.Token,-10} expiry {s.SurveyExpiryDateTime:yyyy-MM-dd HH:mm}  {s.SurveyInAppName}");
+                                  $"users {s.UserCount,-4} {s.Token,-10} expiry {s.SurveyExpiryDateTime:yyyy-MM-dd HH:mm}  " +
+                                  $"launched {s.SurveyLaunchDate:yyyy-MM-dd HH:mm}  duration {s.SurveyDurationDays}d {s.SurveyDurationHours}h  {s.SurveyInAppName}");
             }
 
             break;
@@ -45,21 +46,22 @@ try
         case "assign-survey":
             var tokens = int.Parse(Option("--tokens") ?? "10", CultureInfo.InvariantCulture);
             var expiryDays = int.Parse(Option("--expiry-days") ?? "3", CultureInfo.InvariantCulture);
-            if (tokens is < 1 or > 100 || expiryDays is < 1 or > 30)
+            var minutes = int.Parse(Option("--minutes") ?? "1", CultureInfo.InvariantCulture);
+            var durationDays = int.Parse(Option("--duration-days") ?? "1", CultureInfo.InvariantCulture);
+            var durationHours = int.Parse(Option("--duration-hours") ?? "1", CultureInfo.InvariantCulture);
+            var expiryMinutes = Option("--expiry-minutes") is { } em ? int.Parse(em, CultureInfo.InvariantCulture) : (int?)null;
+            if (tokens is < 1 or > 1000 || expiryDays is < 1 or > 60 || minutes is < 1 or > 120
+                || durationDays is < 0 or > 60 || durationHours is < 0 or > 23 || expiryMinutes is < 1 or > 1440)
             {
-                throw new ArgumentException("--tokens must be 1-100 and --expiry-days 1-30.");
+                throw new ArgumentException("--tokens 1-1000, --expiry-days 1-60, --expiry-minutes 1-1440, --minutes 1-120, --duration-days 0-60, --duration-hours 0-23.");
             }
 
             if (appIds.Count + emails.Count > 0)
             {
                 var count = int.Parse(Option("--count") ?? "5", CultureInfo.InvariantCulture);
-                if (qb != TivianParticipants.AllowedProjectId)
-                {
-                    throw new ArgumentException("--appid / --email need survey 5465.");
-                }
-
                 var assignment = await new SurveyAssigner(settings, client).AssignAsync(emails, appIds, count, tokens,
-                    expiryDays, sendPush: !HasFlag("--no-push"), inAppName: Option("--name"));
+                    expiryDays, sendPush: !HasFlag("--no-push"), inAppName: Option("--name"), qb: qb,
+                    surveyMinutes: minutes, durationDays: durationDays, durationHours: durationHours, expiryMinutes: expiryMinutes);
                 client.Log($"Total {assignment.Elapsed.TotalSeconds:0.0} s: {assignment.CountPerUser} surveys each for " +
                            string.Join(", ", assignment.AppIds) + ".");
                 break;
@@ -70,7 +72,10 @@ try
                 QuestbackSurveyId = qb,
                 InAppName = Option("--name") ?? (qb == 5465 ? SurveyAssigner.InAppName : "Survey for automation by AkashNaykude"),
                 Tokens = tokens,
-                Expiry = DateTime.Now.AddDays(expiryDays),
+                Expiry = expiryMinutes is { } em2 ? DateTime.UtcNow.AddMinutes(em2) : DateTime.UtcNow.AddDays(expiryDays),
+                SurveyMinutes = minutes,
+                DurationDays = durationDays,
+                DurationHours = durationHours,
                 SendPushNotifications = !HasFlag("--no-push"),
                 DeactivateActive = !HasFlag("--keep-active"),
             });
@@ -222,11 +227,13 @@ static void PrintHelp() => Console.WriteLine("""
     Manage Shoppix tool (stage). Usage: .\Tools\manage-shoppix.ps1 <command> [options]
 
       assign-survey   Deactivate the active copy, add the survey again, refresh users and launch it.
-                      --qb 5498  --name "..."  --tokens 10 (1-100)  --expiry-days 3  --no-push  --keep-active
-                      --appid <id>[,<id2>] --count 5 : survey 5465 for these app users. Deletes ALL Tivian 5465
-                      participants, adds <count> per app id (akashnaykude<N>@test.com, tester), then assigns.
+                      --qb 5498  --name "..."  --tokens 10 (1-1000)  --expiry-days 3 (1-60) or --expiry-minutes N (1-1440)  --no-push  --keep-active
+                      --minutes 1 (survey time, 1-120)  --duration-days 1 (0-60)  --duration-hours 1 (0-23)
+                      --appid <id>[,<id2>] --count 5 : the survey (default 5465, --qb 5495 / 5498 for the
+                      user's other surveys) for these app users. Deletes ALL Tivian participants of that survey,
+                      adds <count> per app id (akashnaykude<N>@test.com, tester), then assigns.
                       --email <email>[,<email2>] : same as --appid; the app user id is read from the Profile DB.
-                      --appid and --email can be mixed. Only surveys 5465 and 5498 may be used.
+                      --appid and --email can be mixed. Only surveys 5465, 5495 and 5498 may be used.
       appid           Print the app user id of an email (Profile DB, read-only).  --email <email>
       add-tokens      Give tokens (Bulk Load > Incentives).  --email/--appid <users> --tokens N
                       or --file <csv with header AppUserId,TransactionValue>

@@ -222,29 +222,21 @@ public sealed partial class RewardsSteps
     public void ThenDialog()
     {
         var text = DialogText(_voucherBrand);
-
-        // iOS known defect (Rule Known defects): "Amazon" instead of the Store's "Amazon.co.uk".
-        var iosShort = DialogText(_voucherBrand.Split('.')[0]);
-        var iosDefect = TestHost.Platform == MobilePlatform.Ios && !_current!.Has(text) && _current.Has(iosShort);
-        if (iosDefect)
-        {
-            Console.WriteLine($"Known defect (iOS): the redeem dialog says \"{iosShort}\"");
-        }
-
-        _checks.Check((_current!.Has(text) || iosDefect) && _current.Has("Submit") && _current.Has("Cancel"),
-            () => $"The redeem dialog shows [{string.Join(" | ", _current!.Texts)}] instead of \"{text}\" with Submit and Cancel");
+        _checks.Check(DialogShows(_voucherBrand) && _current!.Has("Submit") && _current.Has("Cancel"),
+            () => $"The redeem dialog shows [{string.Join(" | ", _current!.Texts)}] instead of \"{text}\" with Submit and Cancel (evidence {Evidence("redeem_dialog_text")})");
     }
 
     private string DialogText(string brand) => $"We'll send your {_voucherValue} {brand} voucher to {_account.Email}.";
 
-    [Then("^the dialog should name the voucher as the Store does: \"We'll send your £5 Amazon.co.uk voucher to <account email>.\"$")]
-    public void ThenDialogExactBrand()
-    {
-        var text = DialogText(_voucherBrand);
-        _checks.Check(_current!.Has(text),
-            () => $"The redeem dialog shows [{string.Join(" | ", _current!.Texts)}] instead of \"{text}\" (evidence {Evidence("dialog_brand")})");
-        R.TapText("Cancel", _current);
-    }
+    /// <summary>The redeem dialog names this voucher and the account email: the old one-line text, or since 14.0.0
+    /// (1798455111) "Your £5 Amazon.co.uk voucher will be emailed to:" above an email row the user can change.</summary>
+    private bool DialogShows(string brand) =>
+        _current!.Has(DialogText(brand)) ||
+        (_current.Has($"Your {_voucherValue} {brand} voucher will be emailed to:") && _current.Has(_account.Email));
+
+    /// <summary>Top of the dialog's first text (old or new dialog).</summary>
+    private int DialogTextTop() =>
+        (_current!.NodeStarting("We'll send your") ?? _current.NodeStarting($"Your {_voucherValue} "))?.Y1 ?? 200;
 
     [When("^user taps Cancel$")]
     public void WhenCancel() => R.TapText("Cancel", _current);
@@ -253,8 +245,7 @@ public sealed partial class RewardsSteps
     public void WhenTapOutside()
     {
         WhenTapRedeem();
-        var top = _current!.NodeStarting("We'll send your");
-        TapAbove(top?.Y1 ?? 200);
+        TapAbove(DialogTextTop());
 
         // iOS known defect (Rule Known defects): the dialog stays open, so Cancel closes it for the rest of the scenario.
         if (TestHost.Platform == MobilePlatform.Ios && R.WaitFor(s => s.Screen != RewardsScreen.RedeemDialog, 3) is null)
@@ -267,7 +258,7 @@ public sealed partial class RewardsSteps
     [Then("^tapping outside the dialog should close it$")]
     public void ThenOutsideCloses()
     {
-        TapAbove(_current!.NodeStarting("We'll send your")?.Y1 ?? 200);
+        TapAbove(DialogTextTop());
         var voucher = R.WaitFor(RewardsScreen.Voucher, 6);
         _checks.Check(voucher is not null, () => $"Tapping outside the redeem dialog did not close it (evidence {Evidence("outside_tap")})");
         if (voucher is null)
@@ -298,9 +289,14 @@ public sealed partial class RewardsSteps
     private RewardsSnapshot Redeem(bool retried = false)
     {
         WhenTapRedeem();
-        R.TapText("Submit", _current);
-        var result = R.WaitFor(s => s.NodeStarting("Your redemption was successful") is not null || s.Screen == RewardsScreen.Message, 25);
+        R.TapText("Submit", Settled(_current!, "Submit"));
+        var result = R.WaitFor(s => s.NodeStarting("Your redemption was successful") is not null || s.Screen == RewardsScreen.Message ||
+                                    s.Has(ProfileGate), 25);
         Require(result is not null, () => $"Submit showed no result (evidence {Evidence("redeem_result")})");
+        // 14.0.0 (1798455111): an account with an incomplete My Profile cannot redeem (popup with "View profile" / Cancel).
+        // Only the empty account (profile never completed) is expected to get it: its Then step checks the gate.
+        Require(_kind == RewardsAccountKind.Empty || !result!.Has(ProfileGate),
+            () => $"Redeem blocked: \"{ProfileGate}\" - the account's My Profile is not complete (evidence {Evidence("redeem_profile_gate")})");
         var message = string.Join(" ", result!.Texts);
         if (!retried && result.Screen == RewardsScreen.Message && !message.Contains("confirm the email") &&
             !message.Contains("not completed your profile"))
@@ -310,8 +306,16 @@ public sealed partial class RewardsSteps
             RewardsData.ResetDeviceChange(_account.Email);
             R.TapOk(result);
 
-            // iOS leaves the voucher for the Store after this message (probe ri/i40).
-            var back = R.WaitForAny(6, RewardsScreen.Voucher, RewardsScreen.Store, RewardsScreen.Brand);
+            // iOS leaves the voucher for the Store after this message (probe ri/i40); Android 14.0.0 for the Rewards page
+            // (run rv_abs1): back to the voucher through the Store.
+            var back = R.WaitForAny(6, RewardsScreen.Voucher, RewardsScreen.Store, RewardsScreen.Brand, RewardsScreen.Landing);
+            if (back?.Screen == RewardsScreen.Landing)
+            {
+                R.TapText("Store", back);
+                back = R.WaitForAny(8, RewardsScreen.Store);
+                Require(back is not null, () => $"The Store did not open from the Rewards page (evidence {Evidence("store_after_lock")})");
+            }
+
             if (back?.Screen is RewardsScreen.Store or RewardsScreen.Brand)
             {
                 _current = OpenValue(_voucherValue, back.Screen == RewardsScreen.Brand ? back : OpenBrand(_voucherBrand));
@@ -321,6 +325,26 @@ public sealed partial class RewardsSteps
         }
 
         return result;
+    }
+
+    private const string ProfileGate = "Complete your profile to redeem your voucher";
+
+    /// <summary>A dialog sliding in: read until <paramref name="text"/> is at the same place twice (fast reads catch it moving).</summary>
+    private static RewardsSnapshot Settled(RewardsSnapshot s, string text)
+    {
+        for (var i = 0; i < 8; i++)
+        {
+            Thread.Sleep(120);
+            var next = R.Read();
+            var (a, b) = (s.NodeStarting(text), next.NodeStarting(text));
+            s = next;
+            if (a is not null && b is not null && a.Y1 == b.Y1 && a.X1 == b.X1)
+            {
+                break;
+            }
+        }
+
+        return s;
     }
 
     [Then("^\"Your redemption was successful! 🎉\" and \"Check your email to claim your voucher.\" should be shown with \"View voucher\"$")]
@@ -395,6 +419,14 @@ public sealed partial class RewardsSteps
         var shown = string.Join(", ", _redeemResult!.Texts);
         var passed = _redeemResult.Screen == RewardsScreen.Message &&
                      (_redeemResult.Has(message) || shown.Contains(message, StringComparison.OrdinalIgnoreCase));
+        // 14.0.0 (1798455111) blocks an incomplete profile with the "Complete your profile to redeem your voucher" popup
+        // (View profile / Cancel) instead of the old message.
+        if (!passed && message.Contains("not completed your profile") && _redeemResult.Has(ProfileGate))
+        {
+            Console.WriteLine($"Redeem blocked by the 14.0.0 profile popup: {shown}");
+            R.TapText("Cancel", _redeemResult);
+            passed = true;
+        }
         if (!passed && _kind == RewardsAccountKind.Unconfirmed)
         {
             // Its email may have been confirmed: the next run registers a new unconfirmed account.

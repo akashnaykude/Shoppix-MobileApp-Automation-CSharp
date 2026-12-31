@@ -33,3 +33,8 @@ public partial class MyProfile_PetsFeature
 public partial class MyProfile_ShoppingDetailsFeature
 {
 }
+
+[Order(86)]
+public partial class MyProfile_UpdateReminderPopupFeature
+{
+}

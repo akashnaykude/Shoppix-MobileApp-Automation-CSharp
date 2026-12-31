@@ -132,7 +132,7 @@ public abstract class NotificationsPage : BasePage
                 return snapshot;
             }
 
-            Thread.Sleep(250);
+            Thread.Sleep(PollMs);
         }
         while (sw.Elapsed.TotalSeconds < timeout);
 

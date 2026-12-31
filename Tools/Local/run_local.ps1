@@ -16,7 +16,10 @@ param(
     [switch]$NoReport,
     # Rewards runs go in 2 passes by account (rewards account, then @empty_account / @unconfirmed_account): tests run in
     # alphabetical order, so one pass switched accounts ~18 times (~24 s each, run fr_and_rw4). This keeps one pass.
-    [switch]$OnePass
+    [switch]$OnePass,
+    # Another local run already uses 4723 (other device): e.g. -Port 4725 gives this run its own Appium server and
+    # UiAutomator2 host systemPort (8200 + 5 x (Port - 4723)), so the two runs do not touch each other.
+    [int]$Port = 4723
 )
 $ErrorActionPreference = 'Stop'
 Set-Location (Resolve-Path "$PSScriptRoot\..\..")
@@ -45,17 +48,22 @@ $results = if ($BuildDir) { "$BuildDir\allure-results" } else { 'bin\Debug\net10
 Remove-Item "$results\*" -Force -Recurse -ErrorAction SilentlyContinue
 $env:TEST_VIDEO = if ($Video) { '1' } else { '0' }
 
-$appium = Start-Process -FilePath 'cmd.exe' -ArgumentList "/c appium --log $appiumLog --log-timestamp --local-timezone" -WindowStyle Hidden -PassThru
+$portBusy = $false
+try { $portBusy = [bool](Invoke-RestMethod "http://127.0.0.1:$Port/status" -TimeoutSec 2).value.ready } catch { }
+if ($portBusy) { throw "Appium already runs on port $Port (another run?). Use another -Port, e.g. -Port 4725." }
+$env:APPIUM_SERVER = "http://127.0.0.1:$Port"
+$env:ANDROID_SYSTEM_PORT = if ($Port -eq 4723) { '' } else { [string](8200 + 5 * ($Port - 4723)) }
+$appium = Start-Process -FilePath 'cmd.exe' -ArgumentList "/c appium -p $Port --log $appiumLog --log-timestamp --local-timezone" -WindowStyle Hidden -PassThru
 try {
     $ready = $false
     for ($i = 0; $i -lt 30 -and -not $ready; $i++) {
         Start-Sleep 1
-        try { $ready = (Invoke-RestMethod http://127.0.0.1:4723/status -TimeoutSec 2).value.ready } catch { }
+        try { $ready = (Invoke-RestMethod "http://127.0.0.1:$Port/status" -TimeoutSec 2).value.ready } catch { }
     }
-    if (-not $ready) { throw 'Appium did not start on 4723' }
+    if (-not $ready) { throw "Appium did not start on $Port" }
     if (-not $Filter) { $Filter = "TestCategory=$Category" }
     $passes = @($Filter)
-    if (-not $OnePass -and $Filter -match 'TestCategory=(rewards|rewards_\w+|redeem\w*|vouchers|scratchcards\w*|store\w*|tokens_history\w*|prize_draw\w*)\b' -and $Filter -notmatch '_account') {
+    if (-not $OnePass -and $Filter -match 'TestCategory=(rewards|rewards_\w+|redeem\w*|vouchers|scratchcards\w*|store\w*|tokens_history\w*|prize_draw\w*|receipts|receipt_\w+|history_\w+|upload_\w+)\b' -and $Filter -notmatch '_account') {
         $other = 'TestCategory=empty_account|TestCategory=unconfirmed_account'
         $passes = @("($Filter)&TestCategory!=empty_account&TestCategory!=unconfirmed_account", "($Filter)&($other)")
     }
@@ -89,6 +97,8 @@ finally {
     adb -s $Device shell settings put system accelerometer_rotation 0 2>$null | Out-Null
     adb -s $Device shell settings put system user_rotation 0 2>$null | Out-Null
     Write-Host 'Auto-rotate OFF'
+    # The run's Appium is gone: later commands in this window (disco.py, dotnet test) must not use its URL / port.
+    Remove-Item env:APPIUM_SERVER, env:ANDROID_SYSTEM_PORT -ErrorAction SilentlyContinue
 }
 
 $text = [IO.File]::ReadAllText((Resolve-Path $log), [Text.Encoding]::Unicode)

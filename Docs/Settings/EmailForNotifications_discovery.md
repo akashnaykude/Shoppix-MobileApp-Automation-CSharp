@@ -1,6 +1,7 @@
 # Settings > Email for notifications / Connect with Facebook - discovery notes
 
-Status: discovery paused (18/12/2026). Tests not written yet.
+Status: superseded by `ContinueWithEmail_discovery.md` (30/12/2026): Continue with email and Email for notifications are
+automated there. The notes below are the first discovery (18/12/2026).
 
 ## What the option is (user, 18/12/2026)
 

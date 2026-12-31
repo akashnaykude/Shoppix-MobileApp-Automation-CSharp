@@ -27,9 +27,10 @@ public sealed class SettingsPageIos : SettingsPage
     {
     }
 
-    // The hidden legacy table still carries the option names; no input field means we are not on a sub-screen.
+    // The hidden legacy table still carries the option names ("Connect with Email" for a Facebook-only account); no input
+    // field means we are not on a sub-screen.
     protected override By ScreenMarker => new ByIosNSPredicate(
-        "name ==[c] 'Change email' OR label ==[c] 'Change email'");
+        "name ==[c] 'Change email' OR label ==[c] 'Change email' OR name ==[c] 'Connect with Email' OR label ==[c] 'Connect with Email'");
 
     public override bool IsDisplayed(double timeout = 8)
     {
@@ -50,10 +51,29 @@ public sealed class SettingsPageIos : SettingsPage
 
     public override bool TapOption(SettingsOption option)
     {
+        if (!OptionY.TryGetValue(option, out var y))
+        {
+            return false;
+        }
+
         var size = Driver.Manage().Window.Size;
-        TapXy(size.Width / 2, size.Height * OptionY[option] / 874);
+        TapXy(size.Width / 2, size.Height * y / 874);
         return true;
     }
+
+    /// <summary>
+    /// Taps the <paramref name="index"/>-th row (0 = top) of a Facebook-only account's settings, whose rows differ from the
+    /// standard list: Continue with email, Continue with Apple, Deactivate, Delete; after the email is connected Continue
+    /// with Apple, Email for notifications, Deactivate, Delete (artifacts/discovery/cwi i25, i34: row centres 182 + 61.5 pt
+    /// each on a 874 pt high screen).
+    /// </summary>
+    public void TapRow(int index)
+    {
+        var size = Driver.Manage().Window.Size;
+        TapXy(size.Width / 2, (int)(size.Height * (182 + 61.5 * index) / 874));
+    }
+
+    public override List<string>? OptionTexts() => null;
 
     public override void TapBack() => IosTapNavBack();
 

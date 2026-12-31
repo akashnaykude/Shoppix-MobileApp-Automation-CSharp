@@ -13,7 +13,7 @@ public sealed class LegalPageAndroid : LegalPage
     {
     }
 
-    protected override By BackButton => AppiumBy.AndroidUIAutomator("new UiSelector().className(\"android.widget.ImageView\").description(\"Back\")");
+    protected override By BackButton => AppiumBy.AndroidUIAutomator("new UiSelector().className(\"android.widget.ImageView\").descriptionMatches(\"Back|.*_button_back\")");
 
     protected override By VersionSelector => AppiumBy.XPath(
         Document == LegalDocument.Terms ? "//*[@resource-id='TC_selector']" : "//*[@resource-id='privacySelect']");

@@ -5,10 +5,10 @@ using OpenQA.Selenium.Appium;
 namespace Shoppix.MobileApp.Automation.Pages.Demographics;
 
 /// <summary>
-/// Android Household (Compose, discovery dp/h01-h70, D21-D28, B11-B17, u13-u16). A person card is a header View holding
-/// "Person N" / "Person 1: You" / "Child N" (plus the "Delete" icon and, once marked, the deletion text) followed by
-/// sibling fields: "Name or alias" + EditText, a View with "Gender" + EditText + Button (its list opens inside it), then
-/// "Birth year" + EditText and "Birth month" + EditText. Only cards on screen are in the tree.
+/// Android Household (Compose, discovery dp/h01-h70, D21-D28, B11-B17, u13-u16; Android 14.0.0 probe pb p14-p18). A person
+/// card is a header View holding "Person N" / "Person 1: You" / "Child N" (plus the delete icon and, once marked, the
+/// deletion text) followed by a View with its fields: "Name or alias" + EditText, a View with "Gender" + EditText (its list
+/// opens inside that View), then "Birth year" + EditText and "Birth month" + EditText. Only cards on screen are in the tree.
 /// </summary>
 public sealed class HouseholdPageAndroid : HouseholdPage
 {
@@ -27,24 +27,40 @@ public sealed class HouseholdPageAndroid : HouseholdPage
     protected override By NumberField(string label) =>
         AppiumBy.XPath($"//android.widget.TextView[@text={XPathText(label)}]/following-sibling::android.widget.EditText[1]");
 
-    protected override By InfoButton => AppiumBy.XPath("//*[@content-desc='Info']");
+    protected override By InfoButton => AppiumBy.XPath("//*[@content-desc='Info' or contains(@content-desc,'_button_info')]");
 
     private static string HeaderPath(string header) => $"//android.view.View[android.widget.TextView[@text={XPathText(header)}]]";
 
-    private static string GenderPath(string header) =>
-        $"{HeaderPath(header)}/following-sibling::android.view.View[.//android.widget.TextView[@text='Gender']][1]";
+    // Android 14.0.0 (1798445344, probe pb p14-p18): the card's fields are in a View right after the header row (name,
+    // birth year and birth month are its EditTexts 1-3, the gender list its View with "Gender").
+    private static string FieldsPath(string header) => $"{HeaderPath(header)}/following-sibling::android.view.View[1]";
+
+    // Android 14.0.0: the gender View holds a marker View named household_member_<adult|child>_N_dropdown_gender, so its list
+    // is found also when the card header scrolled away (run dm_and_v14_r2: the Household list stopped before "Prefer not
+    // to say"; probe lp/g05).
+    private static string GenderPath(string header) => MemberId(header) is { } id
+        ? $"(//android.view.View[android.view.View[@content-desc='{id}_dropdown_gender']] | {FieldsPath(header)}/android.view.View[.//android.widget.TextView[@text='Gender']])[1]"
+        : $"{FieldsPath(header)}/android.view.View[.//android.widget.TextView[@text='Gender']][1]";
+
+    /// <summary>Test id prefix of a card: "Person 1: You" = household_member_adult_1, "Person N" = adult_N, "Child N" = child_N.</summary>
+    private static string? MemberId(string header)
+    {
+        var match = System.Text.RegularExpressions.Regex.Match(header, @"^(Person|Child) (\d+)");
+        return match.Success ? $"household_member_{(match.Groups[1].Value == "Child" ? "child" : "adult")}_{match.Groups[2].Value}" : null;
+    }
 
     protected override By CardHeader(string header) => AppiumBy.XPath(HeaderPath(header));
 
     protected override By CardField(string header, PersonField field) => AppiumBy.XPath(field switch
     {
-        PersonField.Name => $"{HeaderPath(header)}/following-sibling::android.widget.EditText[1]",
+        PersonField.Name => $"{FieldsPath(header)}/android.widget.EditText[1]",
         PersonField.Gender => $"{GenderPath(header)}//android.widget.EditText",
-        PersonField.BirthYear => $"{HeaderPath(header)}/following-sibling::android.widget.EditText[2]",
-        _ => $"{HeaderPath(header)}/following-sibling::android.widget.EditText[3]",
+        PersonField.BirthYear => $"{FieldsPath(header)}/android.widget.EditText[2]",
+        _ => $"{FieldsPath(header)}/android.widget.EditText[3]",
     });
 
-    protected override By CardDelete(string header) => AppiumBy.XPath($"{HeaderPath(header)}//android.widget.ImageView[@content-desc='Delete']");
+    protected override By CardDelete(string header) =>
+        AppiumBy.XPath($"{HeaderPath(header)}//android.widget.ImageView[@content-desc='Delete' or contains(@content-desc,'_button_delete')]");
 
     /// <summary>Options of the open list; a list near the end of the page opens below the screen, so the page is dragged to show the rest.</summary>
     protected override List<string> OpenGenderOptions(string header)
@@ -63,11 +79,17 @@ public sealed class HouseholdPageAndroid : HouseholdPage
             }
 
             // The options are found below the card header: the drag keeps it under the top bar (a 25% drag hid it on the
-            // BrowserStack Galaxy S23, probe ab/h7-h9: the list then read nothing more).
-            var room = DragRoom(CardHeader(header));
+            // BrowserStack Galaxy S23, probe ab/h7-h9: the list then read nothing more). Android 14.0.0 finds the list by
+            // its test id, so it can be dragged on until the last option shows.
+            var room = DragRoom(AppiumBy.XPath($"{GenderPath(header)}//android.widget.EditText"));
             if (room < ScreenSize().Height / 20)
             {
-                break;
+                if (MemberId(header) is null || !Present(AppiumBy.XPath($"//android.view.View[@content-desc='{MemberId(header)}_dropdown_gender']")))
+                {
+                    break;
+                }
+
+                room = ScreenSize().Height * 15 / 100;
             }
 
             DragUp(room);
@@ -133,24 +155,75 @@ public sealed class HouseholdPageAndroid : HouseholdPage
             return false;
         }
 
+        // Android 14.0.0: the header must end below the ScrollView top (fixed question above it), or it leaves the tree
+        // (run dm_abs_v14_full3: "'Person 2' shows no delete button", evidence card_no_delete_195140).
         var height = ScreenSize().Height;
-        var top = ContentTop();
-        if (b.Y1 > height * 30 / 100)
+        var top = ListTop();
+        if (b.Y1 > top + height * 15 / 100)
         {
-            DragUp(b.Y1 - top - height * 5 / 100);
+            DragUp(b.Y1 - top - height * 3 / 100);
         }
         else if (b.Y1 < top)
         {
             DragDown(height * 20 / 100);
         }
 
+        for (var i = 0; i < 2 && !Present(locator); i++)
+        {
+            DragDown(height * 10 / 100);
+        }
+
         return Present(locator);
+    }
+
+    /// <summary>Top of the card list: below the top bar and, on Android 14.0.0, below the fixed question (ScrollView top).</summary>
+    private int ListTop()
+    {
+        var scroll = FindAll(AppiumBy.XPath("//android.widget.ScrollView")).Select(e => ParseBounds(Attr(e, "bounds")))
+            .FirstOrDefault(b => b is not null);
+        return Math.Max(ContentTop(), scroll is { } s ? s.Y1 + ScreenSize().Height / 100 : 0);
+    }
+
+    // Android 14.0.0 (1798445344): each card EditText holds a View named household_member_<adult|child>_N_<field>, so a field
+    // is known even when its label scrolled away in another read (run dm_abs_v14_full3: saved name read as '').
+    private static readonly System.Text.RegularExpressions.Regex FieldId = new(
+        @"_member_(?:adult|child)_\d+_(textfield_name|dropdown_gender_textfield|textfield_birth_year|textfield_birth_month)$",
+        System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    private static readonly Dictionary<string, string> FieldIdLabels = new()
+    {
+        ["textfield_name"] = "Name or alias",
+        ["dropdown_gender_textfield"] = "Gender",
+        ["textfield_birth_year"] = "Birth year",
+        ["textfield_birth_month"] = "Birth month",
+    };
+
+    private static string? FieldLabelOf(XElement edit) => edit.Elements()
+        .Select(c => FieldId.Match((string?)c.Attribute("content-desc") ?? ""))
+        .Where(m => m.Success).Select(m => FieldIdLabels[m.Groups[1].Value]).FirstOrDefault();
+
+    private static readonly System.Text.RegularExpressions.Regex CardId = new(
+        @"_member_(adult|child)_(\d+)_", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    /// <summary>Card header of a field: adult_1 = "Person 1: You", adult_N = "Person N", child_N = "Child N".</summary>
+    private string? CardOf(XElement edit)
+    {
+        var match = edit.Elements().Select(c => CardId.Match((string?)c.Attribute("content-desc") ?? "")).FirstOrDefault(m => m.Success);
+        if (match is null)
+        {
+            return null;
+        }
+
+        var n = match.Groups[2].Value;
+        return match.Groups[1].Value == "child" ? $"Child {n}" : n == "1" ? Person1Header : $"Person {n}";
     }
 
     protected override List<CardToken> CardTokens(string source)
     {
         var tokens = new List<CardToken>();
-        foreach (var element in XDocument.Parse(source).Descendants())
+        var elements = XDocument.Parse(source).Descendants().ToList();
+        var byId = elements.Any(e => ((string?)e.Attribute("class") ?? "").EndsWith("EditText", StringComparison.Ordinal) && FieldLabelOf(e) is not null);
+        foreach (var element in elements)
         {
             var type = (string?)element.Attribute("class") ?? "";
             var text = ((string?)element.Attribute("text") ?? "").Trim();
@@ -164,17 +237,33 @@ public sealed class HouseholdPageAndroid : HouseholdPage
                 {
                     tokens.Add(new CardToken(TokenKind.Marked, text));
                 }
-                else if (FieldLabels.ContainsKey(text))
+                else if (!byId && FieldLabels.ContainsKey(text))
                 {
                     tokens.Add(new CardToken(TokenKind.Label, text));
                 }
             }
-            else if (type.EndsWith("ImageView", StringComparison.Ordinal) && (string?)element.Attribute("content-desc") == "Delete")
+            else if (type.EndsWith("ImageView", StringComparison.Ordinal) && IsDeleteIcon((string?)element.Attribute("content-desc")))
             {
                 tokens.Add(new CardToken(TokenKind.Delete, "Delete"));
             }
             else if (type.EndsWith("EditText", StringComparison.Ordinal))
             {
+                if (byId)
+                {
+                    if (FieldLabelOf(element) is not { } label)
+                    {
+                        continue;
+                    }
+
+                    // The field names its card: a read that starts below the card header still fills the right card.
+                    if (CardOf(element) is { } header && header != tokens.LastOrDefault(t => t.Kind == TokenKind.Header)?.Text)
+                    {
+                        tokens.Add(new CardToken(TokenKind.Header, header));
+                    }
+
+                    tokens.Add(new CardToken(TokenKind.Label, label));
+                }
+
                 tokens.Add(new CardToken(TokenKind.Field, text, (string?)element.Attribute("enabled") == "true"));
             }
         }
@@ -182,15 +271,20 @@ public sealed class HouseholdPageAndroid : HouseholdPage
         return tokens;
     }
 
+    private static bool IsDeleteIcon(string? desc) =>
+        desc == "Delete" || (desc?.EndsWith("_button_delete", StringComparison.Ordinal) ?? false);
+
     // ---------- Ethnicity ----------
 
+    // Android 14.0.0 (1798445344): the lists are Views holding a View named household_dropdown_ethnicity<...> (the
+    // question no longer says "ethnic group", and "Other ethnic groups" matched the old path; run dm_abs_v14_1).
     private static string EthnicityPath(bool background) => background
-        ? "//android.view.View[android.widget.TextView[contains(@text,'background best describes')]]"
-        : "//android.view.View[android.widget.TextView[contains(@text,'ethnic group')]]";
+        ? "//android.view.View[android.view.View[starts-with(@content-desc,'household_dropdown_ethnicity') and not(starts-with(@content-desc,'household_dropdown_ethnicityGroup'))]]"
+        : "//android.view.View[android.view.View[@content-desc='household_dropdown_ethnicityGroup']]";
 
     private static By EthnicityQuestionLabel(bool background) => AppiumBy.XPath(background
         ? "//android.widget.TextView[contains(@text,'background best describes')]"
-        : "//android.widget.TextView[contains(@text,'ethnic group')]");
+        : $"//android.widget.TextView[@text={XPathText(EthnicityQuestion)}]");
 
     /// <summary>
     /// How far the page can be dragged up with <paramref name="anchor"/> (the label a list is found by) still below the
@@ -200,17 +294,29 @@ public sealed class HouseholdPageAndroid : HouseholdPage
     private int DragRoom(By anchor)
     {
         var height = ScreenSize().Height;
+        var limit = ListTop();
         var top = FindAll(anchor).Select(e => ParseBounds(Attr(e, "bounds"))).FirstOrDefault(b => b is not null);
-        return top is { } t ? Math.Min(height * 25 / 100, t.Y1 - ContentTop() - height / 50) : height * 25 / 100;
+        return top is { } t ? Math.Min(height * 25 / 100, t.Y1 - limit - height / 50) : height * 25 / 100;
     }
 
     protected override void DragForEthnicityOption(bool background)
     {
-        var room = DragRoom(EthnicityQuestionLabel(background));
+        var room = EthnicityDragRoom(background);
         if (room > ScreenSize().Height / 20)
         {
             DragUp(room);
         }
+    }
+
+    /// <summary>
+    /// Drag room for an open ethnicity list. Android 14.0.0 keeps the group question fixed above the answers (the room by
+    /// its label is then negative, run dm_and_v14_r4) but names the list by test id, so it is dragged on while it shows.
+    /// </summary>
+    private int EthnicityDragRoom(bool background)
+    {
+        var room = DragRoom(EthnicityQuestionLabel(background));
+        var height = ScreenSize().Height;
+        return room < height / 20 && Present(AppiumBy.XPath(EthnicityPath(background))) ? height * 15 / 100 : room;
     }
 
     protected override By EthnicityDropdown(bool background) => AppiumBy.XPath($"{EthnicityPath(background)}//android.widget.Button");
@@ -246,7 +352,7 @@ public sealed class HouseholdPageAndroid : HouseholdPage
             }
 
             previous = key;
-            var room = DragRoom(EthnicityQuestionLabel(background));
+            var room = EthnicityDragRoom(background);
             if (room < ScreenSize().Height / 20)
             {
                 break;

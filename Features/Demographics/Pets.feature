@@ -34,15 +34,15 @@ Feature: My Profile - Pets
     @negative @validation
     Scenario: Pets - Dog ages and sizes only offer answers that fit the other answers
       Given user is logged in with the profile account and on Pets with 3 dogs
-      # iOS also offers "From 1 to 3 years" to dogs under 18 months: see the known defects below.
-      Then with one dog under 18 months the youngest dog should only offer "Less than 1 year" on Android
+      # A dog of 12-17 months is under 18 months and "From 1 to 3 years", so both are offered (agreed with the user 18/12/2026).
+      Then with one dog under 18 months the youngest dog should offer "Less than 1 year" and "From 1 to 3 years"
       And the oldest dog should offer "Less than 1 year", "From 1 to 3 years", "From 4 to 7 years", "From 8 to 9 years", "From 10 to 13 years" and "14 years and older"
       And dog size should offer "Toy — Up to 4.9 kgs", "Small — 5 to 10.9 kgs", "Medium — 11 to 25.9 kgs", "Large — 26 to 44.9 kgs" and "Very Large — Over 45 kgs"
       And more dogs under 18 months than dogs should show the too-many message and keep Next disabled
         | Android                                 | iOS                                                        |
         | Cannot exceed the total number of dogs. | This value cannot be more than the total number of dogs.   |
       And no dogs under 18 months should leave out "Less than 1 year" for the youngest and the oldest dog
-      And all dogs under 18 months should only offer "Less than 1 year" for the youngest and the oldest dog on Android
+      And all dogs under 18 months should offer "Less than 1 year" and "From 1 to 3 years" for the youngest and the oldest dog
       And the oldest dog should not offer ages below the youngest dog and the youngest dog should not offer ages above the oldest dog
       And the largest dog should not offer sizes below the smallest dog
       And Next should stay disabled until every follow-up question is answered
@@ -91,14 +91,6 @@ Feature: My Profile - Pets
   # App defects waiting for a fix. Remove @ignore from a scenario once its fix ships and run it on every target.
   @known_defects
   Rule: Known defects - Pending app fixes
-
-    # iOS (run dm_ios_pt1, 12/12/2026): with dogs under 18 months the youngest (and, for all of them, the oldest) dog also
-    # offers "From 1 to 3 years"; Android only offers "Less than 1 year".
-    @ignore @validation @ios
-    Scenario: Known defects - iOS dogs under 18 months only offer "Less than 1 year"
-      Given user is logged in with the profile account and on Pets with 3 dogs
-      Then with one dog under 18 months the youngest dog should only offer "Less than 1 year"
-      And all dogs under 18 months should only offer "Less than 1 year" for the youngest and the oldest dog
 
     # iOS (run dm_ios_pt1, 12/12/2026): an empty number of dogs hides the follow-up questions and disables Next; Android keeps
     # them and Next enabled.

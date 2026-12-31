@@ -34,8 +34,19 @@ Remove-Item "$results\*" -Force -Recurse -ErrorAction SilentlyContinue
 
 $env:RUN_PROFILE = "stage.$Platform.browserstack"
 $env:BROWSERSTACK_BUILD_NAME = "Shoppix $(if ($Platform -eq 'ios') { 'iOS' } else { 'Android' }) - $Name"
+# Receipts, Weekly challenge and the sanity (S06): new receipt images for the gallery (uploaded media) and the camera (camera image injection).
+foreach ($v in 'BS_UPLOAD_MEDIA', 'BS_GALLERY_FILE', 'BS_CAMERA_MEDIA', 'BS_CAMERA_FILE') { Remove-Item "env:$v" -ErrorAction SilentlyContinue }
+if ($Filter -match 'receipt|history_|upload_|weekly_challenge|wc_|sanity') {
+    $media = python Tools\Receipts\bs_media.py | Select-Object -Last 1 | ConvertFrom-Json
+    if ($media) {
+        $env:BS_UPLOAD_MEDIA = $media.gallery.media; $env:BS_GALLERY_FILE = $media.gallery.path
+        $env:BS_CAMERA_MEDIA = $media.camera.media; $env:BS_CAMERA_FILE = $media.camera.path
+        Write-Host "Receipt media: gallery $($media.gallery.path), camera $($media.camera.path)"
+    }
+    else { Write-Warning 'No BrowserStack receipt media (Tools\Receipts\bs_media.py failed): upload scenarios will fail' }
+}
 $passes = @($Filter)
-if (-not $OnePass -and $Filter -match 'TestCategory=(rewards|rewards_\w+|redeem\w*|vouchers|scratchcards\w*|store\w*|tokens_history\w*|prize_draw\w*)\b' -and $Filter -notmatch '_account') {
+if (-not $OnePass -and $Filter -match 'TestCategory=(rewards|rewards_\w+|redeem\w*|vouchers|scratchcards\w*|store\w*|tokens_history\w*|prize_draw\w*|receipts|receipt_\w+|history_\w+|upload_\w+)\b' -and $Filter -notmatch '_account') {
     $passes = @("($Filter)&TestCategory!=empty_account&TestCategory!=unconfirmed_account",
         "($Filter)&(TestCategory=empty_account|TestCategory=unconfirmed_account)")
 }

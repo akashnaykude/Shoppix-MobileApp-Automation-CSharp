@@ -15,7 +15,7 @@ public sealed class ChangePasswordPageAndroid : ChangePasswordPage
 
     protected override By Title => AppiumBy.XPath("//android.widget.TextView[@text='Change password']");
 
-    protected override By BackButton => AppiumBy.XPath("//android.widget.ImageView[@content-desc='Back']");
+    protected override By BackButton => AppiumBy.XPath("//android.widget.ImageView[@content-desc='Back' or contains(@content-desc, '_button_back')]");
 
     protected override By SubmitButton => AppiumBy.XPath(
         "//android.view.View[@clickable='true'][android.widget.TextView[@text='Change password']]");

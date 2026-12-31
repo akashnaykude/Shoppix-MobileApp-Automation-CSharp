@@ -19,6 +19,9 @@ public sealed class Hooks
 
     private static bool _isBrowserStack;
     private static string? _localUdid;
+
+    /// <summary>The udid of the local Android device of the run (null on BrowserStack).</summary>
+    public static string? LocalUdid => _localUdid;
     private static string _platformLabel = "";
     private static readonly List<string> _failedScenarios = new();
 
@@ -74,7 +77,13 @@ public sealed class Hooks
             DeviceRotation.DisableAutoRotate(_localUdid);
             // A killed / crashed run skips AfterTestRun: still leave the device with auto-rotate OFF.
             AppDomain.CurrentDomain.ProcessExit += (_, _) => DeviceRotation.DisableAutoRotate(_localUdid);
-            serverUrl = profile.AppiumServer;
+            // Two local devices at once (Tools\Local\run_local.ps1 -Port): own Appium server and own host systemPort.
+            var serverOverride = Environment.GetEnvironmentVariable("APPIUM_SERVER");
+            serverUrl = string.IsNullOrWhiteSpace(serverOverride) ? profile.AppiumServer : serverOverride;
+            if (int.TryParse(Environment.GetEnvironmentVariable("ANDROID_SYSTEM_PORT"), out var systemPort))
+            {
+                profile.Capabilities["appium:systemPort"] = systemPort;
+            }
             capabilities = profile.Capabilities;
             TestHost.AppPackage = capabilities.TryGetValue("appium:appPackage", out var pkg) ? pkg?.ToString() ?? "" : "";
         }
@@ -477,6 +486,19 @@ public sealed class Hooks
         }
 
         caps["bstack:options"] = bstackOptions;
+
+        // Receipts runs (Tools/BrowserStack/run_bs.ps1 + Tools/Receipts/bs_media.py): a receipt image in the gallery /
+        // camera roll, and camera image injection so the scanner photographs a generated receipt.
+        var media = Environment.GetEnvironmentVariable("BS_UPLOAD_MEDIA");
+        if (!string.IsNullOrWhiteSpace(media))
+        {
+            bstackOptions["uploadMedia"] = media.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        }
+
+        if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("BS_CAMERA_MEDIA")))
+        {
+            bstackOptions["enableCameraImageInjection"] = true;
+        }
 
         return ("https://hub-cloud.browserstack.com/wd/hub", caps);
     }

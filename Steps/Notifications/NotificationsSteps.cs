@@ -19,7 +19,7 @@ namespace Shoppix.MobileApp.Automation.Steps.Notifications;
 public sealed class NotificationsSteps
 {
     private readonly SoftChecks _checks;
-    private readonly string _run = DateTime.Now.ToString("ddHHmmss");
+    private string _run = DateTime.Now.ToString("ddHHmmss");
 
     private (string Email, string Password) _account;
     private string? _appUserId;
@@ -266,6 +266,93 @@ public sealed class NotificationsSteps
         Send($"NT {_run} new {n}", $"Notification test {_run}: notification {n}");
     }
 
+    // ---------- Sanity (Features/Sanity/Sanity.feature) ----------
+
+    /// <summary>Heading and message templates of the link notifications ("{screen}" = the link), as the links step expects.</summary>
+    internal static (string Heading, string Message) LinkTemplates(string run) => ($"NT {run} {{screen}}", $"Link to {{screen}} ({run})");
+
+    /// <summary>The sanity account and the link notifications the sanity flow sent it (with <see cref="LinkTemplates"/>).</summary>
+    internal void UseSent(string email, string password, string run, IEnumerable<(string Link, string Opens, string Back)> links)
+    {
+        _account = (email, password);
+        _appUserId = email;
+        _run = run;
+        _links.Clear();
+        _links.AddRange(links);
+        _sent.Clear();
+        _sent.AddRange(_links.Select(l => ($"NT {_run} {l.Link}", $"Link to {l.Link} ({_run})")));
+    }
+
+    /// <summary>The bell count after another tab and Home again (the way Home reads a new count).</summary>
+    internal int? BellAfterTabSwitch(string tab = "Surveys")
+    {
+        _bellSeen = SettledBell(SwitchTabAndBack(tab));
+        Console.WriteLine($"Bell after a tab switch: {Show(_bellSeen)}");
+        return _bellSeen;
+    }
+
+    /// <summary>
+    /// Home draws the badge a moment after the screen (Realme 7342ffa0, run sanity_v14_1229: no count in the source, "3"
+    /// on the screenshot right after): a Home without a badge is read again for up to <paramref name="timeout"/> s.
+    /// </summary>
+    internal static int? SettledBell(NotificationsSnapshot home, double timeout = 3)
+    {
+        if (home.BellCount is null)
+        {
+            return null;
+        }
+
+        // The badge can change right after Home shows (run sanity_v14_1229e: "1" read, more unread sent): the same count
+        // twice in a row.
+        var last = home.BellCount;
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        while (sw.Elapsed.TotalSeconds < timeout)
+        {
+            var next = N.Read();
+            if (!IsHome(next))
+            {
+                break;
+            }
+
+            if (next.BellCount == last && last > 0)
+            {
+                return last;
+            }
+
+            last = next.BellCount;
+        }
+
+        return last ?? 0;
+    }
+
+    /// <summary>Every sent notification is in the list with its message and the unread icon (other notifications may be newer).</summary>
+    internal void CheckSentListed()
+    {
+        var start = _list ?? OpenList();
+        foreach (var (heading, message) in _sent)
+        {
+            var item = start.Item(heading) ?? N.Bring(i => i.Heading == Pages.Rewards.RewardsPage.Normalize(heading), button: false, start)?.Item;
+            _checks.Check(item is not null, () => $"\"{heading}\" is not in the list (evidence {Evidence("sanity_missing")})");
+            if (item is null)
+            {
+                continue;
+            }
+
+            _checks.Check(item.Message == message, $"\"{heading}\" shows the message \"{item.Message}\", expected \"{message}\"");
+            if (item.Unread is { } unread)
+            {
+                _checks.Check(unread, $"\"{heading}\" shows the read icon ({item.Icon}), expected the unread one");
+            }
+        }
+    }
+
+    /// <summary>A notification with this heading is in the list (brought on screen when needed).</summary>
+    internal bool IsListed(string heading)
+    {
+        var start = _list ?? OpenList();
+        return start.Item(heading) is not null || N.Bring(i => i.Heading == Pages.Rewards.RewardsPage.Normalize(heading), button: false, start) is not null;
+    }
+
     // ---------- Given ----------
 
     [Given("^a notification was just sent to the rewards account$")]
@@ -413,7 +500,10 @@ public sealed class NotificationsSteps
     [Then("^the new notifications should show the read icon$")]
     public void ThenRead()
     {
-        var loaded = _sent.Select(s => _list!.Item(s.Heading)).Where(i => i is not null).Select(i => i!).ToList();
+        // Newer notifications (receipt, survey, shelf) push the sent ones below the screen: brought into view when needed.
+        var loaded = _sent.Select(s => _list!.Item(s.Heading) ??
+                                       N.Bring(i => i.Heading == Pages.Rewards.RewardsPage.Normalize(s.Heading), button: false, _list)?.Item)
+            .Where(i => i is not null).Select(i => i!).ToList();
         _checks.Check(loaded.Count > 0, () => $"None of the {_sent.Count} new notifications is in the list any more (evidence {Evidence("gone")})");
         var unread = loaded.Where(i => i.Unread == true).Select(i => i.Heading).ToList();
         _checks.Check(unread.Count == 0,

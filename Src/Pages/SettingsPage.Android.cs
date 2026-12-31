@@ -7,46 +7,63 @@ namespace Shoppix.MobileApp.Automation.Pages;
 /// <summary>Android Settings screen (artifacts/discovery/android/03_settings.*). No Apple option on Android.</summary>
 public sealed class SettingsPageAndroid : SettingsPage
 {
-    private static readonly Dictionary<SettingsOption, string> OptionText = new()
+    // Facebook: "Continue with Facebook" on 14.0.0 (1798455111) (as on iOS); "Connect with Facebook" before (21/12/2026).
+    private static readonly Dictionary<SettingsOption, string[]> OptionText = new()
     {
-        [SettingsOption.ChangeEmail] = "Change email",
-        [SettingsOption.ChangePassword] = "Change password",
-        [SettingsOption.Facebook] = "Connect with Facebook",
-        [SettingsOption.Deactivate] = "Deactivate my account",
-        [SettingsOption.Delete] = "Delete account",
+        [SettingsOption.ChangeEmail] = new[] { "Change email" },
+        [SettingsOption.ChangePassword] = new[] { "Change password" },
+        [SettingsOption.Facebook] = new[] { "Continue with Facebook", "Connect with Facebook" },
+        [SettingsOption.Deactivate] = new[] { "Deactivate my account" },
+        [SettingsOption.Delete] = new[] { "Delete account" },
     };
+
+    // Rows only some accounts have (not part of the standard screen content).
+    private static readonly Dictionary<SettingsOption, string[]> AccountOptionText = new()
+    {
+        [SettingsOption.ContinueWithEmail] = new[] { "Continue with email", "Connect with email" },
+        [SettingsOption.EmailForNotifications] = new[] { "Email for notifications" },
+    };
+
+    private static string TextIs(string[] texts) => string.Join(" or ", texts.Select(t => $"@text='{t}'"));
 
     public SettingsPageAndroid(AppiumDriver driver) : base(driver)
     {
     }
 
     // UiAutomator2's XPath engine throws on the following:: axis, so the options are matched from the document root.
+    // A Facebook-only account has no Change password row: Deactivate is on every account's settings.
     protected override By ScreenMarker => AppiumBy.XPath(
-        "//android.widget.TextView[@text='Settings']" +
-        "[//android.widget.TextView[@text='Change password'] and //android.widget.TextView[@text='Deactivate my account']]");
+        "//android.widget.TextView[@text='Settings'][//android.widget.TextView[@text='Deactivate my account']]");
+
+    public override List<string>? OptionTexts()
+    {
+        var known = OptionText.Values.Concat(AccountOptionText.Values).SelectMany(t => t).ToHashSet();
+        return PageTexts().Where(known.Contains).ToList();
+    }
 
     public override bool TapOption(SettingsOption option)
     {
-        if (!OptionText.TryGetValue(option, out var text))
+        if (!OptionText.TryGetValue(option, out var texts) && !AccountOptionText.TryGetValue(option, out texts))
         {
             return false;
         }
 
+        var text = TextIs(texts);
         var row = AppiumBy.XPath(
-            $"//android.widget.TextView[@text='{text}']/ancestor::android.view.View[@clickable='true'][1]");
+            $"//android.widget.TextView[{text}]/ancestor::android.view.View[@clickable='true'][1]");
         if (Present(row))
         {
             FindClickable(row, 8).Click();
         }
         else
         {
-            FindClickable(AppiumBy.XPath($"//android.widget.TextView[@text='{text}']"), 8).Click();
+            FindClickable(AppiumBy.XPath($"//android.widget.TextView[{text}]"), 8).Click();
         }
 
         return true;
     }
 
-    public override void TapBack() => FindClickable(AppiumBy.XPath("//android.widget.ImageView[@content-desc='Back']"), 8).Click();
+    public override void TapBack() => FindClickable(AppiumBy.XPath("//android.widget.ImageView[@content-desc='Back' or contains(@content-desc, '_button_back')]"), 8).Click();
 
     public override List<string>? MissingScreenContent()
     {
@@ -56,14 +73,14 @@ public sealed class SettingsPageAndroid : SettingsPage
             missing.Add("title 'Settings'");
         }
 
-        if (!Present(AppiumBy.XPath("//android.widget.ImageView[@content-desc='Back']")))
+        if (!Present(AppiumBy.XPath("//android.widget.ImageView[@content-desc='Back' or contains(@content-desc, '_button_back')]")))
         {
             missing.Add("back button");
         }
 
         missing.AddRange(OptionText.Values
-            .Where(text => !Present(AppiumBy.XPath($"//android.widget.TextView[@text='{text}']")))
-            .Select(text => $"option '{text}'"));
+            .Where(texts => !Present(AppiumBy.XPath($"//android.widget.TextView[{TextIs(texts)}]")))
+            .Select(texts => $"option '{texts[0]}'"));
         return missing;
     }
 

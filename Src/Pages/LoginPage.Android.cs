@@ -10,9 +10,12 @@ public sealed class LoginPageAndroid : LoginPage
     {
     }
 
-    protected override By AppLogo => AppiumBy.XPath("//android.widget.ImageView[@content-desc='Kantar Logo']");
+    protected override By AppLogo => AppiumBy.XPath(
+        "//android.widget.ImageView[@content-desc='Kantar Logo' or @content-desc='login_image_logo' or @resource-id='login_image_logo']");
 
-    protected override By WelcomeTitle => AppiumBy.XPath("//android.widget.TextView[@text='Welcome Back!']");
+    // 14.0.0 (1798455111): "Welcome back!" with test id login_text_title; older builds: "Welcome Back!".
+    protected override By WelcomeTitle => AppiumBy.XPath(
+        "//android.widget.TextView[@text='Welcome Back!' or @resource-id='login_text_title' or @content-desc='login_text_title']");
 
     protected override By Subtitle => AppiumBy.XPath(
         "//android.widget.TextView[contains(@text, 'Submit receipts') and contains(@text, 'earn rewards')]");
@@ -50,12 +53,12 @@ public sealed class LoginPageAndroid : LoginPage
     protected override By ForgotPasswordDescription => AppiumBy.XPath(
         "//android.widget.TextView[contains(@text, 'send you a link to reset your password')]");
 
-    protected override By BackButton => AppiumBy.XPath("//android.widget.ImageView[@content-desc='Back']");
+    protected override By BackButton => AppiumBy.XPath("//android.widget.ImageView[@content-desc='Back' or contains(@content-desc, '_button_back')]");
 
     protected override By SocialLoginText => AppiumBy.XPath("//android.widget.TextView[contains(@text, 'or login with')]");
 
     protected override By FacebookLogin => AppiumBy.XPath(
-        "//android.widget.ImageView[@content-desc='Connect with Facebook' or @content-desc='Register with Facebook']");
+        "//android.widget.ImageView[@content-desc='Connect with Facebook' or @content-desc='Register with Facebook' or @content-desc='login_button_facebook']");
 
     protected override By SignUpLink => AppiumBy.XPath("//android.widget.TextView[contains(@text, 'Sign up')]");
 

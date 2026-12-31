@@ -10,8 +10,11 @@ param(
     [string]$Device = '',
     # Another uploaded BrowserStack build (bs://...).
     [string]$App = '',
-    # Only some steps, e.g. 'TestCategory=sanity_new_user' (S01-S08) after a fix; the report can merge it with an earlier run.
-    [string]$Filter = 'TestCategory=sanity'
+    # Only some steps, e.g. 'TestCategory=sanity_new_user' (S01-S13), 'sanity_existing_user' (S14-S15) or 'sanity_connected_user'
+    # (S16-S19) after a fix; the report can merge it with an earlier run.
+    [string]$Filter = 'TestCategory=sanity',
+    # Android local Appium port when another local run already uses 4723 (e.g. -Port 4725).
+    [int]$Port = 4723
 )
 $ErrorActionPreference = 'Stop'
 Set-Location (Resolve-Path "$PSScriptRoot\..\..")
@@ -33,12 +36,12 @@ foreach ($t in $targets) {
     $runs[$t] = $run
     $root = (Get-Location).Path
     $script = switch ($t) {
-        'android' { { param($r, $run, $f, $d, $dev) Set-Location $r; & .\Tools\Local\run_local.ps1 -Filter $f -Name $run -BuildDir $d -SkipBuild -NoReport -Device $dev } }
+        'android' { { param($r, $run, $f, $d, $dev, $app, $port) Set-Location $r; & .\Tools\Local\run_local.ps1 -Filter $f -Name $run -BuildDir $d -SkipBuild -NoReport -Device $dev -Port $port } }
         'ios' { { param($r, $run, $f, $d, $dev, $app) Set-Location $r; & .\Tools\BrowserStack\run_bs.ps1 -Filter $f -Name $run -BuildDir $d -SkipBuild -NoReport -Platform ios -App $app } }
         'android_bs' { { param($r, $run, $f, $d, $dev, $app) Set-Location $r; & .\Tools\BrowserStack\run_bs.ps1 -Filter $f -Name $run -BuildDir $d -SkipBuild -NoReport -Platform android -App $app } }
     }
     Write-Host "Starting $t sanity -> artifacts\runs\$run.log"
-    $jobs += Start-Job -Name $t -ScriptBlock $script -ArgumentList $root, $run, $filter, $dir, $Device, $App
+    $jobs += Start-Job -Name $t -ScriptBlock $script -ArgumentList $root, $run, $filter, $dir, $Device, $App, $Port
 }
 
 $start = Get-Date

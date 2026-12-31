@@ -564,13 +564,6 @@ public sealed partial class DemographicsSteps
         _checks.AssertAll();
     }
 
-    [Then("^first name \"(.+)\" should be refused with \"(.+)\"$")]
-    public void ThenFirstNameRefused(string name, string message)
-    {
-        CheckDetailRefused(DetailField.FirstName, name, message, $"First name '{name}'");
-        _checks.AssertAll();
-    }
-
     // ---------- Validation: date of birth ----------
 
     /// <summary>The date of birth (DD/MM/YYYY) a table row stands for, worked out from today.</summary>
@@ -626,26 +619,6 @@ public sealed partial class DemographicsSteps
                 default:
                     CheckDetailRefused(DetailField.DateOfBirth, date, result, what);
                     break;
-            }
-        }
-
-        _checks.AssertAll();
-    }
-
-    [Then("^date of birth \"(.+)\" should be refused on Done$")]
-    public void ThenDobRefusedOnDone(string row)
-    {
-        var page = Details;
-        var date = BirthDate(row);
-        page.Enter(DetailField.DateOfBirth, date, readBack: false);
-        if (page.IsEnabled("Done"))
-        {
-            page.Tap("Done");
-            if (page.IsCompletedDialogShown(3))
-            {
-                _checks.Fail($"Date of birth '{row}' ({date}) was saved");
-                page.TapDialog("Continue");
-                NoteDetailsSaved(new Dictionary<DetailField, string> { [DetailField.DateOfBirth] = date });
             }
         }
 
@@ -805,13 +778,6 @@ public sealed partial class DemographicsSteps
         _checks.AssertAll();
     }
 
-    [Then("^Address Line 1 \"(.+)\" should be refused with \"(.+)\"$")]
-    public void ThenAddressRefused(string value, string message)
-    {
-        CheckDetailRefused(DetailField.Address1, value, message, $"Address Line 1 '{value}'");
-        _checks.AssertAll();
-    }
-
     // ---------- Leaving ----------
 
     [When("^user changes the last name without saving$")]
@@ -932,16 +898,5 @@ public sealed partial class DemographicsSteps
         }
 
         LeaveSections();
-    }
-
-    // ---------- Known defects ----------
-
-    [Then("^empty Gender should show \"(.+)\"$")]
-    public void ThenEmptyGenderPlaceholder(string placeholder)
-    {
-        var page = Details;
-        _checks.Check(page.ShowsText(placeholder), () =>
-            $"An empty Gender does not show '{placeholder}' (evidence {page.SaveEvidence("gender_placeholder")})");
-        _checks.AssertAll();
     }
 }

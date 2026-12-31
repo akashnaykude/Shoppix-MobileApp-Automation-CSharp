@@ -18,7 +18,7 @@ public sealed class DeactivateAccountPageAndroid : DeactivateAccountPage
 
     protected override By Title => AppiumBy.XPath($"(//android.widget.TextView[@text='{ScreenTitle}'])[1]");
 
-    protected override By BackButton => AppiumBy.XPath("//android.widget.ImageView[@content-desc='Back']");
+    protected override By BackButton => AppiumBy.XPath("//android.widget.ImageView[@content-desc='Back' or contains(@content-desc, '_button_back')]");
 
     protected override By PasswordField => AppiumBy.XPath("//android.widget.EditText");
 

@@ -108,11 +108,3 @@ Feature: Rewards - Redeem voucher and Vouchers
       Given user is logged in with the rewards account and on the £5 Amazon.co.uk voucher
       When user taps "Redeem voucher"
       Then tapping outside the dialog should close it
-
-    # iOS (15/12/2026, artifacts/discovery/ri/i34): the dialog says "We'll send your £5 Amazon voucher to ...", the Store
-    # and Android say "Amazon.co.uk". Until the fix, the redeem dialog scenario accepts "Amazon" on iOS.
-    @ignore @ui @ios
-    Scenario: Known defects - The redeem dialog names the voucher as the Store does
-      Given user is logged in with the rewards account and on the £5 Amazon.co.uk voucher
-      When user taps "Redeem voucher"
-      Then the dialog should name the voucher as the Store does: "We'll send your £5 Amazon.co.uk voucher to <account email>."
