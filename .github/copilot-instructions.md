@@ -170,7 +170,8 @@ with the user (20/12/2026):
 - **Old and new accounts show different data** in the app (Home, Rewards, Weekly challenge ...): a new account has 100
   tokens and one welcome scratchcard, no voucher cards; an old one has its own history. Never compare one with the other.
 - **Weekly challenge availability:** new registrations showed the card on 20/12/2026; the user accepts this. Availability
-  can vary by account and Statsig configuration; do not assume every new account has it. Test accounts are configured in
+  can vary by account and Statsig configuration (experiment `Scratchcards_Weekly_Challenge`, section "Statsig feature
+  gates"); do not assume every new account has it. Test accounts are configured in
   `artifacts\state\challenge_accounts.<RUN_PROFILE>.json`.
 - **How it works:** a week is Monday-Sunday. An approved paper receipt (camera or gallery upload) unlocks the Instant
   paper card (scratch now) and the Weekly paper card (opens next Monday); an approved forwarded e-receipt does the same
@@ -182,14 +183,15 @@ with the user (20/12/2026):
   `--receipt-id <id>`; the tests call `ReceiptApproval.ApproveNew`). BrowserStack phones stand upright, so they upload
   from the gallery (it unlocks the paper cards too). The cards of a kind unlock once a week per account, so a test
   adapts to this week's state and reports which way it went.
-- **First-receipt coverage:** the user requested trying a newly registered disposable account per platform and deleting
-  it afterwards, so the first-receipt unlock can be checked each run. This is not yet verified; never use the reserved
-  fresh account for uploads. Do not claim an already-unlocked account proves first-receipt coverage.
+- **First-receipt coverage:** a newly registered disposable account per platform, deleted afterwards, checks the
+  first-receipt unlock on every run (verified 01/01/2027: Android local fx9d, iOS BrowserStack fx8; Android local sends a
+  generated gallery receipt, stage may approve it at once). Never use the reserved fresh account for uploads.
 - **Agreed behaviour:** camera tips should appear on the first camera use after login; Done after a challenge receipt
   returns to the challenge (WC-02 is not a defect). Guide and forward-address interactions may differ on iOS and Android
   (WC-04 and WC-05 are not defects). An earlier card's displayed expiry date is accepted as designed. Home may require
   pull-to-refresh after a scratchcard win; that is not a defect. Android voucher details Back goes to Vouchers, then Home;
-  iOS may differ. WC-01 Android "1 Days left" and iOS "Email award"/"Paper award" instead of "reward" are defects.
+  iOS may differ. iOS "Email award"/"Paper award" instead of "reward" is a defect; WC-01 Android "1 Days left" is
+  fixed (user, 02/01/2027).
 - **Not defects (user, 29/12/2026):** the Home token card staying collapsed under the header after the test scrolls a
   short Home back up (not reproduced by hand: the test's slow drags, not the app); the bell showing 1 with 2+ unread on
   the Realme 7342ffa0 (Android BrowserStack counted 6 correctly). Do not raise them again without a manual repro.
@@ -210,7 +212,10 @@ Notes: `Docs\Passive\discovery.md`. Feature `Features\Passive\Passive.feature` (
   after a relaunch). The gate can be checked with the Statsig client key from the APK (`/v1/initialize`).
 - **By design (user, 20/12/2026), not defects:** iOS alert "MSALErrorDomain error -50005" after closing the Microsoft
   sign-in; Android scan-list date MM/dd/yy ("12/20/26"). Defects: PV-01 Android Gmail/Yahoo forms accept another
-  provider's address (iOS refuses); PV-02 Android banner missing after the first login on a new install.
+  provider's address (iOS refuses); PV-02 Android banner missing after the first login on a new install. A missing
+  banner is first checked with a Home pull-to-refresh (1-2 times) and the account's Statsig gate (`StatsigTool.Check`);
+  only a banner that needs an app relaunch counts (user, 02/01/2027). iOS "Connect inbox" with an empty app password
+  shows "Please enter your app password." (user's manual check 02/01/2027): not a defect.
 - **Android BrowserStack (S23):** WebView content is not in the source, providers/scan list below the fold, taps during
   animations are lost, and a session dies after ~90 s without a command (keep-alive in the 5-min scan cooldown wait).
   Details in `Docs\Passive\discovery.md`. iOS BS and Android BS share passive@test.com: never run them in parallel.
@@ -228,6 +233,19 @@ Notes: `Docs\Passive\discovery.md`. Feature `Features\Passive\Passive.feature` (
 - **Cleanup:** remove the inboxes a test connected with `python Tools\Passive\passive_tool.py remove --email <account>
   --inbox <a,b>` (= the user's `DELETE FROM AppUserEmailAccount WHERE EmailAddress=... AND AppUserId=...`, only rows of
   our test accounts; approved by the user 20/12/2026). Never touch inboxes of other people's accounts.
+- **Free the test inboxes (user, 01/01/2027; any chat):** when a connect says "This email is already connected to another
+  account" (or before a Passive run), `python Tools\Passive\passive_tool.py reset-inboxes` (dry run: lists the rows) then
+  `... reset-inboxes --apply`: deletes the AppUserEmailAccount rows (stage-shoppix-rl-db) of the 8 test inboxes in
+  `TEST_INBOXES` (theabnstuff, akashnaykude143, akashnaykude207, akashshoppix @gmail; rajiniragupathy, sazia7866quadri
+  @outlook; mayank19goyal37, shoppix.testuser5 @yahoo) whatever account they are on (the user's own statements).
+  `--email <test account>` / `--appid <id>` instead deletes every inbox row of that account (only our test accounts; a
+  new connection then pays the tokens again, e.g. winter rain F5728A97-68D8-4EE6-98D8-230FCA0524CC). The assistant may run
+  `--apply` itself when a test needs it; report the rows deleted. Run 01/01/2027: 5 rows deleted.
+  After a reset every old "Passive Testing" mail of the scan inbox is scanned again and this run's mails come too late
+  (fx4_L_passive: 7 min not enough). Then `python Tools\Passive\passive_tool.py clean-mails --inbox <scan inbox>
+  [--older-than 60] --apply` moves this project's old "Passive Testing" mails (from akash.naykude@wp.numerator.com) to
+  Trash (dry run without `--apply`). Reset the inboxes only when needed: sanity S16 expects the
+  passive account's scan inbox connected (fx3_J_sanity failed after the reset).
 - **Outlook** needs the Microsoft Authenticator approval: only the screen, the sign-in opening and closing it are automated.
 - Connections are per device: every BrowserStack session shows the inboxes as "Connected on other device. Connect here".
 
@@ -240,6 +258,10 @@ agreed with the user (21/12/2026):
 - **Online tab** = top half email forward (active submission), bottom half "Link your account" = Nulink (retailer
   linking). A store shows only when the user's INSERT into `UserInvitations` (stage-shoppix-rl-db) offers it. Do not add,
   change or delete DB rows without need; the `DELETE FROM UserConnections ...` query is for emergencies only (not trusted).
+  When the user asks to add stores to an account, run `python Tools\Online\nulink_tool.py invite --email <a,b> --stores
+  "Marks & Spencer,Walmart,Uber Eats"` (INSERT INTO `UserInvitations` only for missing rows, test accounts only). `StoreInformation` has two Uber Eats rows: "Uber Eats" (vendor 1564, used by default)
+  and "UberEats" (vendor 1478). akashtesting2@test.com (6311533D-...) and akashtesting3@test.com (9FEF5B4B-...)
+  were offered M&S, Walmart and Uber Eats on 01/01/2027 (user's request).
 - **Only Marks & Spencer** is connected, with the M&S login in `artifacts\state\online_accounts.json` (gitignored).
   That login is **not ours**: only connect and disconnect in the app; never send it mails, never change its password,
   never try a wrong password on it (wrong-details tests use an address that does not exist).
@@ -251,6 +273,10 @@ agreed with the user (21/12/2026):
 - A forwarded e-receipt cannot be tested end to end (no original receipt mails): automate as much as the app shows.
 - Never tap "Accept & Connect" of Amazon / Walmart: it creates a stage connection row at once and opens the store's web
   sign-in (found in run ol_and5; it failed by itself ~10 min later). Their pages are only read.
+- **Not defects (user, 02/01/2027):** Android Online tab showing the old connection state right after Back from a store
+  page (it updates after a refresh or Home and back; the tests do that), and Info > "Link account" showing the email
+  receipts text (that is the design). `nulink_tool.py receipts` is read only (SELECT on RetailerLinkingReceiptLog): it
+  never makes receipts.
 
 ## Surveys (any chat)
 
@@ -335,6 +361,27 @@ Notes: `Docs\Settings\ContinueWithEmail_discovery.md`. Rule `@continue_with_emai
   from Home ("Connect with email" gone after Home and back; "Email for notifications" after the verification needs a Home
   pull-to-refresh, retest cwe_and16); the tests do the same before checking them.
 
+## Artifacts size (any chat)
+
+`artifacts\` grows with every run (a ~160 MB `build_*` folder per new `-BuildDir` name, Allure HTML, Appium logs); on
+31/12/2026 it had reached 12.9 GB and was cleaned to 5.2 GB. Agreed with the user (31/12/2026):
+
+- Clean only with `.\Tools\Cleanup\clean_artifacts.ps1`: dry run by default (list + sizes); `-Apply` only after the user's
+  OK. It sends everything to the Recycle Bin (never a permanent delete), stops while a test runs, keeps the last
+  `-Days` (2) and touches only old `build_*` folders (not `build_sanity*`), old `*.html` / `*.pdf` reports and old
+  `*_appium.log` (zipped, SHA256-checked, then the original is recycled). Never touched: `state`, `figma`, `discovery`,
+  `screenshots`, `apk`, test logs, `.trx`, videos and every artifacts path named in Docs / .github / Tools / README.
+- Evidence cited only outside the repository (chat, memories) goes into `Tools\Cleanup\keep.md` so it is kept.
+- `run_local.ps1` / `run_bs.ps1` end with a one-line warning when `artifacts\` is over 7 GB. Old reports are not needed
+  (user, 31/12/2026).
+- **The assistant does the cleanup, the user only gives permission (user, 31/12/2026).** When the warning shows in a run
+  output, or about once a week while working on this project, the assistant runs the dry run itself, shows the user the
+  table (items + GB per kind, `artifacts\` size before and expected after) and asks. `-Apply` runs only after the user's
+  explicit OK for that list; without the OK nothing is applied. Afterwards report the before / after size and skipped
+  items. Emptying the Recycle Bin is also done only after the user's OK.
+- Not agreed (risk to work or quality): a shared build-folder pool (parallel Android + iOS runs would overwrite each
+  other's build and allure-results), compressing or deleting discovery PNGs, removing Playwright's `node.exe`.
+
 ## Approve paper receipts (any chat)
 
 When the user asks to approve paper receipts ("paper receipt approve karo", "3 approved receipts chahiye"), run the
@@ -361,6 +408,119 @@ the Receipt DB and sends the transcription to the queue.
 Android BrowserStack is an optional target. When a test or feature already ran on Android local, do NOT run it on Android
 BrowserStack (also not for the sanity suite) unless the user asks for it. The default targets are Android local and
 iOS BrowserStack.
+
+## A-Z regression (any chat)
+
+When the user asks for a full / A-Z regression (every feature file, every test, the `@ignore` known defects too; first
+run rg1231 on 31/12/2026, user away, status mails):
+
+- Build once with `@ignore` stripped from the feature files (restore them right after the build; the 3 Continue with
+  email known-defect scenarios stay ignored: each registers an extra Facebook-only account that is never deleted and
+  keeps the rewards account's email swapped) into `artifacts\build_rg_L`, copy it to `build_rg_I` / `build_rg_B`.
+- One lane per platform, in parallel: `.\Tools\Regression\run_lane.ps1 -Lane L|I|B -RunId <id> -BuildDir artifacts\build_rg_<lane>`
+  (L = Android local Redmi, I = iOS BrowserStack, B = Android BrowserStack; BrowserStack allows 2 sessions at once).
+  A lane runs one chunk per feature (`rg_<lane>_<chunk>` runs, `-SkipBuild -NoReport`) and takes the next chunk whose
+  shared test accounts are free (lock files in `artifacts\regression\locks`; account groups are listed at the top of the
+  script; Facebook account 1 keeps 30 min between runs). Platform-only scenarios of the other platform are N/A (filtered
+  out with `TestCategory!=ios` / `!=android`). `-Only <chunk,chunk>` reruns chunks.
+- Status: `python Tools\Regression\status.py <id>` (`artifacts\regression\<id>\status.html` + `results.csv`);
+  `.\Tools\Regression\mail_loop.ps1 -RunId <id>` mails it every 2 h and at the end (`Tools\Mail\send_mail.ps1`, classic
+  Outlook to akash.naykude@wp.numerator.com).
+- The Android BrowserStack profile uses `bs://1ecfc63854c66dde92104088735a619469a33608` = 14.0.0 (1798614205), the same
+  build as the Redmi (31/12/2026; the older `bs://8dbc62...` was deleted by BrowserStack after 30 days unused).
+- Lessons of the first run (rg1231, 31/12/2026 - 01/01/2027; summary in `<repo parent>\Reports\01-Jan-2027\Regression\A-Z\`):
+  the shared login account akashtesting@test.com is the main bottleneck (fair queue in `run_lane.ps1`: the lane waiting
+  longest gets a free account); never start a 3rd BrowserStack session (2 allowed, a 3rd is refused at once); several
+  platforms registering at once get stage "429 Rate limit"; a night run hit a home-IP change (DB firewall: run
+  `Tools\Azure\whitelist_ip.ps1`) and a stage login block from the home IP (~1.5 h); between 00:00 and 05:30 IST the app
+  shows UK dates (`Src\Support\DeviceClock.cs`). Prefer starting a regression ~12:00-14:00 IST on a weekday (ATS hours);
+  for a night run, `Tools\Regression\ats_window.ps1` runs the ATS checks at 09:05 and mails the final report.
+- Rerun only failed / invalid chunks with a new run id and prefix (`-RunId rr2 -Prefix rr2 -Only ...`); the final report
+  merges them: `python Tools\Regression\final_report.py <out dir> rg1231 rr1231 rr2 ...`; speed audit per chunk:
+  `python Tools\Regression\speed_audit.py <run id> <csv>`.
+- **Rerun only the failed tests (user, 01/01/2027):** `-TestsFile <json>` (`{"L": {"auth": ["TestMethod", ...],
+  "sanity": ["cat:sanity_new_user"]}, "I": {...}}`; `cat:` = a TestCategory for chained scenarios: sanity rules, the whole
+  `online` chunk). Known-defect scenarios that fail again are NOT rerun: they go to the Excel
+  `python Tools\Defects\regression_kd_defects.py` (Android / iOS sheets with steps, Not verified, By design, Looks fixed).
+- **Login account per target (user, 01/01/2027):** Android local akashtesting@test.com, iOS BrowserStack
+  akashtesting2@test.com, Android BrowserStack akashtesting3@test.com (emails confirmed 01/01/2027). `.env`
+  `SHOPPIX_LOGIN_EMAIL__STAGE_IOS_BROWSERSTACK` / `__STAGE_ANDROID_BROWSERSTACK` (+ `SHOPPIX_LOGIN_PASSWORD__...`) override
+  `SHOPPIX_LOGIN_EMAIL` (`Hooks.UseProfileLoginAccount`); run_lane groups A / A2 / A3, so auth, settings and menu run in
+  parallel on the three targets. Online, Surveys "Old", local Passive and iOS rewards History still use akashtesting.
+- Decisions of 01/01/2027: every Android brand page says "38 vouchers" = defect (AN-01, `@ignore` scenario in
+  `Features\Rewards\Store.feature`); iOS pre-fills the waiting list postcode (the test types SW1A 1AA) in a new account's
+  Your details = by design; Shelves is probably removed from the Home banner (check the banner against the app, not 3
+  fixed slides). `sqlcmd` UPDATEs on stage `AppUser` need `-I` (QUOTED_IDENTIFIER on), else Msg 1934.
+- **Free hand for blockers (user, 01/01/2027):** to save time or remove a blocker the assistant may register more test
+  accounts (akashtesting4@test.com, akashtesting5@test.com ..., same password as akashtesting2) and prepare them with the
+  project tools (tokens, scratchcards, surveys, Weekly challenge / Inbox connection in Statsig, email confirm, passive
+  inbox reset), safely and only on our test accounts; decide safe things itself and tell the user (short status mails
+  while the user is away). Record every new account and what it was given in this section.
+- **Android BrowserStack may be held (user, 01/01/2027)** to give both BrowserStack sessions to iOS (two iOS lanes in
+  parallel); Android is still covered by the local device. Say so in the status. **Order (user, 01/01/2027): Android
+  BrowserStack stays on hold until Android local and iOS BrowserStack are complete**; iOS then uses both sessions.
+- **Tools: full permission (user, 01/01/2027).** Every project tool (`Tools\...`: Statsig, tokens, scratchcards,
+  surveys, notifications, passive, Nulink, approve receipt, email confirm, DB firewall ...) may be used by the assistant
+  or by the tests whenever a requirement or a blocker needs it, without asking; only on our test accounts, with the DB
+  limits below (exact statement, only our accounts). Tell the user what was used.
+- **Pre-flight before a regression / long run:** `.\Tools\Regression\preflight.ps1` (report) and `-Fix` (safe repairs:
+  DB firewall, Facebook link of the login accounts, passive scan inbox backlog). It caught nothing new on 01/01/2027
+  13:38 because the problems of the night had been repaired by hand; run it first every time. Start the lanes with
+  `-RerunFailed`: at the end each lane reruns its failed tests once (not known defects, not the chained online / passive
+  / surveys / sanity chunks) as `<prefix>rf_*`, so a night run ends with flakes already told apart.
+- Decisions of 01/01/2027 (afternoon): passive receipts are paid once per store per day (later ones +0 tokens, by
+  design; Passive 3 expects +0 then); the iOS bell and the Online list update with a delay (by design; the tests refresh
+  Home / go Home and back); the iOS M&S disconnect lines were a test read-depth issue (dialog read at depth 60). The
+  first-receipt challenge test gives a new account the Weekly challenge with `StatsigTool.Give` (statsig_tool.py add)
+  and relaunches the app. A Facebook login that completes without Cancel is undone at once
+  (`FacebookAccount.UnlinkIfLinked`). The Redmi Facebook app holds two Facebook accounts (switch by requirement; "Akash
+  Shoppix" was active on 01/01/2027). **Facebook cancel checks on the local device (user, 01/01/2027):** the framework
+  disables the Facebook app (`pm disable-user`) for every local scenario except `@continue_with_email`, so Shoppix opens
+  the browser login whose close (X) is the cancel (no Facebook login, no captcha); it is enabled again before the CWE
+  tests, at run end, at process exit and in `run_local.ps1`'s `finally` (`Src\Core\FacebookApp.cs`); pre-flight `-Fix`
+  enables it if a killed run left it off. Known defect AN-16 (user, 01/01/2027): an Android `surveys_list` notification
+  opens a blank screen; the normal links scenario logs it, the `@known_defects` scenario checks it. Known defect AN-17
+  (user, 01/01/2027): Android Nulink receipts say "Invalid receipt" with date / total "--"; Online 5 logs it, the Online 9
+  known-defect scenario checks it strictly. Retest 02/01/2027: day-old receipts show correctly (akashtesting and winter
+  rain), so it shows only in the first minutes after Nulink sends a purchase; still a defect (user, 02/01/2027).
+  AN-14 (Android bell not counting a new notification after the app comes back from the background) is a defect
+  (user, 02/01/2027), unlike IO-06. **Camera tips (user, 01/01 and 02/01/2027):** the tips show the first time the
+  camera is used after a new account, an install or a data clear (by design). Tips again after "Done" of a challenge
+  receipt are NOT a defect (user, 02/01/2027, not reproduced by hand; ex AN-18, like WC-02 before): the step logs it,
+  relaunches the app and goes on from the challenge. The Android local first-receipt check sends a generated receipt from the gallery (the camera photo of the desk
+  was rejected by stage at once). **The Realme 7342ffa0 is the user's personal phone: never use
+  it for regression lanes** (user, 01/01/2027); Android local = the Redmi only.
+- Decisions of 02/01/2027: a known-defect scenario that passes on every target it runs on is moved out of the known
+  defects into a normal rule (no `@ignore`, no "Known defects -" title); scenarios the user calls by design / not a
+  defect are deleted from the feature files. Not defects: iOS bell not counting while Home stays open (the count changes
+  on a refresh), the profile-not-completed redeem message (fixed: popup "Complete your profile to redeem your voucher"
+  with "View profile"). The Android Menu App Notifications known defect needs Android 13+ (POST_NOTIFICATIONS): not
+  verifiable on the Redmi (Android 10). Android 10 shows "Deny & don't ask
+  again" only on the second camera permission prompt.
+- Decisions of 02/01/2027 (noon): AN-20 Android "View profile" on the redeem profile popup only closes it = defect.
+  Receipts "No, go back" on "Don't forget!" dropping the photo and opening the camera = by design (not a defect).
+  After "Deny & don't ask again" the Receipt tab only shows the toast "Permission is required to continue." = not a
+  defect; a feature improvement (a way to the camera setting), listed on the Excel "Improvements" sheet.
+- Reruns of 01/01/2027 (fx1-fx6): lane `J` = a second iOS BrowserStack lane (same accounts / filters as I); chunk
+  `waitlist` = waiting list / registration tests that never log in (no account lock, so they do not wait for the login
+  account). `final_report.py` counts J as iOS and waitlist as auth. The Redmi Facebook test linked akashtesting@test.com to
+  Facebook (Settings then hides "Continue with Facebook", sanity S10 says "already registered"): unlink it with the
+  approved statement and leave the Facebook tests out until the Facebook app on the Redmi is fixed. Time data: first run
+  wall time L 4.0 h, B 5.7 h, iOS 7.7 h (of it 3.6 h waiting for shared accounts): per-target accounts are the next
+  speed step.
+- **Parallel testing (02/01/2027).** The framework has one driver per process (`TestHost.Driver`), so parallel =
+  more lanes (one session / phone each), each with its own accounts. Two lanes of one platform share one chunk list:
+  start `-Lane I` and `-Lane J` with the same `-RunId` (each chunk runs once; "iOS ka dusra session"). The My Profile
+  account (DM) is locked per platform. Chunks are ordered ATS first, then longest first (rg1231 times): iOS test time
+  ~5.2 h -> ~2.6 h wall on two sessions. Android BrowserStack Surveys "Old" = akashtesting3 (no more waiting for
+  akashtesting). Online stays on akashtesting on every target: the M&S login is not ours, so it is not connected to a
+  second Shoppix account. iOS Tokens history still uses akashtesting (it needs a confirmed, profile-complete account with
+  a redeem); a new account for it is only worth it if iOS waits for akashtesting again.
+- **Android ka dusra phone (not ready, 02/01/2027).** `run_lane.ps1 -Lane L -Device <udid> -Port 4725` runs a second
+  Android phone on lane L's list (camera / Facebook chunks stay on the Redmi); `.\Tools\Local\start_emulator.ps1` boots
+  the AVD with 4 GB and installs the stage APK (1 GB RAM: no touch input). The emulator (Android 16) still fails the
+  login (the keyboard moves the form, the password field reports no text): fix that before using it. The Realme is
+  never a lane.
 
 ## Sanity suite (any chat)
 
@@ -407,17 +567,22 @@ one command; when the assistant does not run it itself, it gives the user the ex
 | Sanity suite (+ report) | `.\Tools\Sanity\run_sanity.ps1 -Platform both` |
 | Probe / discovery session (local or BrowserStack) | `python Tools/Discovery/disco.py <probe> start <profile>`, then `src`, `click`, `type`, `tap`, `quit` |
 | Waiting list, surveys, tokens, notifications, invites | `.\Tools\manage-shoppix.ps1 ...` (sections below) |
-| AppUserId from an email (stage Profile DB, read-only) | `sqlcmd` on `STAGE_DB_SERVER` with `PROFILE_DB_USER` / `PROFILE_DB_PASSWORD`: `SELECT Id FROM dbo.AppUser WHERE Email='<email>'` |
+| AppUserId from an email (stage Profile DB, read-only) | `sqlcmd` on `STAGE_DB_SERVER` with `PROFILE_DB_USER` / `PROFILE_DB_PASSWORD`: `SELECT Id FROM dbo.AppUser WHERE Email='<email>' OR TemporaryEmail='<email>'` (an unconfirmed account has its email only in `TemporaryEmail`) |
 | Confirm the email of a test account (enables voucher redeem for dummy emails; user's procedure 30/12/2026, run when the user asks for that account) | AppUserId from Profile DB, then `stage-shoppix-p-db`: `UPDATE AppUser SET TemporaryEmail=NULL, Email='<email>', IsFirstEmailConfirmed=1, ShoppixEmail='<email>' WHERE Id='<id>'` and `stage-shoppix-i-db`: `UPDATE AppUserDetails SET IsFirstEmailConfirmed=1 WHERE AppUserId='<id>'` (check first that no other AppUser has that email) |
 | Remove the account security warning (voucher redeem blocked after a device change / new device, 4 days; user's procedure 30/12/2026) | `stage-shoppix-i-db`: `UPDATE AppUserDetails SET DeviceChangedDateTime = DATEADD(DAY, -5, SYSDATETIMEOFFSET()) WHERE AppUserId='<id>'` (5+ days ago, not a fixed date; only our test accounts) |
 | Receipt DB (stage, read-only) | DB `stage-shoppix-r-db` (table `Receipt`, column `ProcessingState`) on `STAGE_DB_SERVER`; no SQL user: Azure AD token of the user's wp.numerator.com `az login` (tenant 957d766b-8558-4771-b48f-a6c9e96a639f, MFA), pyodbc with `attrs_before={1256: token}`. Needs office network/VPN (SQL firewall). |
 | Service Bus `stage-shoppix-sb-primary` (queue `transcriptionoutput`) | same `az login`; the namespace SAS comes from `az servicebus namespace authorization-rule keys list` (never print/save it). Send only through `Tools\Receipts\approve_receipt.py` for our own test receipts. |
 | Approve paper receipts (snap + approve) | `python Tools\Receipts\approve_receipt.py --snap N` (section "Approve paper receipts" below) |
+| Free the passive test inboxes ("already connected to another account"; user 01/01/2027) | `python Tools\Passive\passive_tool.py reset-inboxes [--email <test account> \| --appid <id>] [--apply]` (dry run by default; section "Passive") |
 | Give scratchcards (~5 s for 1-50 cards, no phone; INSERT into stage-shoppix-i-db `dbo.ScratchCard` Source 0, approved by the user 30/12/2026, only our test accounts) | `python Tools\Rewards\give_scratchcards.py --email <email> --count N [--prize random\|10\|20\|50\|100\|2000\|10000\|boo]` (`--appid`, `--list`, `--dry-run`); run directly when asked ("5 scratch cards do"). The app shows them after a Home refresh; reveal pays the prize. |
 | Temporary password / confirmation mail of a test account | read by the tests from `GMAIL_ADDRESS` (`GmailReader`); test accounts are `+` aliases of it |
 | Store receipt (each PDF/JPG a unique invoice, Balance Due 0) | `python Tools/Receipts/make_receipt.py --store <key\|all> [--format both\|pdf\|jpg] [--days-ago 0]` |
 | Figma design of an app area (read-only: screens, PNG, texts, design vs app texts) | `python Tools\Figma\figma_read.py screens\|export\|compare --page <area>` (`Docs\Figma\README.md`) |
+| Keep `artifacts\` small (dry run by default; `-Apply` only after the user's OK, Recycle Bin) | `.\Tools\Cleanup\clean_artifacts.ps1` (`-Days N`, `-Apply`; section "Artifacts size") |
+| Offer Nulink stores to a test account (Online > Link your account; user's request 01/01/2027) | `python Tools\Online\nulink_tool.py invite --email <a,b> --stores "Marks & Spencer,Walmart,Uber Eats"` (names as in `nulink_tool.py stores`; only missing rows are inserted) |
+| Statsig: Inbox connection (gate) / Weekly challenge (experiment) for our test accounts ("StagSig Automation"; only adds ids, user 01/01/2027) | `python Tools\Statsig\statsig_tool.py add --email <a,b>` (or `--appid`; `--gate inbox\|weekly`), check only: `... check --email <a,b>` (section "Statsig feature gates") |
 | Whitelist this machine's IP on the stage SQL server (DB login / connect fails with a firewall error "Client with IP address ... is not allowed"; approved by the user 31/12/2026) | `.\Tools\Azure\whitelist_ip.ps1` (`-Check` only reports, `-Ip <ipv4>`); run it yourself, no need to ask (see "DB firewall" below) |
+| Start the Android emulator with the stage build (second Android phone; emulator only, removes its Play Store app) | `.\Tools\Local\start_emulator.ps1` (`-Avd`, `-RamMb`; see "A-Z regression", Android ka dusra phone) |
 
 **DB firewall (user, 31/12/2026).** When a stage DB connection fails because of the SQL firewall (home / mobile IP
 changed), run `.\Tools\Azure\whitelist_ip.ps1` at once and retry. It only creates or moves the user's own rule
@@ -430,15 +595,43 @@ Tell the user the old -> new IP.
 Limits that do stay (ask the user first): any DB `UPDATE` / `DELETE` (say the exact statement), any non-stage
 environment, and the Tivian rules below. Never print key or password values in chat or commit them.
 
+## Statsig feature gates (any chat)
+
+"StagSig Automation" tool (user, 01/01/2027): `python Tools\Statsig\statsig_tool.py`. Statsig console project Shoppix
+(`console.statsig.com/6MpCWg2DJFpocK8156XDBd`, login `STATSIG_EMAIL` / `STATSIG_PASSWORD` in `.env`, email + password,
+no MFA). When the user asks to give an account Inbox connection / Weekly challenge, run it directly.
+
+- **Check the app first (user, 01/01/2027):** before giving an account the Weekly challenge / Inbox connection, refresh
+  Home (pull down; relaunch once for the passive banner) and look: if the card / banner is already there, do not run the
+  tool; only when it is missing, run `statsig_tool.py add` and relaunch the app.
+- **Only add our ids and save.** Never delete, edit or reorder anything else in Statsig (rules, conditions, other ids,
+  gates, keys, settings). The tool adds only missing ids and checks before Save that every old id is still there
+  (otherwise it discards).
+- `Inbox_Connection` (gate, the Home passive banner): rule "inbox" = App Version >= 13.0.0 AND User ID any of [...];
+  our ids go into that list.
+- Weekly challenge card = **experiment `Scratchcards_Weekly_Challenge`** (Experiments > Setup > Manage Overrides,
+  parameter `isWeeklyChallengeEnabled`; user, 01/01/2027): ID override with group **Test**, ID type User ID, environment
+  **staging**. The gate `Weely_Challenge` is NOT read by the app (0 checks); akashtesting2/3 were also put in its Pass
+  overrides on 01/01/2027 before this was known (left there, nothing is deleted).
+- The override table is virtualised and its Search is case-sensitive: the tool looks up each id in upper and lower case.
+- `check` shows what the stage app gets (client SDK `/v1/initialize` with `STATSIG_CLIENT_KEY`, user environment tier
+  staging; names are SHA-256 hashed in the response): e.g. `Inbox_Connection=True (rule id)`,
+  `Scratchcards_Weekly_Challenge=True (Test)`; Control = no card (passive@test.com).
+- Added on 01/01/2027: akashtesting2@test.com 6311533D-5981-405E-B66F-17B763B55809 and akashtesting3@test.com
+  9FEF5B4B-4918-46D8-9943-7059FB833351 (Inbox_Connection + experiment Test/staging). App check on the Realme, 14.0.0
+  (1798614205), after an app relaunch: both show the Inbox connection banner and the Weekly challenge card ("You have 4
+  scratchcards to unlock!"). Login alone did not show the banner until a relaunch (as PV-02). Evidence:
+  `artifacts\discovery\sg\` (sg19-sg23).
+- **Verified 01/01/2027 (run fx7b_I_home_wc):** the first add on a new id worked (Manage Overrides 25 -> 26, Save, the
+  app showed the card after a relaunch). `nulink_tool.py invite`'s INSERT path is still unverified on a new account.
+
 ## Figma designs (any chat)
 
 - Shoppix Figma file (`figma.com/design/lBMYnTflvzJxBPfv7cNsan/Shoppix`) is **read-only for us** (user, 29/12/2026):
   only open, view and read pages / frames (File > Pages: Ready for dev, Individual flows, Prototype ...). Never edit,
   move, comment, request edit access or change anything in Figma. Never save the Figma login in the repository.
-- How to read it (29/12/2026): the account logs in with Google only (password login refused); the user logs in in the
-  VS Code browser. Page names are in the page snapshot (Pages grid); canvas text is not. To read a screen: click its
-  layer, `Shift+2` (zoom), `Ctrl+Shift+C` (Copy as PNG, view-only safe), then save the clipboard image with PowerShell
-  `[System.Windows.Forms.Clipboard]::GetImage()` and view it.
+- How to read it in the browser (Google login by the user, Copy as PNG, clipboard save): `Docs\Figma\README.md`,
+  "Browser method".
 - **Design-based UI testing (user, 29/12/2026):** the UI/UX team keeps one Figma page per app area (-Tutorials hub,
   -Survey UI, -Rewards flow ...); a UI ticket is tested against its area's page. Use the read-only tool
   `python Tools\Figma\figma_read.py` (`pages`, `screens --page tutorial`, `export --page tutorial` -> PNG + texts +
@@ -477,7 +670,6 @@ blocked after 4): spread wrong-password checks over accounts.
   the user in one line what runs, why and how long; after it, report the result table at once. At most one rerun per
   fix batch on your own; any further run needs the user's go-ahead. Rerun only the failed steps (rule filter), not the
   whole suite. Never leave the user without an update for more than ~15 minutes.
-- On long work, give short progress updates; never stay silent for an hour.
 - Commit, push and merge only when the user asks.
 - **Auto-rotate always OFF after testing** (local Android device): rotation tests may turn it on; the framework puts it
   back OFF + portrait at run start, after every rotation scenario, at run end / process exit
@@ -486,6 +678,12 @@ blocked after 4): spread wrong-password checks over accounts.
   calls on them are the user's. Do not send KEYCODE_ENDCALL (6) or tap the dialer. If a call / dialer screen shows,
   stop the test, do no taps on it and tell the user; continue only when the user says so.
 - Reply to the user in short Hinglish.
+- **Keep the project simple (user, 01/01/2027).** Do not add new concepts, lane letters, run-name schemes, report names or
+  test titles that the user has to learn; reuse what exists, use plain names, and explain to the user in simple words
+  (e.g. "iOS ka dusra session", not "lane J").
+- **Mails while the user is away (user, 01/01/2027):** in simple Hinglish. A blocker (something that stops the testing
+  and needs the user) is mailed at once, not in the next status mail. The final mail says in the subject and first line,
+  plainly: "Sari testing khatam ho gayi hai - seat pe wapas aao", then the short result.
 
 ## Keep every rule for all chats (any chat)
 
@@ -496,6 +694,10 @@ A chat's history and its session folder are not visible to other chats; only the
   the chat or in memory.
 - Scripts, templates and notes that a later chat may reuse go in the repository (`Tools\...`, `Docs\...`), never only in
   the session folder.
+- **Every tool or technique is global (user, 01/01/2027).** Any new tool, script or working technique (e.g. a console /
+  DB / device trick) must work from every chat, new or old: put it in `Tools\<Area>\` with a usage docstring, keep
+  secrets only in `.env` / `artifacts\state` (read by the tool, never hard-coded), add a row to the "Project tools and
+  test services" table and, when it has rules, a short "(any chat)" section here, in the same turn it is made.
 - Before a task, check this file and `Docs\` for an earlier agreed way of doing it, and follow it.
 
 ## Defect reports for developers (any chat)
@@ -504,8 +706,10 @@ When the user asks for defects / a defect list / defects to raise to devs:
 
 - **Defect only when reproduced 2+ times** (two runs or a retest). Seen once = "Observed once (not confirmed)" sheet,
   never in the defect list. Retest a single occurrence before calling it a defect. By design (user said) = not a defect.
-- **Excel** in `<repo parent>\Defects\Shoppix_<Area>_Defects_<yyyy-MM-dd>.xlsx` (always this folder), evidence in
-  `<repo parent>\Defects\<Area>_evidence_<yyyy-MM-dd>\` with files prefixed by the defect id (DM-01_..., OF-03_...).
+- **Excel** in a date folder (user, 02/01/2027; same date format as the reports):
+  `<repo parent>\Defects\<dd-Mon-yyyy>\Shoppix_<Area>_Defects_<yyyy-MM-dd>.xlsx`, evidence in
+  `<repo parent>\Defects\<dd-Mon-yyyy>\<Area>_evidence_<yyyy-MM-dd>\` with files prefixed by the defect id (DM-01_...,
+  OF-03_...). The generators in `Tools\Defects\` make the date folder from their `DATE` (`DATE_FOLDER`).
 - Columns: ID, Title, Area, Platform (Android / iOS / Both), Severity, Description, Preconditions (account state and
   exact data), Steps to reproduce, Actual result, Expected result, Build (app version + build number, device, OS),
   Reproduced (times / runs), Evidence, Status. Plus a Summary sheet (counts per platform and severity), an
@@ -546,8 +750,9 @@ When the user asks for defects / a defect list / defects to raise to devs:
 - A status-update sheet for developers (e.g. "latest status on v14") lists ONLY open, valid defects: no not-a-defect
   items, no fixed ones, no "Fixed" sheet (user, 18/12/2026). Number its defects again from DM-01 with no gaps (old IDs
   are not kept).
-- Final lists agreed with the user (18/12/2026): Demographics 12 defects (`Tools\Defects\demographics_defects.py`),
-  other features 6 Rewards defects (`Tools\Defects\other_features_defects.py`). Every other item of the 17/12/2026 sheets
+- Defect sheet generators: Demographics `Tools\Defects\demographics_defects.py` (2 open, see above), other features
+  `Tools\Defects\other_features_defects.py` (6 Rewards defects agreed 18/12/2026; its 2 iOS items, the redeem dialog
+  "Amazon" and the no-scratchcards "you can", are fixed on iOS 13.1.0, see above). Every other item of the 17/12/2026 sheets
   (incl. the TokenCounterNew crash, the iOS legal-link Safari, the welcome scratchcard balance, the change password
   spinner, tapping outside the redeem dialog, Check now > Get rewards) is NOT a defect: do not raise it again without
   new evidence reproduced 2+ times.
@@ -610,7 +815,7 @@ Same way, run directly when asked ("<email or id> ko 500 tokens add karo", "<ema
 
 ## Waiting list (any chat)
 
-- "Waiting list on/off karo": `.\Tools\manage-shoppix.ps1 waiting-list on` (threshold 2) / `off` (2000) / `status`.
+- Waiting list commands: `.\Tools\manage-shoppix.ps1 waiting-list status` / `on` (threshold 2). Never `off` (rule below).
 - **The waiting list is always ON with live buyers threshold 2 (since 17/12/2026, permanent).** Stage was attacked and
   the waiting list stops attackers from creating accounts. Never turn it OFF or change the threshold, not even for a
   test run, and never propose it: it is not needed, because a new user can always be registered with the referral

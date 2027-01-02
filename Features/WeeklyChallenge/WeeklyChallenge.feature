@@ -100,9 +100,10 @@ Feature: Weekly challenge
       Then the Instant paper card should show "Reward claimed" and the tokens won
       And Home should show the tokens won added to the balance
 
-    # Pending the first device run: prove the feature is present, receipt approval is safe and the disposable account
-    # can be deleted on each platform before enabling this in normal runs.
-    @ignore @functional @e2e @new_account
+    # Verified 01/01/2027 on Android local (fx9d) and iOS BrowserStack (fx8): a disposable account gets the challenge (Statsig
+    # tool only when Home has no card after a refresh), its receipt is approved (stage may approve it at once) and the account
+    # is deleted afterwards.
+    @functional @e2e @new_account
     Scenario: Paper receipt - A new account's first approved receipt unlocks both paper cards
       Given a new account is registered
       When user skips the tutorial
@@ -155,14 +156,15 @@ Feature: Weekly challenge
       Then the Instant email card should be ready to scratch and the Weekly email card "Available on Monday"
       And the Home Weekly challenge card should say what the cards say
 
-  @wc_known_defects
-  Rule: Known defects - Confirmed by the user (not run)
+  # Was known defect WC-01 (Android "1 Days left"); fixed (user, 02/01/2027).
+  Rule: Week header - The days left are written correctly
 
-    # WC-01 Android 14.0.0 (every open 20/12/2026, Redmi and Samsung): "1 Days left"; iOS says "1 Day left".
-    @ignore @known_defect @android
-    Scenario: Known defect - The week header says "1 Day left" on the last day of the week
+    Scenario: Week header - The week header says "1 Day left" on the last day of the week
       Given user is logged in with the challenge account and on the challenge
       Then the days left should be written "1 Day left" on a Sunday and "N Days left" on other days
+
+  @wc_known_defects
+  Rule: Known defects - Confirmed by the user (not run)
 
     # WC-06 iOS 13.0.0: iOS says "award"; the user confirmed it should say "reward".
     @ignore @known_defect @ios

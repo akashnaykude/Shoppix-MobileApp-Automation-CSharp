@@ -41,7 +41,8 @@ public sealed class WelcomePageIos : WelcomePage
 
     protected override By FooterStage => TextContaining("Stage");
 
-    protected override By KantarLogo => AppiumBy.AccessibilityId("shoppix_logo_auth");
+    // 13.1.0 (261224124644): name welcome_image_logo, label shoppix_logo_auth (older builds: name shoppix_logo_auth).
+    protected override By KantarLogo => AppiumBy.XPath("//XCUIElementTypeImage[@name='shoppix_logo_auth' or @label='shoppix_logo_auth' or @name='welcome_image_logo']");
 
     protected override By OopsTitle => AppiumBy.XPath("//XCUIElementTypeStaticText[@name='Oops']");
 

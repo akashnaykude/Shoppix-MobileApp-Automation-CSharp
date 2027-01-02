@@ -340,7 +340,15 @@ public sealed partial class ReceiptsSteps
     [Then("^the trip survey should ask \"Who paid for this trip\\?\" with \"Me\" and the recommend scale 0 to 10$")]
     public void ThenSurvey()
     {
-        var s = Current;
+        // The answers load a moment after the survey (iOS: "In progress" spinner and no "Me" yet, runs rr4/fx1_I_sanity);
+        // a lost "Let's go" tap leaves "Nearly done" on top: tapped again.
+        var s = R.WaitFor(x => x.Has("Me"), 8) ?? R.Read();
+        if (!s.Has("Me") && s.Has("Let's go") && R.TapControl(ScanControl.NearlyDoneGo, s))
+        {
+            s = R.WaitFor(x => x.Has("Me"), 8) ?? R.Read();
+        }
+
+        _current = s;
         var texts = TestHost.Platform == MobilePlatform.Ios
             ? new[] { "Who paid for this trip?", "Me", "Not at all Likely", "Extremely Likely" }
             : new[] { "Who paid for this trip?", "Choose one:", "Me", "Not at all Likely", "Extremely Likely" };
@@ -635,6 +643,16 @@ public sealed partial class ReceiptsSteps
     public void GivenPermissionTaken()
     {
         _permissionTaken = true;
+        if (ReceiptFiles.CameraPermissionFixed())
+        {
+            // An earlier "Deny & don't ask again" (USER_FIXED) keeps Android from asking again after a revoke: only a data
+            // clear resets it (probe dk / run kd_L1, 02/01/2027). The account logs in again afterwards.
+            Console.WriteLine("The camera permission is fixed by an earlier 'Deny & don't ask again': clearing the app data");
+            ReceiptFiles.ClearAppData();
+            StepHelpers.ActivateApp();
+            AccountFlows.EnsureLoggedInAs(_account.Email, _account.Password);
+        }
+
         ReceiptFiles.SetCameraPermission(false);
         Thread.Sleep(1500);
         StepHelpers.ActivateApp();
@@ -644,9 +662,6 @@ public sealed partial class ReceiptsSteps
 
     [When("^user (denies|allows) the camera permission$")]
     public void WhenPermission(string answer) => AnswerPermission(answer == "allows" ? ScanControl.PermissionAllow : ScanControl.PermissionDeny);
-
-    [When("^user denies the camera permission for good$")]
-    public void WhenPermissionForGood() => AnswerPermission(ScanControl.PermissionDenyForever);
 
     private void AnswerPermission(ScanControl control)
     {
@@ -671,14 +686,6 @@ public sealed partial class ReceiptsSteps
     [Then("^the scanner or its camera tips should open$")]
     public void ThenScannerOrTips() => Wait("The scanner", 12, ReceiptScreen.Scanner, ReceiptScreen.CameraTips);
 
-    [Then("^the app should offer to open the camera setting$")]
-    public void ThenOffersSetting()
-    {
-        var s = R.Read();
-        Check(s.Texts.Any(t => Regex.IsMatch(t, "settings", RegexOptions.IgnoreCase) && t != "Settings"),
-            () => $"No way to the camera setting is offered (evidence {Evidence("no_setting_offer")})");
-    }
-
     // ---------- Online ----------
 
     [Then("^Online should show \"\\+25\" \"Tokens per receipt\" and \"\\+5\" \"Same-day bonus\"$")]
@@ -695,14 +702,6 @@ public sealed partial class ReceiptsSteps
         var copy = Current.Nodes.FirstOrDefault(n => n.Label == "Copy");
         Require(copy is not null, () => $"Online has no Copy (evidence {Evidence("no_copy")})");
         R.Tap(copy!);
-    }
-
-    [When("^user taps \"No, go back\" on \"Don't forget!\"$")]
-    public void WhenNoGoBack()
-    {
-        var s = Wait("Don't forget", 8, ReceiptScreen.DontForget);
-        R.TapControl(ScanControl.DontForgetNo, s);
-        _current = R.WaitFor(x => x.Screen != ReceiptScreen.DontForget, 6) ?? R.Read();
     }
 
     // ---------- Email forward (ATS) ----------
@@ -726,8 +725,22 @@ public sealed partial class ReceiptsSteps
     {
         if (_forwardAddress is null)
         {
-            // The address is on Online; History is opened again for the count.
-            R.TapTab("Online", R.Read());
+            // The address is on Online; History is opened again for the count. The count can leave the date filter sheet
+            // open, which hides the tab bar on iOS (runs fx1/fx2_I_receipts: the Online tab was not found).
+            var now = R.Read();
+            if (now.Screen == ReceiptScreen.DateFilterPopup)
+            {
+                R.Back(now);
+                now = R.WaitFor(x => x.Screen != ReceiptScreen.DateFilterPopup, 6) ?? R.Read();
+            }
+
+            if (now.Screen is not (ReceiptScreen.Home or ReceiptScreen.History or ReceiptScreen.Online))
+            {
+                GoHome();
+                now = R.Read();
+            }
+
+            R.TapTab("Online", now);
             ThenOnlineAddress();
             OpenHistory();
             WhenPicksRange("Last 24 hours");

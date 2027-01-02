@@ -10,7 +10,9 @@ public sealed class RegistrationPageAndroid : RegistrationPage
     {
     }
 
-    protected override By Logo => AppiumBy.XPath("//android.widget.ImageView[@content-desc='Kantar Logo']");
+    // 14.0.0 (1798614205) names the logo by test id (signup_image_logo); older builds "Kantar Logo".
+    protected override By Logo => AppiumBy.XPath(
+        "//android.widget.ImageView[@content-desc='Kantar Logo' or @content-desc='signup_image_logo' or @resource-id='signup_image_logo']");
 
     protected override By Heading => AppiumBy.XPath("//android.widget.TextView[@text='Welcome to Shoppix!']");
 
@@ -27,13 +29,18 @@ public sealed class RegistrationPageAndroid : RegistrationPage
 
     protected override By ReferralLabel => AppiumBy.XPath("//android.widget.TextView[@text='Have a referral code?']");
 
-    protected override By EmailInput => AppiumBy.XPath("(//android.widget.EditText)[1]");
+    // 14.0.0 (1798614205) gives the fields resource-ids (signup_textfield_*): the id wins when it is on screen (it stays
+    // right when the form is scrolled); older builds fall back to the field's position.
+    protected override By EmailInput => Field("signup_textfield_email", 1);
 
-    protected override By CreatePasswordInput => AppiumBy.XPath("(//android.widget.EditText)[2]");
+    protected override By CreatePasswordInput => Field("signup_textfield_password", 2);
 
-    protected override By ConfirmPasswordInput => AppiumBy.XPath("(//android.widget.EditText)[3]");
+    protected override By ConfirmPasswordInput => Field("signup_textfield_confirm_password", 3);
 
-    protected override By ReferralInput => AppiumBy.XPath("(//android.widget.EditText)[4]");
+    protected override By ReferralInput => Field("signup_textfield_referral_code", 4);
+
+    private static By Field(string id, int position) =>
+        AppiumBy.XPath($"(//android.widget.EditText[@resource-id='{id}'] | (//android.widget.EditText)[{position}])[1]");
 
     protected override By EmailPlaceholder => AppiumBy.XPath("//android.widget.TextView[@text='Enter your email']");
 
@@ -43,9 +50,11 @@ public sealed class RegistrationPageAndroid : RegistrationPage
 
     protected override By ReferralPlaceholder => AppiumBy.XPath("//android.widget.TextView[@text='Enter referral code']");
 
-    protected override By CreatePasswordToggle => AppiumBy.XPath("(//android.widget.EditText)[2]//android.widget.Button");
+    protected override By CreatePasswordToggle => AppiumBy.XPath(
+        "(//android.widget.Button[@resource-id='signup_button_password_visibility'] | (//android.widget.EditText)[2]//android.widget.Button)[1]");
 
-    protected override By ConfirmPasswordToggle => AppiumBy.XPath("(//android.widget.EditText)[3]//android.widget.Button");
+    protected override By ConfirmPasswordToggle => AppiumBy.XPath(
+        "(//android.widget.Button[@resource-id='signup_button_confirm_password_visibility'] | (//android.widget.EditText)[3]//android.widget.Button)[1]");
 
     protected override By AgeCheckbox => AppiumBy.XPath("//android.widget.CheckBox");
 
@@ -63,7 +72,7 @@ public sealed class RegistrationPageAndroid : RegistrationPage
     protected override By SocialRegText => AppiumBy.XPath("//android.widget.TextView[contains(@text, 'or register with')]");
 
     protected override By FacebookButton => AppiumBy.XPath(
-        "//android.widget.ImageView[@content-desc='Connect with Facebook' or @content-desc='Register with Facebook']");
+        "//android.widget.ImageView[@content-desc='Connect with Facebook' or @content-desc='Register with Facebook' or @content-desc='signup_button_facebook' or @resource-id='signup_button_facebook']");
 
     protected override By TermsScreenTitle => AppiumBy.XPath("//android.widget.TextView[@text='Terms and Conditions']");
 

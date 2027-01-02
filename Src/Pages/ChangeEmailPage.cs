@@ -152,7 +152,7 @@ public abstract class ChangeEmailPage : BasePage
 
         if (!EnterPassword(password))
         {
-            problems.Add($"Confirm password field holds '{PasswordValue()}' instead of '{password}'");
+            problems.Add($"Confirm password field holds {PasswordValue().Length} characters instead of the {password.Length} typed");
         }
 
         return problems;

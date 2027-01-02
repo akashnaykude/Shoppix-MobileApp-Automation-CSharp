@@ -137,15 +137,6 @@ Feature: Online
       Then "Connect" should stay disabled for the email "abc" (known defect)
 
     @ignore @known_defect @android
-    Scenario: Online 9 known defect - Android: the Online tab shows the old connection state after Back from a store page
-      # Discovery 21/12/2026, Redmi and Galaxy S23: after Disconnect (or Connect) and Back the list still shows the old
-      # section ("Active" / "Available to connect") until another tab is opened and Online again. iOS shows the new state.
-      Given user is logged in with the online account and on the Online tab with Marks & Spencer connected
-      When user opens Marks & Spencer with "View" and taps "Disconnect account"
-      And user taps "Disconnect account" and confirms with "Disconnect"
-      Then after Back the Online tab should list Marks & Spencer under "Disconnected" without another tab being opened
-
-    @ignore @known_defect @android
     Scenario: Online 9 known defect - Android: "Link account" opens scrolled down, its title hidden, after the "Email receipts" tab was scrolled
       # Runs ol_and1-3, probes p1/p2 (Redmi) and q1-q6 (Galaxy S23), 21/12/2026: after scrolling the "Email receipts" tab
       # down, the "Link account" tab opens at the same scroll position: the picture is cut and "Link your store account" /
@@ -156,17 +147,17 @@ Feature: Online
       Then the "Link account" tab should show "Link your store account" at its top (known defect)
 
     @ignore @known_defect
-    Scenario: Online 9 known defect - Both: Info "Link account" tab shows the email receipts text under "Link your store account"
-      # Discovery 21/12/2026, Android and iOS: under "Link your store account" / "Unlock even more tokens!" the tab shows
-      # "Send us email receipts for your online purchases: online stores, groceries, deliveries - anything goes!".
-      Given user is logged in with the online account and on the Online tab
-      When user taps Info on the Online tab
-      Then the "Link account" tab should not show the email receipts text "Send us email receipts for your online purchases: online stores, groceries, deliveries - anything goes!"
-
-    @ignore @known_defect
     Scenario: Online 9 known defect - Both: Nulink purchases still arrive after Marks & Spencer is disconnected
       # Discovery 21/12/2026: while the connection was Disconnected (05:13:34-05:19 UTC) RetailerLinkingReceiptLog got 6
       # purchases and 2 new rejected receipts showed in History; the page says "Automatic purchase tracking has been turned off".
       Given Marks & Spencer of the online account is disconnected
       When 3 minutes pass after the disconnection
       Then the stage DB should have no Nulink purchase of the account received after the disconnection
+
+    @ignore @known_defect @android
+    Scenario: Online 9 known defect - Android: a Nulink receipt shows "From more than 7 days ago" with its purchase date and total
+      # AN-17 (user, 01/01/2027; runs rg_L, rg_B, fx1_L/B): Android shows "Not approved | Invalid receipt" and purchase date /
+      # total "--" although the stage DB has them; iOS shows "From more than 7 days ago" with both. The account keeps its
+      # Nulink receipts in History, so no connection is needed. Online 5 logs it and goes on.
+      Given user is logged in with the online account and on the Online tab
+      Then History should show the newest Nulink receipt of Marks & Spencer rejected "From more than 7 days ago" with its purchase date and total

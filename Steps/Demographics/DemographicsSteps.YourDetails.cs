@@ -185,10 +185,11 @@ public sealed partial class DemographicsSteps
         var values = page.Values();
         foreach (var (field, value) in values)
         {
-            _checks.Check(value.Length == 0, () => $"{Label(field)} of a new account shows '{value}' instead of being empty");
+            _checks.Check(EmptyForNewAccount(field, value), () => $"{Label(field)} of a new account shows '{value}' instead of being empty");
         }
 
-        var missing = page.MissingPlaceholders();
+        var missing = page.MissingPlaceholders()
+            .Where(p => !(p == "Postcode" && IsWaitlistPostcode(values.GetValueOrDefault(DetailField.Postcode) ?? ""))).ToList();
         _checks.Check(missing.Count == 0, () =>
             $"Your details does not show the placeholders {Show(missing)} (evidence {page.SaveEvidence("details_placeholders")})");
         _checks.Check(!page.IsEnabled("Done"), () => $"Done is enabled on an empty Your details (evidence {page.SaveEvidence("details_done")})");
@@ -569,7 +570,8 @@ public sealed partial class DemographicsSteps
     /// <summary>The date of birth (DD/MM/YYYY) a table row stands for, worked out from today.</summary>
     private static string BirthDate(string row)
     {
-        var today = DateTime.Today;
+        // The backend checks the 18+ rule on the UK date (refused at 00:29 IST, run rr_L_your_details).
+        var today = DeviceClock.UkNow.Date;
         DateTime? date = row switch
         {
             "18th birthday is today" => today.AddYears(-18),
@@ -894,9 +896,17 @@ public sealed partial class DemographicsSteps
         OpenSection("Your details");
         foreach (var (field, value) in Details.Values())
         {
-            _checks.Check(value.Length == 0, () => $"{Label(field)} shows '{value}' after leaving the new account's Your details without saving");
+            _checks.Check(EmptyForNewAccount(field, value), () => $"{Label(field)} shows '{value}' after leaving the new account's Your details without saving");
         }
 
         LeaveSections();
     }
+
+    // iOS pre-fills the postcode typed on the waiting list form at registration (AccountFlows types "SW1A 1AA"); by design
+    // (user, 01/01/2027). Android shows it empty.
+    private static bool IsWaitlistPostcode(string value) =>
+        value.Replace(" ", "").Equals("SW1A1AA", StringComparison.OrdinalIgnoreCase);
+
+    private static bool EmptyForNewAccount(DetailField field, string value) =>
+        value.Length == 0 || (field == DetailField.Postcode && IsWaitlistPostcode(value));
 }

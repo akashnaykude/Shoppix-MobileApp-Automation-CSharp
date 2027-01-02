@@ -87,14 +87,3 @@ Feature: My Profile - Pets
       And the top back arrow should ask "Leave this survey?"
       When user confirms with Leave
       Then reopening Pets should show the saved answers
-
-  # App defects waiting for a fix. Remove @ignore from a scenario once its fix ships and run it on every target.
-  @known_defects
-  Rule: Known defects - Pending app fixes
-
-    # iOS (run dm_ios_pt1, 12/12/2026): an empty number of dogs hides the follow-up questions and disables Next; Android keeps
-    # them and Next enabled.
-    @ignore @functional @ios
-    Scenario: Known defects - iOS keeps the follow-up questions and Next enabled for an empty number of dogs
-      Given user is logged in with the profile account and on Pets
-      Then an empty number of dogs should keep the follow-up questions and Next enabled

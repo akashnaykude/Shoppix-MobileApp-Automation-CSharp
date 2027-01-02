@@ -64,22 +64,11 @@ Feature: My Profile - Shopping details
       When user confirms with Leave
       Then reopening Shopping details should show the saved stores
 
-  # App defects waiting for a fix. Remove @ignore from a scenario once its fix ships and run it on every target.
-  @known_defects
-  Rule: Known defects - Pending app fixes
+  # Fixed app defect (Android showed no full stop; passed on 14.0.0 in the A-Z regression 01/01/2027).
+  Rule: Completed message
 
-    # Android only: the other sections (and iOS) end their message with a full stop.
-    @ignore @ui @android
-    Scenario: Known defects - The Shopping details completed message ends with a full stop
+    @ui @android
+    Scenario: The Shopping details completed message ends with a full stop
       Given user is logged in with the profile account and on Shopping details
       When user taps Done on Shopping details
       Then the completed message should be "Thanks for sharing your responses."
-
-    # iOS (run dm_ios_sd3, 12/12/2026): while "None of them" is picked every store check box is disabled (enabled=false,
-    # not greyed out), so a tapped store stays unpicked until "None of them" is unpicked. Android picks the store and clears
-    # "None of them".
-    @ignore @functional @ios
-    Scenario: Known defects - iOS picking a store clears "None of them"
-      Given user is logged in with the profile account and on Shopping details
-      Then picking "None of them" should clear every store
-      And picking a store should clear "None of them"

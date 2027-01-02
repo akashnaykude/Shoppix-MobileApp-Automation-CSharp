@@ -307,13 +307,23 @@ public sealed class LoginSteps
         page.TapSignUp();
         var sw = System.Diagnostics.Stopwatch.StartNew();
         var screen = "";
+        var waitingList = PageFactory.WaitingList();
         while (screen.Length == 0 && sw.Elapsed.TotalSeconds < 8)
         {
+            // With the waiting list ON (permanent since 17/12/2026) Android 14.0.0 (1798614205) opens the waiting list form.
             screen = registration.IsRegistrationScreenVisible(0.5) ? "registration"
-                : Welcome.IsWelcomeVisible(0.5) ? "welcome" : "";
+                : Welcome.IsWelcomeVisible(0.5) ? "welcome"
+                : waitingList.IsWaitingListVisible(0.5) ? "waiting list" : "";
         }
 
         Console.WriteLine($"Sign up opened: {(screen.Length > 0 ? screen : "nothing known")}");
+        if (screen == "waiting list")
+        {
+            SafeBack();
+            CheckBackOnLogin("Back from the waiting list after sign up");
+            return;
+        }
+
         if (screen == "welcome")
         {
             Welcome.TapLoginAsExistingUser();

@@ -200,7 +200,15 @@ public sealed class ReceiptsPageIos : ReceiptsPage
     public override bool FullyShown(ReceiptRow row, ReceiptsSnapshot s) =>
         List(s) is not { } list || (row.Node.Y1 >= list.Y1 - 2 && row.Node.Y2 <= list.Y2 + 2);
 
-    public override int ListBottom(ReceiptsSnapshot s) => (List(s)?.Y2 ?? ScreenHeight() - 110) - 5;
+    // The list can reach under the tab bar (run fx3_I_receipts: a drag from y 849 hit the Receipt tab and opened the camera):
+    // the list bottom is above the tab bar.
+    public override int ListBottom(ReceiptsSnapshot s)
+    {
+        var bottom = (List(s)?.Y2 ?? ScreenHeight() - 110) - 5;
+        var bar = s.Nodes.Where(n => n.Class == "TabBar" || (n.Class == "Button" && n.Text is "Home" or "History" && n.Y1 > ScreenHeight() * 3 / 4))
+            .Select(n => n.Y1).DefaultIfEmpty(int.MaxValue).Min();
+        return bar == int.MaxValue ? bottom : Math.Min(bottom, bar - 15);
+    }
 
     protected override List<ReceiptRow> ParseRows(ReceiptsSnapshot s)
     {
@@ -226,14 +234,44 @@ public sealed class ReceiptsPageIos : ReceiptsPage
 
     public override void TapTab(string tab, ReceiptsSnapshot? s = null)
     {
-        var node = (s ?? Read()).Nodes.LastOrDefault(n => n.Class == "Button" && n.Text == tab && n.Y1 > ScreenHeight() * 3 / 4);
-        if (node is not null)
+        for (var attempt = 0; attempt < 2; attempt++)
         {
-            Tap(node);
-            return;
+            var node = (s ?? Read()).Nodes.LastOrDefault(n => n.Class == "Button" && n.Text == tab && n.Y1 > ScreenHeight() * 3 / 4);
+            if (node is not null)
+            {
+                Tap(node);
+                return;
+            }
+
+            // 13.1.0 tab buttons may carry a test id as name and the tab name only as label (run fx1_I_receipts: not found).
+            var byLabel = Driver.FindElements(new ByIosNSPredicate($"type == 'XCUIElementTypeButton' AND (label == '{tab}' OR name == '{tab}')"))
+                .Where(e => e.Displayed && e.Location.Y > ScreenHeight() * 3 / 4).ToList();
+            if (byLabel.Count > 0)
+            {
+                byLabel[^1].Click();
+                return;
+            }
+
+            // A screen without the tab bar (e.g. the History date filter) is left with its back button first.
+            var back = Driver.FindElements(new ByIosNSPredicate("type == 'XCUIElementTypeButton' AND (label == 'Back' OR name == 'chevron.left')"));
+            if (back.Count == 0)
+            {
+                break;
+            }
+
+            back[0].Click();
+            Thread.Sleep(600);
+            s = null;
         }
 
-        FindClickable(AppiumBy.AccessibilityId(tab), 8).Click();
+        try
+        {
+            FindClickable(AppiumBy.AccessibilityId(tab), 8).Click();
+        }
+        catch (WebDriverTimeoutException)
+        {
+            throw new InvalidOperationException($"The \"{tab}\" tab is not shown (evidence {SaveEvidence("no_tab_" + tab)})");
+        }
     }
 
     protected override RcNode? SearchField(ReceiptsSnapshot s) => s.Nodes.FirstOrDefault(n => n.Class is "TextField" or "SearchField");

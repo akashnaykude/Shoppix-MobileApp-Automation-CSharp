@@ -9,8 +9,11 @@ Commands (one JSON document on stdout):
   bonus  --email <shoppix email>       "Account Linking Bonus" token transactions (stage-shoppix-i-db, ReasonCode 65)
   receipts --email <e> [--since <UTC>] purchases Nulink sent (RetailerLinkingReceiptLog) + the receipt each made
   transactions --email <e> [--since <UTC>] all token transactions of the account (stage-shoppix-i-db)
-Read-only: the tool never writes. Adding a store (INSERT INTO UserInvitations) or deleting a connection is done only
-by the user's own queries (see Docs/Online/discovery.md).
+  invite --email <e>[,<e>] --stores "Marks & Spencer,Walmart,Uber Eats"
+                                       offer stores to test accounts: INSERT INTO UserInvitations (only missing rows;
+                                       store names as in `stores`; email may be unconfirmed (TemporaryEmail))
+Only `invite` writes (user's request, 01/01/2027). Deleting a connection is done only by the user's own queries
+(see Docs/Online/discovery.md).
 """
 import argparse
 import json
@@ -98,10 +101,54 @@ def cmd_transactions(env, a):
     out([{"code": r[0], "reason": r[1], "description": r[2], "value": r[3], "newBalance": r[4], "date": r[5]} for r in rows])
 
 
+def cmd_invite(env, a):
+    # Offer stores (Online > Link your account) to our test accounts; existing rows are left as they are.
+    cur = pt.rl(env)
+    by_name = {s["name"].lower(): s for s in stores(cur).values()}
+    wanted = [n.strip() for n in a.stores.split(",") if n.strip()]
+    missing = [n for n in wanted if n.lower() not in by_name]
+    if missing:
+        raise SystemExit(f"Unknown store(s) {missing}; names: {sorted(s['name'] for s in by_name.values())}")
+    profile = pt.ar.connect(env, "stage-shoppix-p-db", aad=False).cursor()
+    # Check every email first, so a wrong one stops the run before anything is written.
+    users = []
+    for email in [e.strip() for e in a.email.split(",") if e.strip()]:
+        pt.ar.check_test_account(email)
+        row = profile.execute("SELECT CAST(Id AS varchar(40)) FROM dbo.AppUser WHERE Email=? OR TemporaryEmail=?",
+                              email, email).fetchone()
+        if not row:
+            raise SystemExit(f"No AppUser {email}: nothing inserted")
+        users.append((email, row[0]))
+    added = {email: [] for email, _ in users}
+    try:
+        for email, uid in users:
+            for n in wanted:
+                sid = by_name[n.lower()]["id"]
+                if cur.execute("SELECT 1 FROM UserInvitations WHERE AppUserId=? AND StoreInformationId=?",
+                               uid, sid).fetchone():
+                    continue
+                cur.execute("INSERT INTO UserInvitations (AppUserId, StoreInformationId) VALUES (?, ?)", uid, sid)
+                added[email].append(by_name[n.lower()]["name"])
+        cur.connection.commit()
+    except Exception:
+        cur.connection.rollback()
+        raise
+    names = stores(cur)
+    result = {}
+    for email, uid in users:
+        now = [names.get(r[0], {}).get("name", r[0]) for r in cur.execute(
+            "SELECT CAST(StoreInformationId AS varchar(40)) FROM UserInvitations WHERE AppUserId=?", uid).fetchall()]
+        result[email] = {"appUserId": uid, "added": added[email], "invitations": now}
+    out(result)
+
+
 def main():
     p = argparse.ArgumentParser()
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("stores")
+    inv = sub.add_parser("invite")
+    inv.add_argument("--email", required=True)
+    inv.add_argument("--stores", required=True)
     for name in ("state", "bonus", "receipts", "transactions"):
         s = sub.add_parser(name)
         s.add_argument("--email", required=True)
@@ -109,7 +156,7 @@ def main():
     a = p.parse_args()
     env = pt.ar.read_env()
     {"stores": cmd_stores, "state": cmd_state, "bonus": cmd_bonus, "receipts": cmd_receipts,
-     "transactions": cmd_transactions}[a.cmd](env, a)
+     "transactions": cmd_transactions, "invite": cmd_invite}[a.cmd](env, a)
 
 
 if __name__ == "__main__":

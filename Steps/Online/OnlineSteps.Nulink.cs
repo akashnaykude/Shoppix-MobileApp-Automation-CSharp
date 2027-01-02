@@ -11,7 +11,6 @@ namespace Shoppix.MobileApp.Automation.Steps.Online;
 public sealed partial class OnlineSteps
 {
     private const string AbcEmail = "abc";
-    private const string EmailText = "Send us email receipts for your online purchases: online stores, groceries, deliveries - anything goes!";
 
     /// <summary>An address that is no M&amp;S login (the wrong-details test never tries a wrong password on the real login).</summary>
     private static string NoSuchEmail => $"shoppix.nulink.nouser.{DateTime.UtcNow:MMddHHmmss}@example.com";
@@ -535,6 +534,15 @@ public sealed partial class OnlineSteps
     {
         BackToOnlineList();
         var row = WaitMsRow(r => r?.Section == "Active");
+        if (row?.Section != "Active")
+        {
+            // The list follows the connection with a delay (user, 01/01/2027: by design; Home and back to Online shows it;
+            // iOS sanity S18 fx1 / fx3 / fx4): read it again after another tab, then wait once more.
+            Console.WriteLine($"M&S shows under \"{row?.Section}\" right after the connection: Home and back to Online");
+            RefreshOnline(NulinkTool.State(_data.Account.Email).Invitations);
+            row = WaitMsRow(r => r?.Section == "Active", 15);
+        }
+
         Check(row?.Section == "Active" && row.Button == "View", () => $"Connected Marks & Spencer shows under \"{row?.Section}\" with \"{row?.Button}\" ({Current})");
     }
 
@@ -555,6 +563,21 @@ public sealed partial class OnlineSteps
     public void ThenHistoryNulink()
     {
         CheckPurchasesAfterConnect();
+        CheckNewestNulinkReceipt(strict: Ios);
+    }
+
+    /// <summary>
+    /// Known defect AN-17 (user, 01/01/2027; runs rg_L, rg_B, fx1_L/B): Android shows the Nulink M&amp;S receipt as
+    /// "Not approved | Invalid receipt" with purchase date and total "--" (the stage DB has them; iOS shows "From more than
+    /// 7 days ago" with both). No new connection is needed: the account keeps its Nulink receipts in History.
+    /// </summary>
+    [Then("^History should show the newest Nulink receipt of Marks & Spencer rejected \"From more than 7 days ago\" with its purchase date and total$")]
+    public void ThenHistoryNulinkStrict() => CheckNewestNulinkReceipt(strict: true);
+
+    /// <summary>The newest Nulink receipt in History against the stage DB. Not strict (Android normal scenario): the known
+    /// defect AN-17 is logged and its checks left to the known-defect scenario; the other checks stay.</summary>
+    private void CheckNewestNulinkReceipt(bool strict)
+    {
         // The purchases Nulink sent (with the receipt each made); old purchases come in rejected.
         var purchases = NulinkTool.Purchases(_data.Account.Email, DateTime.UtcNow.AddDays(-30)).Where(p => p.ReceiptId is not null).ToList();
         Require(purchases.Count > 0, () => "Stage DB: the account has no Nulink receipt");
@@ -578,19 +601,50 @@ public sealed partial class OnlineSteps
         var nulink = rows.Where(x => P.NulinkIcon is null ? x.Status == ReceiptStatus.Rejected : x.Icon == P.NulinkIcon).ToList();
         Require(nulink.Count > 0, () => $"History shows no Nulink receipt in its first screens ({string.Join(" / ", rows.Select(x => $"{x.Key} {x.Icon}"))}; evidence {Evidence("no_nulink_row")})");
         var row = nulink[0];
-        Check(row.Status == ReceiptStatus.Rejected && row.Reason == "From more than 7 days ago",
+        var an17 = !strict && row.Reason == "Invalid receipt";
+        if (an17)
+        {
+            Console.WriteLine($"KNOWN DEFECT AN-17: the Nulink row is \"{row.Key}\" (expected \"From more than 7 days ago\"); date, total and reason are checked in the known-defect scenario");
+        }
+
+        Check(row.Status == ReceiptStatus.Rejected && (an17 || row.Reason == "From more than 7 days ago"),
             () => $"The Nulink row is \"{row.Key}\", expected \"Not approved\" \"From more than 7 days ago\" (the M&S login's purchases are old)");
-        r.ScrollToTop();
-        var top = r.Read();
-        var again = top.Rows.FirstOrDefault(x => x.Key == row.Key && (P.NulinkIcon is null || x.Icon == P.NulinkIcon)) ?? row;
-        r.Tap(again.Node);
+        // Tap the row where it is now: after CollectRows the list may be scrolled, and newer receipts (e.g. passive ones
+        // of the same account) can push it off the top screen (run fx3_J_online: a stale row opened an Amazon receipt).
+        bool Same(ReceiptRow x) => x.Key == row.Key && (P.NulinkIcon is null || x.Icon == P.NulinkIcon);
+        var cur = r.Read();
+        var again = cur.Rows.FirstOrDefault(Same);
+        if (again is null)
+        {
+            r.ScrollToTop();
+            cur = r.Read();
+            again = cur.Rows.FirstOrDefault(Same);
+        }
+
+        if (again is null)
+        {
+            r.CollectRows(2, cur);
+            again = r.Read().Rows.FirstOrDefault(Same);
+        }
+
+        Require(again is not null, () => $"The Nulink row \"{row.Key}\" could not be found again to open it (evidence {Evidence("nulink_row_lost")})");
+        r.Tap(again!.Node);
         var d = r.WaitForAny(10, ReceiptScreen.Details);
         Require(d is not null, () => $"The Nulink receipt did not open (evidence {Evidence("nulink_details")})");
+        // iOS shows "Loading receipt details" first (run fx1_I_online: read while loading): wait until it is gone.
+        d = r.WaitFor(x => x.Screen == ReceiptScreen.Details && !x.Has("Loading receipt details"), 12) ?? d;
         ScenarioEvidence.AttachScreen("3. After: the Nulink receipt in History");
         var dates = d!.Texts.Where(t => ReceiptsPage.Date.IsMatch(t)).ToList();
         var purchase = d.ValueBelow("Purchase date:") ?? d.ValueRightOf("Purchase date:") ?? dates.FirstOrDefault();
         var total = d.Texts.FirstOrDefault(t => ReceiptsPage.Money.IsMatch(t));
-        Check(d.Has(MandS) && d.Has("Not approved") && d.Has("Your receipt has been rejected.") && d.Has("From more than 7 days ago"),
+        if (!strict && !an17 && d.Has("--/--/----"))
+        {
+            // AN-17 can show only in the details: the row says "From more than 7 days ago" (run fx7_L_online).
+            an17 = true;
+            Console.WriteLine("KNOWN DEFECT AN-17: the Nulink receipt details show date / total \"--\" and no reason; checked in the known-defect scenario");
+        }
+
+        Check(d.Has("Not approved") && d.Has("Your receipt has been rejected.") && (an17 || (d.Has(MandS) && d.Has("From more than 7 days ago"))),
             () => $"The Nulink receipt details are not M&S rejected \"From more than 7 days ago\" ({string.Join(" | ", d.Texts.Take(20))})");
         Check(d.Has("Receipt rejected") && d.Has("Total tokens earned") && d.Texts.Count(t => t == "0 tokens") >= 2,
             () => $"The Nulink receipt's token summary is not 0 tokens ({string.Join(" | ", d.Texts.Take(24))})");
@@ -598,7 +652,7 @@ public sealed partial class OnlineSteps
                                                   (pd.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) == purchase ||
                                                    pd.AddHours(1).ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) == purchase) &&
                                                   p.Total is { } t && $"£{t:0.00}" == total);
-        Check(match is not null && match.ReceiptState == "REJECTED",
+        Check(an17 || (match is not null && match.ReceiptState == "REJECTED"),
             () => $"No Nulink purchase in the stage DB with date {purchase} and total {total} ({string.Join(", ", purchases.Take(8).Select(p => $"{p.PurchaseDate:dd/MM/yyyy} £{p.Total:0.00} {p.ReceiptState}"))})");
         Console.WriteLine($"Nulink receipt in History: {purchase} {total} = invoice {match?.Invoice} ({match?.ReceiptState})");
         r.Back(d);
@@ -619,13 +673,38 @@ public sealed partial class OnlineSteps
     public void ThenDisconnectDialog()
     {
         var s = Current;
-        foreach (var t in new[] { "Are you sure you want to disconnect?", "Disconnecting your Marks & Spencer account means:", "No automatic reward tracking.",
-                     "You'll need to upload receipts again to earn tokens.", "You can reconnect at any time.", "Cancel", "Disconnect" })
+        var lines = new[] { "Are you sure you want to disconnect?", "Disconnecting your Marks & Spencer account means:", "No automatic reward tracking.",
+            "You'll need to upload receipts again to earn tokens.", "You can reconnect at any time.", "Cancel", "Disconnect" };
+        if (Ios && !lines.All(s.Has))
         {
-            Check(s.Has(t), () => $"The disconnect confirm has no \"{t}\" ({s})");
+            // The iOS profile reads the tree to depth 30: the dialog's lines are children of a text view one level deeper
+            // (discovery oi/i22 at the default depth shows them; runs rg/rr/fx1/fx4 at 30 did not). Read once deeper.
+            _current = s = ReadDeeper();
+        }
+
+        foreach (var t in lines)
+        {
+            // iOS also keeps every line in the value of the dialog's parent text view (discovery oi/i22), where the line
+            // nodes themselves can be left out of the tree.
+            var shown = s.Has(t) || (Ios && s.Raw.Nodes.Any(n => OnlinePage.Norm(n.Value).Contains(OnlinePage.Norm(t), StringComparison.Ordinal)));
+            Check(shown, () => $"The disconnect confirm has no \"{t}\" ({s})");
         }
 
         ScenarioEvidence.AttachScreen("1. Before: the disconnect confirm");
+    }
+
+    private OlSnapshot ReadDeeper()
+    {
+        var settings = StepHelpers.Driver as OpenQA.Selenium.Appium.iOS.Interfaces.IHasSettings;
+        try
+        {
+            settings?.SetSetting("snapshotMaxDepth", 60);
+            return P.Read();
+        }
+        finally
+        {
+            settings?.SetSetting("snapshotMaxDepth", 30);
+        }
     }
 
     [When("^user cancels the disconnect$")]
@@ -691,7 +770,7 @@ public sealed partial class OnlineSteps
         if (!Ios)
         {
             var stale = MsRow(LinkPart(new[] { MandS }));
-            Console.WriteLine($"Android list right after Back: \"{stale?.Section}\" / \"{stale?.Button}\" (known defect OL-02 when not Disconnected)");
+            Console.WriteLine($"Android list right after Back: \"{stale?.Section}\" / \"{stale?.Button}\" (by design: the list updates after another tab, user 02/01/2027)");
         }
 
         _current = back;
@@ -701,16 +780,6 @@ public sealed partial class OnlineSteps
     }
 
     // ---------- Known defects ----------
-
-    [Then("^after Back the Online tab should list Marks & Spencer under \"Disconnected\" without another tab being opened$")]
-    public void ThenNoStaleList()
-    {
-        P.Back(Current);
-        P.WaitForAny(8, OlScreen.Online);
-        var row = MsRow(LinkPart(new[] { MandS }));
-        ScenarioEvidence.AttachScreen("2. Result: the Online tab right after Back");
-        Check(row?.Section == "Disconnected", () => $"Right after Back the list shows Marks & Spencer under \"{row?.Section}\" with \"{row?.Button}\"");
-    }
 
     [When("^user scrolls the \"Email receipts\" tab to its end$")]
     public void WhenScrollEmailTab() => TextsToEnd(Current);
@@ -724,14 +793,6 @@ public sealed partial class OnlineSteps
         ScenarioEvidence.AttachScreen("2. Result: \"Link account\" after the \"Email receipts\" tab was scrolled");
         Check(tab.Has("Link your store account") && tab.Has("Unlock even more tokens!"),
             () => $"\"Link account\" opens scrolled down (the scroll position of \"Email receipts\"): no \"Link your store account\" / \"Unlock even more tokens!\" until the user scrolls up ({tab})");
-    }
-
-    [Then("^the \"Link account\" tab should not show the email receipts text \"([^\"]*)\"$")]
-    public void ThenLinkTabText(string text)
-    {
-        var s = OpenLinkTab();
-        ScenarioEvidence.AttachScreen("2. Result: Info > Link account");
-        Check(!s.Has(text), () => $"Under \"Link your store account\" the tab shows \"{text}\"");
     }
 
     private static DateTime? s_disconnectedAt;

@@ -161,7 +161,26 @@ public sealed partial class DemographicsSteps
             var (section, leaveQuestion, completed) = reader.SurveyState();
             if (completed is not null)
             {
-                Section(completed).TapDialog("Continue");
+                // The button that is shown: "Continue" from My Profile, "Done" from the update reminder; none when the
+                // dialog is already closing (Galaxy S23 animations, run fx1_B_myprofile: Continue not found in 8 s).
+                var dialog = Section(completed);
+                var button = dialog.CompletedDialogButton();
+                if (button.Length > 0)
+                {
+                    try
+                    {
+                        dialog.TapDialog(button);
+                    }
+                    catch (OpenQA.Selenium.WebDriverTimeoutException)
+                    {
+                        Console.WriteLine($"The \"{completed} completed\" dialog closed before its {button} was tapped");
+                    }
+                }
+                else
+                {
+                    Thread.Sleep(800);
+                }
+
                 continue;
             }
 

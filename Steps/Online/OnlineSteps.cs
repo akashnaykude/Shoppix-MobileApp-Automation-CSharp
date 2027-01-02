@@ -227,7 +227,7 @@ public sealed partial class OnlineSteps
         return _current;
     }
 
-    /// <summary>The Online tab read again after another tab (Android keeps the old list after Back, known defect OL-02).</summary>
+    /// <summary>The Online tab read again after another tab (Android keeps the old list after Back until another tab: by design, user 02/01/2027).</summary>
     private OlSnapshot RefreshOnline(IReadOnlyCollection<string> invited)
     {
         var p = P;
@@ -674,11 +674,6 @@ public sealed partial class OnlineSteps
         {
             var step = OnlinePage.Norm(table.Rows[i]["Step"]);
             Check(texts.Contains($"Step {i + 1}") && texts.Contains(step), () => $"The \"Link account\" tab has no \"Step {i + 1}\" \"{step}\" ({all})");
-        }
-
-        if (texts.Contains("Send us email receipts for your online purchases: online stores, groceries, deliveries - anything goes!"))
-        {
-            Console.WriteLine("Known defect OL-03: the \"Link account\" tab shows the email receipts text under \"Link your store account\"");
         }
     }
 

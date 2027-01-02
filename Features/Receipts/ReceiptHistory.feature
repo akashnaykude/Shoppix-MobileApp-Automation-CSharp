@@ -160,11 +160,20 @@ Feature: Receipt history
       And user taps "Snap your receipt"
       Then the camera should open
 
+    # iOS: the Android side is known defect RC-01 below.
+    @functional @empty_account @ios
+    Scenario: Empty history - "Forward your e-receipt" in the Submit a receipt sheet opens the forward screen
+      Given user is logged in with the empty account and on History
+      When user taps "Submit receipt now"
+      And user taps "Forward your e-receipt"
+      Then Online should show the account's forward address
+
   @history_known_defects
   Rule: Known defects - Confirmed by the user, kept until fixed (not run)
 
     # RC-01 (Android 14.0.0, 2/2 in discovery 19/12/2026; confirmed a defect by the user): the sheet closes, nothing opens.
-    @ignore @known_defect @empty_account
+    # iOS opens the forward screen (passed in the A-Z regression 01/01/2027): checked by the empty history rule.
+    @ignore @known_defect @empty_account @android
     Scenario: Known defect - "Forward your e-receipt" in the Submit a receipt sheet opens the forward screen
       Given user is logged in with the empty account and on History
       When user taps "Submit receipt now"

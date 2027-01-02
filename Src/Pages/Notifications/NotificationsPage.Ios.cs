@@ -174,8 +174,23 @@ public sealed class NotificationsPageIos : NotificationsPage
         return badge is null ? 0 : int.Parse(Badge.Match(A(badge, "label")).Groups[1].Value);
     }
 
-    public override void TapBell() =>
-        FindClickable(new ByIosNSPredicate("type == 'XCUIElementTypeButton' AND label == 'Notifications'"), 10).Click();
+    public override void TapBell()
+    {
+        // The bell is rebuilt when its badge changes (name "Notifications" / "bell.fill"): a found bell can be stale at the
+        // click (run rr2_I_notifications). Find it again then.
+        for (var i = 0; ; i++)
+        {
+            try
+            {
+                FindClickable(new ByIosNSPredicate("type == 'XCUIElementTypeButton' AND label == 'Notifications'"), 10).Click();
+                return;
+            }
+            catch (OpenQA.Selenium.StaleElementReferenceException) when (i < 2)
+            {
+                Thread.Sleep(500);
+            }
+        }
+    }
 
     public override void BackFromList() => IosTapNavBack();
 

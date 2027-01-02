@@ -80,3 +80,4 @@ if (-not $NoReport) {
 ===== REPORT ====="
     & .\Tools\Reports\publish_run.ps1 -Name $Name -Platform $(if ($Platform -eq 'ios') { 'ios' } else { 'android_bs' }) -ResultsDir $results
 }
+& .\Tools\Cleanup\clean_artifacts.ps1 -SizeCheck

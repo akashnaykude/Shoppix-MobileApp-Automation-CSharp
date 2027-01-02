@@ -283,7 +283,23 @@ public sealed partial class HomeChallengeSteps
         var c = C;
         var s = c.ScrollUntil(x => x.Node("Start the challenge"));
         Require(c.TapText("Start the challenge", s), () => $"The guide has no \"Start the challenge\" (evidence {Evidence("no_start")})");
-        return Wait("The challenge", 12, HcScreen.Challenge);
+        // A tap while the guide still scrolls is lost on the Galaxy S23 (run fx1_B_home_wc: the guide stayed): tap again,
+        // the button of test id tutorial_weekly_challenge_bonus_button when the build has it.
+        var opened = c.WaitFor(x => x.Screen == HcScreen.Challenge, 6);
+        if (opened is null && C.Read() is { Screen: HcScreen.Guide } still)
+        {
+            var button = still.Nodes.FirstOrDefault(n => n.Desc == "tutorial_weekly_challenge_bonus_button" && n.Clickable);
+            if (button is not null)
+            {
+                c.Tap(button);
+            }
+            else
+            {
+                c.TapText("Start the challenge", still);
+            }
+        }
+
+        return opened ?? Wait("The challenge", 12, HcScreen.Challenge);
     }
 
     /// <summary>The forward address of the Home "Shoppix Online" card (Home scrolled to it and back to its top).</summary>

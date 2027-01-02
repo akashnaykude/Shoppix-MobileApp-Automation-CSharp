@@ -256,7 +256,7 @@ public sealed partial class RewardsSteps
     /// </summary>
     private void CheckRange(string range, int days, List<HistoryEntry> shown, List<HistoryEntry> all)
     {
-        var start = DateTime.Today.AddDays(-days);
+        var start = Shoppix.MobileApp.Automation.Support.DeviceClock.UkNow.Date.AddDays(-days);
         var outside = shown.Where(e => e.Day < start).ToList();
         _checks.Check(outside.Count == 0, () => $"\"{range}\" shows entries before {start:dd/MM/yyyy}: {string.Join("; ", outside.Take(3))}");
         var prefix = all.Take(shown.Count).ToList();
@@ -297,7 +297,7 @@ public sealed partial class RewardsSteps
     public void ThenRedeemedLast7()
     {
         var shown = ReadHistory(_current!);
-        var start = DateTime.Today.AddDays(-7);
+        var start = Shoppix.MobileApp.Automation.Support.DeviceClock.UkNow.Date.AddDays(-7);
         var wrong = shown.Where(e => e.Amount >= 0 || e.Day < start).ToList();
         _checks.Check(wrong.Count == 0, () => $"\"Redeemed\" + \"Last 7 days\" shows {string.Join("; ", wrong.Take(3))}");
     }

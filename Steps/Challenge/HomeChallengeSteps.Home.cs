@@ -129,6 +129,16 @@ public sealed partial class HomeChallengeSteps
     public void ThenPassiveBanner(string title, string subtitle)
     {
         var texts = HomeTexts.ToList();
+        if (!(texts.Contains(title) && texts.Contains(subtitle)))
+        {
+            // The banner can load after the Home walk (run fx1_L_home_wc: missing in the walk, shown in the evidence read).
+            var late = C.WaitFor(x => x.Texts.Contains(title) && x.Texts.Contains(subtitle), 6);
+            if (late is not null)
+            {
+                texts = late.Texts.ToList();
+            }
+        }
+
         Check(texts.Contains(title) && texts.Contains(subtitle),
             () => $"Home has no passive banner \"{title}\" / \"{subtitle}\" (evidence {Evidence("passive")})");
     }
@@ -150,7 +160,10 @@ public sealed partial class HomeChallengeSteps
         Check(cards.Count > 0, () => $"Home shows no info card (evidence {Evidence("no_info_cards")})");
         foreach (var card in cards)
         {
-            Check(card.Title is not null && InfoTitles.Any(t => card.Title.StartsWith(t, StringComparison.Ordinal)),
+            // Nulink cards are named after the store ("Marks & Spencer connection not established", run rr2_L_home_wc).
+            Check(card.Title is not null && (InfoTitles.Any(t => card.Title.StartsWith(t, StringComparison.Ordinal)) ||
+                                             card.Title.EndsWith(" connection not established", StringComparison.Ordinal) ||
+                                             card.Title.EndsWith(" account is now connected!", StringComparison.Ordinal)),
                 () => $"Unknown info card title \"{card.Title}\"");
             Check(!string.IsNullOrEmpty(card.Text), () => $"The info card \"{card.Title}\" has no text");
             Check(card.Button is not null, () => $"The info card \"{card.Title}\" has no button");

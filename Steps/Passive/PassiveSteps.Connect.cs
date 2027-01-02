@@ -178,8 +178,23 @@ public sealed partial class PassiveSteps
             () => $"The app password hint is missing: {s}");
         if (Ios)
         {
+            // The user sees "Please enter your app password." on a tap of "Connect inbox" with the field empty (02/01/2027).
+            // The message can show only after the field was touched, as a user does: the first tap leaves it untouched, the
+            // second one focuses it (empty) first.
+            bool EmptyMessage(PvSnapshot x) => x.Has("Please enter your app password.") ||
+                                               x.Containing("app password") is { } m && m.StartsWith("Please", StringComparison.Ordinal);
             p.TapText("Connect inbox", s);
-            var msg = p.WaitFor(x => x.Has("Please enter your app password."), 5);
+            var msg = p.WaitFor(EmptyMessage, 5);
+            if (msg is null)
+            {
+                p.TypeField(1, "");
+                p.HideKeyboard();
+                p.TapText("Connect inbox", p.Read());
+                msg = p.WaitFor(EmptyMessage, 5);
+                Console.WriteLine($"Empty app password message after the field was touched: {(msg is null ? "none" : "shown")}");
+            }
+
+            ScenarioEvidence.AttachScreen("Result: Connect inbox with an empty app password");
             Check(msg is not null, () => $"An empty app password shows no \"Please enter your app password.\" (evidence {Evidence("empty_ap")})");
         }
         else

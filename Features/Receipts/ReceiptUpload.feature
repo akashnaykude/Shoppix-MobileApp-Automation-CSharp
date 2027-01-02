@@ -164,7 +164,7 @@ Feature: Receipt upload
       Then History should show 1 more receipt of the last 24 hours within 10 minutes
 
   @upload_known_defects
-  Rule: Known defects - Confirmed by the user or waiting for the user's decision (not run)
+  Rule: Known defects - Confirmed by the user (not run)
 
     # RC-02 (always, Android and iOS; confirmed a defect by the user 19/12/2026): "this may take a day or so" starts with a
     # lower case t after a full stop. RC-03 (always): a gallery / email receipt says "Your paper receipt is being reviewed.".
@@ -180,24 +180,3 @@ Feature: Receipt upload
       Then "Thanks for your receipt!" should say "Your tokens are pending until the receipt is approved. This may take a day or so."
       When user taps "See receipts" on Thanks
       Then the newest pending receipt should not say "Your paper receipt is being reviewed."
-
-    # Waiting for the user's decision (1x, 19/12/2026): "No, go back" drops every photo and opens an empty camera, while
-    # the back arrow of the preview first warns "All the pictures you have taken will be lost."
-    @ignore @known_defect
-    Scenario: Known defect - "No, go back" on "Don't forget!" keeps the photos
-      Given user is logged in with the upload account and on Receipt
-      When user snaps a photo
-      And user taps "Finish" on the preview
-      And user taps "No, go back" on "Don't forget!"
-      Then the preview should show "Page 1 of 1"
-
-    # Waiting for the user's decision (1x): after "Deny & don't ask again" every tap on the Receipt tab only shows the toast:
-    # no way to the phone settings, and the Gallery (inside the scanner) cannot be reached either.
-    @ignore @known_defect @android @local_only
-    Scenario: Known defect - After "Don't ask again" the Receipt tab points to the camera setting
-      Given user is logged in with the upload account and on Home
-      And the camera permission of Shoppix is taken away
-      When user opens the Receipt tab
-      And user denies the camera permission for good
-      And user opens the Receipt tab
-      Then the app should offer to open the camera setting

@@ -123,37 +123,24 @@ Feature: Hamburger menu
       When user cancels the notification permission dialog
       Then App Notifications toggle should be off
 
-  # App defects waiting for a fix. Remove @ignore from a scenario once its fix ships and run it on every target.
-  @known_defects
-  Rule: Known defects - Pending app fixes
+  # Fixed app defects (passed on every target in the A-Z regression 01/01/2027).
+  Rule: How-To guides and legal links
 
-    # Both platforms: every How-To guide page showed "Back" as its title (fixed: iOS 261207065442, Android 1796633504).
-    Scenario: Known defects - No How-To guide page shows Back as its title
+    # Every How-To guide page showed "Back" as its title (fixed: iOS 261207065442, Android 1796633504).
+    Scenario: No How-To guide page shows Back as its title
       Given user is logged in and on the menu
       When user opens How-To from Tutorials
       Then no How-To guide page should show Back as its title
 
     # Android showed other step texts than iOS on the Shoppix challenge guide (fixed: Android 1796633504).
     @android
-    Scenario: Known defects - Android Shoppix challenge guide shows the same steps as iOS
+    Scenario: Android Shoppix challenge guide shows the same steps as iOS
       Given user is logged in and on the menu
       When user opens How-To from Tutorials
       Then Shoppix challenge guide should show the steps of iOS
 
-    # Android shows App Notifications on although the phone blocks Shoppix notifications, and switching it on does not
-    # ask for the permission. Needs Shoppix notifications blocked in the phone settings.
-    @ignore @android @negative
-    Scenario: Known defects - Android App Notifications is off and asks for the permission when the phone blocks notifications
-      Given Android notifications are blocked for Shoppix and user is on the menu
-      Then App Notifications toggle should be off
-      When user switches App Notifications on
-      Then Android notification permission dialog should be shown
-      When user cancels the notification permission dialog
-      Then App Notifications toggle should be off
-
-    # iOS opens the "Shoppix" link of the page header in Safari; Android loads the website inside the page.
-    @ignore
-    Scenario Outline: Known defects - The Shoppix link on <Page> keeps the user inside the app
+    # iOS opened the "Shoppix" link of the page header in Safari (passed on iOS 13.1.0 and Android 14.0.0).
+    Scenario Outline: The Shoppix link on <Page> keeps the user inside the app
       Given user is logged in and on the menu
       When user opens "<Page>" from the menu
       Then the Shoppix link on "<Page>" should keep the user inside the app
@@ -165,7 +152,23 @@ Feature: Hamburger menu
 
     # Android showed another weekday (THU on a Sunday) (fixed: Android 1796633504). Days left counts to the next Monday
     # (Monday 7 ... Sunday 1).
-    Scenario: Known defects - Weekly challenge shows today and the days left until next Monday
+    Scenario: Weekly challenge shows today and the days left until next Monday
       Given user is logged in and on the menu
       When user opens How-To from Tutorials
       Then Weekly challenge from the Shoppix challenge guide should show today and a correct days-left text
+
+  # App defects waiting for a fix. Remove @ignore from a scenario once its fix ships and run it on every target.
+  @known_defects
+  Rule: Known defects - Pending app fixes
+
+    # Android shows App Notifications on although the phone blocks Shoppix notifications, and switching it on does not
+    # ask for the permission. Needs Shoppix notifications blocked in the phone settings and Android 13+ (POST_NOTIFICATIONS):
+    # skipped on the Redmi (Android 10); checked on Android BrowserStack (Galaxy S23).
+    @ignore @android @negative
+    Scenario: Known defects - Android App Notifications is off and asks for the permission when the phone blocks notifications
+      Given Android notifications are blocked for Shoppix and user is on the menu
+      Then App Notifications toggle should be off
+      When user switches App Notifications on
+      Then Android notification permission dialog should be shown
+      When user cancels the notification permission dialog
+      Then App Notifications toggle should be off

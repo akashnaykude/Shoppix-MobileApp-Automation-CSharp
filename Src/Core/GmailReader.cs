@@ -46,7 +46,7 @@ public static class GmailReader
                 return null;
             }
 
-            Thread.Sleep(TimeSpan.FromSeconds(pollSeconds));
+            Shoppix.MobileApp.Automation.Support.RateLimit.KeepAliveSleep(TimeSpan.FromSeconds(pollSeconds));
         }
     }
 
@@ -147,7 +147,7 @@ public static class GmailReader
                 return email;
             }
 
-            Thread.Sleep(TimeSpan.FromSeconds(pollSeconds));
+            Shoppix.MobileApp.Automation.Support.RateLimit.KeepAliveSleep(TimeSpan.FromSeconds(pollSeconds));
         }
     }
 

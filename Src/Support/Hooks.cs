@@ -50,6 +50,7 @@ public sealed class Hooks
         TestHost.LoginData = LoginData.Load(loginDataPath);
 
         var profile = LoadRunProfile(root);
+        UseProfileLoginAccount();
         TestHost.Platform = profile.Platform.Equals("ios", StringComparison.OrdinalIgnoreCase)
             ? MobilePlatform.Ios
             : MobilePlatform.Android;
@@ -77,6 +78,8 @@ public sealed class Hooks
             DeviceRotation.DisableAutoRotate(_localUdid);
             // A killed / crashed run skips AfterTestRun: still leave the device with auto-rotate OFF.
             AppDomain.CurrentDomain.ProcessExit += (_, _) => DeviceRotation.DisableAutoRotate(_localUdid);
+            FacebookApp.Restore(_localUdid);
+            AppDomain.CurrentDomain.ProcessExit += (_, _) => FacebookApp.Restore(_localUdid);
             // Two local devices at once (Tools\Local\run_local.ps1 -Port): own Appium server and own host systemPort.
             var serverOverride = Environment.GetEnvironmentVariable("APPIUM_SERVER");
             serverUrl = string.IsNullOrWhiteSpace(serverOverride) ? profile.AppiumServer : serverOverride;
@@ -156,6 +159,7 @@ public sealed class Hooks
         }
 
         DeviceRotation.DisableAutoRotate(_localUdid);
+        FacebookApp.Restore(_localUdid);
     }
 
     /// <summary>
@@ -200,8 +204,12 @@ public sealed class Hooks
     /// later scenario: bring the app back when it is not in the foreground.
     /// </summary>
     [BeforeScenario(Order = 0)]
-    public void EnsureAppInForeground()
+    public void EnsureAppInForeground(ScenarioContext scenarioContext, FeatureContext featureContext)
     {
+        // Local device: the Facebook app only for the tests that need a real Facebook login (FacebookApp).
+        var tags = scenarioContext.ScenarioInfo.CombinedTags.Concat(featureContext.FeatureInfo.Tags);
+        FacebookApp.SetEnabled(_localUdid, tags.Contains("continue_with_email"));
+
         var driver = TestHost.Driver;
         if (driver is null || string.IsNullOrEmpty(TestHost.AppPackage))
         {
@@ -392,6 +400,24 @@ public sealed class Hooks
         catch
         {
             // best-effort page source capture
+        }
+    }
+
+    /// <summary>
+    /// A run target may have its own login account, so the three targets can run login / menu / settings tests at the same
+    /// time: .env SHOPPIX_LOGIN_EMAIL__&lt;RUN_PROFILE, dots as _, upper case&gt; (+ _PASSWORD), e.g.
+    /// SHOPPIX_LOGIN_EMAIL__STAGE_IOS_BROWSERSTACK. Without it the shared SHOPPIX_LOGIN_EMAIL is used.
+    /// </summary>
+    private static void UseProfileLoginAccount()
+    {
+        var profileName = Environment.GetEnvironmentVariable("RUN_PROFILE");
+        var key = (string.IsNullOrWhiteSpace(profileName) ? DefaultRunProfile : profileName).Trim().Replace('.', '_').ToUpperInvariant();
+        if (Environment.GetEnvironmentVariable($"SHOPPIX_LOGIN_EMAIL__{key}") is { Length: > 0 } email &&
+            Environment.GetEnvironmentVariable($"SHOPPIX_LOGIN_PASSWORD__{key}") is { Length: > 0 } password)
+        {
+            TestHost.Email = email.Trim();
+            TestHost.Password = password;
+            Console.WriteLine($"Login account of {key}: {TestHost.Email}");
         }
     }
 

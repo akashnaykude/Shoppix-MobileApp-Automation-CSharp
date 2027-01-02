@@ -493,7 +493,9 @@ public sealed partial class SettingsSteps
     public void ThenEmailPutBack()
     {
         var account = Fresh!;
-        if (!account.Email.EndsWith("@grrr.com", StringComparison.OrdinalIgnoreCase))
+        // Any address we cannot read (e.g. the look-alike @grr-shop.com) goes back to a Gmail alias, so the next scenario
+        // that reuses the account gets its mails (run rg_L_settings: the old-address alert went to grr-shop.com).
+        if (account.Email.EndsWith("@gmail.com", StringComparison.OrdinalIgnoreCase))
         {
             return;
         }

@@ -54,7 +54,7 @@ public sealed partial class RewardsSteps
 
     private static MenuPage Menu => PageFactory.Menu();
 
-    private static string Today => DateTime.Now.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+    private static string Today => DeviceClock.UkNow.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
 
     private static RewardsAccountKind KindOf(string account) => account switch
     {

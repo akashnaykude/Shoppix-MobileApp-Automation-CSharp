@@ -90,8 +90,12 @@ public abstract class RegistrationPage : BasePage
         }
     }
 
+    // iOS sometimes reports the title visible="false" while it is on screen (run fx3_I_auth 01/01/2027: 10 s of
+    // displayed=false at y=34): the title in the tree plus the visible Email label is the registration screen.
     public bool IsRegistrationScreenVisible(double timeout = 10) =>
-        RVisible(Heading, timeout) && RVisible(EmailLabel, timeout);
+        TestHost.Platform == MobilePlatform.Ios
+            ? RVisible(EmailLabel, timeout) && Present(Heading)
+            : RVisible(Heading, timeout) && RVisible(EmailLabel, timeout);
 
     /// <summary>The top-left back button.</summary>
     public void TapBack()
@@ -138,6 +142,43 @@ public abstract class RegistrationPage : BasePage
             {
                 // best-effort
             }
+        }
+    }
+
+    /// <summary>
+    /// While the waiting list is ON, registration is reached only from the waiting list form with a referral code: the
+    /// email and the code come filled in and cannot be changed (Android 14.0.0 (1798614205): InvalidElementStateException
+    /// on typing, iOS 13.1.0: typing changes nothing; runs rr2_L_auth, fx1_I_auth 01/01/2027).
+    /// </summary>
+    public bool IsEmailLocked()
+    {
+        try
+        {
+            var field = RFind(EmailInput, 3);
+            if (!field.Enabled)
+            {
+                return true;
+            }
+
+            if (GetEmailValue().Length == 0)
+            {
+                return false;
+            }
+
+            try
+            {
+                field.Clear();
+            }
+            catch (InvalidElementStateException)
+            {
+                return true;
+            }
+
+            return GetEmailValue().Length > 0;
+        }
+        catch
+        {
+            return false;
         }
     }
 
@@ -333,10 +374,14 @@ public abstract class RegistrationPage : BasePage
     /// validation runs (nothing is sent). Returns the visible validation text (lower case); it contains the age message
     /// ("please confirm ...") when the validation ran.
     /// </summary>
-    public string SubmitWithoutAgeAndReadMessages(string email, string createPassword, string confirmPassword)
+    public string SubmitWithoutAgeAndReadMessages(string? email, string createPassword, string confirmPassword)
     {
         RestoreRegistrationTop(4);
-        EnterEmail(email);
+        if (email is not null)
+        {
+            EnterEmail(email);
+        }
+
         if (TestHost.Platform == MobilePlatform.Android)
         {
             // By the password attribute: index locators shift once the form is scrolled (see ValidatePasswordWithoutSubmitting).

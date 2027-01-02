@@ -58,7 +58,7 @@ public sealed class LoginPageAndroid : LoginPage
     protected override By SocialLoginText => AppiumBy.XPath("//android.widget.TextView[contains(@text, 'or login with')]");
 
     protected override By FacebookLogin => AppiumBy.XPath(
-        "//android.widget.ImageView[@content-desc='Connect with Facebook' or @content-desc='Register with Facebook' or @content-desc='login_button_facebook']");
+        "//android.widget.ImageView[@content-desc='Connect with Facebook' or @content-desc='Register with Facebook' or @content-desc='login_button_facebook' or @resource-id='login_button_facebook']");
 
     protected override By SignUpLink => AppiumBy.XPath("//android.widget.TextView[contains(@text, 'Sign up')]");
 

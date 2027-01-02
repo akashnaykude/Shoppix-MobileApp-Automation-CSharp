@@ -833,10 +833,26 @@ public abstract class BasePage
 
     protected bool TapElementCenter(AppiumElement element)
     {
-        var bounds = ParseBounds(Attr(element, "bounds"));
+        (int, int, int, int)? bounds = null;
+        try
+        {
+            bounds = ParseBounds(Attr(element, "bounds"));
+        }
+        catch
+        {
+            // iOS has no "bounds" attribute (500): use the element rect below
+        }
+
         if (bounds is null)
         {
-            return false;
+            var rect = element.Rect;
+            if (rect.Width <= 0 || rect.Height <= 0)
+            {
+                return false;
+            }
+
+            TapXy(rect.X + rect.Width / 2, rect.Y + rect.Height / 2);
+            return true;
         }
 
         var (x1, y1, x2, y2) = bounds.Value;

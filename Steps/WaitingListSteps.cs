@@ -471,7 +471,9 @@ public sealed partial class WaitingListSteps
     }
 
     [Then("success alert should be displayed")]
-    public void ThenSuccessAlert() => Assert.That(WaitingList.IsSuccessAlertVisible(25), Is.True, "Success alert not displayed");
+    public void ThenSuccessAlert() => Assert.That(
+        AccountFlows.SubmitOutlastingWaitlistLimit(t => WaitingList.IsSuccessAlertVisible(t), WaitingList.TapContinue, submitted: true, waitSeconds: 25),
+        Is.True, $"Success alert not displayed (evidence {WaitingList.SaveEvidence("waitlist_no_success")})");
 
     [Then("success alert message should be shown")]
     public void ThenSuccessMessage() => Assert.That(WaitingList.IsSuccessAlertVisible(6), Is.True, "Success alert message not shown");
@@ -605,7 +607,7 @@ public sealed partial class WaitingListSteps
         page.FillValidForm(email, ValidUkPostcode);
         page.EnterReferralCode(code);
         page.SetConsent(true);
-        page.TapContinue();
+        AccountFlows.SubmitOutlastingWaitlistLimit(t => PageFactory.Registration().IsRegistrationScreenVisible(t), page.TapContinue);
     }
 
     [Then("^registration should open with that email and the referral code filled in$")]

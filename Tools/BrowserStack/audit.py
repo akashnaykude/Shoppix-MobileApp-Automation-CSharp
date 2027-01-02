@@ -27,7 +27,8 @@ for k, (c, t, mx) in sorted(steps.items(), key=lambda x: -x[1][1])[:top]:
 
 # --- appium commands
 ts = lambda s: datetime.datetime.strptime(s, "%Y-%m-%d %H:%M:%S:%f")
-req = re.compile(r"^(\S+ \S+) \[\w+\]\[HTTP\] (-->|<--) (\w+) (\S+)(?: (\d+) (\d+) ms)?")
+# Local Appium: "<date> <time> [id][HTTP] --> GET /session/..."; BrowserStack: "<date> <time> - [id][HTTP] --> GET /wd/hub/session/...".
+req = re.compile(r"^(\S+ \S+)(?: -)? \[\w+\]\[HTTP\] (-->|<--) (\w+) (?:/wd/hub)?(\S+)(?: (\d+) (\d+) ms)?")
 cmds = collections.defaultdict(lambda: [0, 0.0])
 last_end = None; gaps = collections.Counter(); gap_total = 0.0; prev_cmd = None
 for line in open(f"artifacts/runs/{name}_appium.log", encoding="utf-8", errors="replace"):

@@ -225,6 +225,15 @@ public sealed partial class MenuSteps
 
             _checks.Check(result == ToggleSwitch.Switched, () =>
                 $"{Label(toggle)}: tapping it did not switch it (still {OnOff(before)}; evidence {Menu.SaveEvidence("menu_toggle_tap")})");
+            if (toggle == MenuToggle.AppNotifications && !before && TestHost.Platform == MobilePlatform.Ios && ReceiptFiles.IsCloud)
+            {
+                // BrowserStack re-signs the iOS app without the push entitlement: App Notifications switched on falls back
+                // to off once the menu is left (runs rg_I_menu, fx1_I_menu 01/01/2027). Its switch is checked above; its
+                // kept state is checked on a real iPhone / Android.
+                Console.WriteLine("iOS BrowserStack: App Notifications switched on; its kept state is not checked (no push entitlement)");
+                continue;
+            }
+
             _switchedToggles[toggle] = !before;
         }
     }

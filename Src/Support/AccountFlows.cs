@@ -216,7 +216,17 @@ public static class AccountFlows
         }
         else
         {
-            SafeBack();
+            // A first-visit tutorial (e.g. the Surveys one) ignores the system Back (run fx7_L_notifications): its own Back.
+            var tutorialBack = Driver.FindElements(AppiumBy.AndroidUIAutomator(
+                "new UiSelector().descriptionMatches(\"tutorial\\\\w*_button_back\")")).FirstOrDefault();
+            if (tutorialBack is not null)
+            {
+                tutorialBack.Click();
+            }
+            else
+            {
+                SafeBack();
+            }
         }
 
         Thread.Sleep(600);
@@ -237,7 +247,9 @@ public static class AccountFlows
                 return true;
             }
 
-            if (screen != AppScreen.Other)
+            // Right after the relaunch the launcher can still be on top for a moment (Redmi, run rr_L_your_details: the
+            // first read showed com.miui.home): keep waiting instead of stepping back on the splash that follows.
+            if (screen != AppScreen.Other && screen != AppScreen.Outside)
             {
                 break;
             }
@@ -533,7 +545,7 @@ public static class AccountFlows
             if (WaitForHome())
             {
                 LoggedInEmail = email;
-                detail = kept ? "" : $"logged in although the password field showed '{typed}'";
+                detail = kept ? "" : $"logged in although the password field showed {typed.Length} characters";
                 return true;
             }
 
@@ -578,7 +590,7 @@ public static class AccountFlows
 
         detail = kept
             ? "login was rejected"
-            : $"the login password field did not keep every typed character (typed '{password}', field showed '{typed}')";
+            : $"the login password field did not keep every typed character (typed {password.Length} characters, field showed {typed.Length})";
         if (login.IsInvalidAlertVisible(1))
         {
             var (_, message) = login.GetInvalidAlert(new[] { "Incorrect email or password entered. Please try again." }, 3);
@@ -899,8 +911,52 @@ public static class AccountFlows
         waitingList.FillValidForm(email, "SW1A 1AA");
         waitingList.EnterReferralCode(referral ?? TestHost.ReferralCode);
         waitingList.SetConsent(true);
-        waitingList.TapContinue();
-        return PageFactory.Registration().IsRegistrationScreenVisible(12);
+        return SubmitOutlastingWaitlistLimit(t => PageFactory.Registration().IsRegistrationScreenVisible(t), waitingList.TapContinue);
+    }
+
+    public const string WaitlistLimitText = "Sorry, something went wrong";
+
+    /// <summary>
+    /// Submits the waiting list form (<paramref name="submit"/>; skipped the first time when <paramref name="submitted"/>)
+    /// until <paramref name="answered"/> (seconds to wait) is true. The stage backend answers a busy moment with "429 Rate
+    /// limit is exceeded" (run rg_I_auth) and ~8-10 submits from one device / IP in a short time with "Sorry, something
+    /// went wrong, please try again later" under the form (a limit, not a defect; run fx1_L_auth 01/01/2027: the temporary
+    /// email scenarios used it up): both are waited out (the latter 5 min, twice at most) and the form sent again.
+    /// </summary>
+    public static bool SubmitOutlastingWaitlistLimit(Func<double, bool> answered, Action submit, bool submitted = false, double waitSeconds = 12)
+    {
+        var limitWaits = 0;
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            if (attempt > 0 || !submitted)
+            {
+                submit();
+            }
+
+            if (answered(waitSeconds))
+            {
+                return true;
+            }
+
+            var source = FullSource() ?? "";
+            if (RateLimit.IsShown(source))
+            {
+                DismissAppAlert();
+                RateLimit.WaitOut(source);
+                continue;
+            }
+
+            if (limitWaits >= 2 || !source.Contains(WaitlistLimitText, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            limitWaits++;
+            Console.WriteLine($"Waiting list says \"{WaitlistLimitText}\" (submit limit of this device / IP): waiting 5 min, then submitting again");
+            RateLimit.KeepAliveSleep(TimeSpan.FromMinutes(5));
+        }
+
+        return false;
     }
 
     private static void FillRegistration(RegistrationPage registration, string email, string password, string referral)

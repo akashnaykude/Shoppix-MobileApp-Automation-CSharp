@@ -188,6 +188,27 @@ public static class FacebookAccount
         return ((int)response.StatusCode, body.Length > 200 ? body[..200] : body);
     }
 
+    /// <summary>
+    /// Undoes a Facebook link a test made by mistake on <paramref name="loginEmail"/> (run fx1_L_settings 01/01/2027: the
+    /// Redmi Facebook app logged in at once instead of offering Cancel, so the cancel test linked the login account and
+    /// Settings lost its "Continue with Facebook" row). Uses the user's unlink statement; only for our test accounts.
+    /// </summary>
+    public static bool UnlinkIfLinked(string loginEmail)
+    {
+        using var find = Command("SELECT CAST(Id AS varchar(36)) FROM AppUser WHERE Email = @email AND FaceBookId IS NOT NULL AND AccountStatus <> 1");
+        find.Parameters.AddWithValue("@email", loginEmail);
+        if (find.ExecuteScalar() is not string id)
+        {
+            return false;
+        }
+
+        using var unlink = Command("UPDATE AppUser SET FacebookEmail = NULL, FaceBookId = NULL WHERE Id = @id");
+        unlink.Parameters.AddWithValue("@id", Guid.Parse(id));
+        unlink.ExecuteNonQuery();
+        Console.WriteLine($"WARNING: {loginEmail} ({id}) was linked to Facebook by the test: unlinked again");
+        return true;
+    }
+
     private static string SwapAlias()
     {
         var at = Email.IndexOf('@');

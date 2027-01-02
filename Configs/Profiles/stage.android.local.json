@@ -9,7 +9,8 @@
   },
   "devices": [
     { "udid": "OZ4L75ORKZ5DH6ZL", "platformVersion": "10",     "name": "Xiaomi Redmi 9A - Android 10 device" },
-        { "udid": "7342ffa0", "platformVersion": "16", "name": "Realme GT 6T - Android 16 device" }
+        { "udid": "7342ffa0", "platformVersion": "16", "name": "Realme GT 6T - Android 16 device" },
+    { "udid": "emulator-5554", "platformVersion": "16", "name": "Android emulator (AVD AndroidEmulator) - Android 16" }
   ],
   "capabilities": {
     "platformName": "Android",

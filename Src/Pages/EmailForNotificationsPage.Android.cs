@@ -54,5 +54,5 @@ public sealed class EmailForNotificationsPageAndroid : EmailForNotificationsPage
         WaitForCondition(() => !Present(button), 6);
     }
 
-    public override void TapBack() => Find(AppiumBy.XPath("//android.widget.ImageView[@content-desc='Back']"), 6).Click();
+    public override void TapBack() => Find(AppiumBy.XPath("(//*[@content-desc='Back' or contains(@content-desc,'_button_back')])[1]"), 6).Click();
 }
