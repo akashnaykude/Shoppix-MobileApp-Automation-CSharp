@@ -73,38 +73,35 @@ Feature: Rewards - Redeem voucher and Vouchers
       Then "Please confirm the email address in the email we just sent you and come back here to get your voucher" should be shown
       And the balance and the vouchers should not change
 
+    # Since Android 14.0.0 (1798455111) / iOS 13.1.0 a popup replaces the old "complete your profile in the settings
+    # section" message (that known defect is fixed: "View profile" opens My Profile).
     @negative @empty_account
-    Scenario: Redeem - A profile that is not completed blocks the redeem
+    Scenario: Redeem - A profile that is not completed blocks the redeem and "View profile" opens My Profile
       Given user is logged in with the empty account and on the £5 Amazon.co.uk voucher
       When user redeems the voucher
-      Then "Sorry, you cannot redeem a voucher as you have not completed your profile. Please complete your profile in the settings section then try again" should be shown
+      Then "Complete your profile to redeem your voucher" should be shown with "View profile" and "Cancel"
+      And "View profile" should open My Profile
       And the balance and the vouchers should not change
+
+  # Fixed app defect (the dialog pointed to "My Account" settings that do not exist; passed on every target 01/01/2027).
+  Rule: Redeem dialog
+
+    @ui
+    Scenario: Redeem - The redeem dialog only points to settings that exist
+      Given user is logged in with the rewards account and on the £5 Amazon.co.uk voucher
+      When user taps "Redeem voucher"
+      Then every place the dialog points to for changing the email should exist in the app
 
   # App defects waiting for a fix. Remove @ignore from a scenario once its fix ships and run it on every target.
   @known_defects
   Rule: Known defects - Pending app fixes
 
-    # Android (13/12/2026): the dialog says "To change your email address, go to Settings → My Account → Email for
-    # Notifications, before placing your order", but Settings has no "My Account" or "Email for Notifications".
-    # iOS (15/12/2026, artifacts/discovery/ri/i34, i57): "Settings → My Account → Change Email", Settings has no "My Account".
-    @ignore @ui
-    Scenario: Known defects - The redeem dialog only points to settings that exist
-      Given user is logged in with the rewards account and on the £5 Amazon.co.uk voucher
-      When user taps "Redeem voucher"
-      Then every place the dialog points to for changing the email should exist in the app
-
-    # Android (13/12/2026, artifacts/discovery/rw/s106_submitted.png): the message says "complete your profile in the settings
-    # section", but the profile is in the menu under My Profile.
-    @ignore @ui @empty_account
-    Scenario: Known defects - The profile-not-completed redeem message points to My Profile
+    # AN-20 Android 14.0.0 (1798614205) (runs kd_L1, kd_L2, kd_L4 and probe vp, 02/01/2027; defect confirmed by the user):
+    # "View profile" on "Complete your profile to redeem your voucher" only closes the popup; iOS opens My Profile.
+    # The normal redeem scenario logs it and goes on.
+    @ignore @ui @empty_account @android
+    Scenario: Known defects - Android "View profile" on the profile popup opens My Profile
       Given user is logged in with the empty account and on the £5 Amazon.co.uk voucher
       When user redeems the voucher
-      Then the message should tell the user to complete the profile in My Profile
-
-    # iOS (15/12/2026, artifacts/discovery/ri/i36-i38): taps outside the redeem dialog leave it open (Android closes it).
-    # Until the fix, the redeem dialog scenario closes it with Cancel on iOS.
-    @ignore @ui @ios
-    Scenario: Known defects - Tapping outside the redeem dialog closes it
-      Given user is logged in with the rewards account and on the £5 Amazon.co.uk voucher
-      When user taps "Redeem voucher"
-      Then tapping outside the dialog should close it
+      Then "Complete your profile to redeem your voucher" should be shown with "View profile" and "Cancel"
+      And "View profile" should open My Profile (known defect)

@@ -113,7 +113,9 @@ def connect(env, db, aad=True):
 
 def app_user_id(env, email):
     check_test_account(email)
-    row = connect(env, PROFILE_DB, aad=False).execute("SELECT Id FROM dbo.AppUser WHERE Email = ?", email).fetchone()
+    # A new account keeps its unconfirmed address in TemporaryEmail (Email is empty until it is confirmed).
+    row = connect(env, PROFILE_DB, aad=False).execute(
+        "SELECT Id FROM dbo.AppUser WHERE Email = ? OR TemporaryEmail = ?", email, email).fetchone()
     if not row:
         sys.exit(f"No app user with email {email}.")
     return str(row[0])
@@ -133,7 +135,7 @@ def check_receipt_owners(env, rows):
     """--receipt-id: every receipt must belong to one of our test accounts."""
     profile = connect(env, PROFILE_DB, aad=False)
     for user in {r["appUserId"] for r in rows}:
-        row = profile.execute("SELECT Email FROM dbo.AppUser WHERE Id = ?", user).fetchone()
+        row = profile.execute("SELECT COALESCE(NULLIF(Email, ''), TemporaryEmail) FROM dbo.AppUser WHERE Id = ?", user).fetchone()
         check_test_account(row[0] if row else None)
 
 
@@ -265,6 +267,7 @@ def main():
     ap.add_argument("--days-ago", type=int, choices=range(0, MAX_DAYS_AGO + 1), help="receipt date (default random 0-5)")
     ap.add_argument("--wait", type=int, default=180, help="seconds to wait for the new state (0 = do not wait)")
     ap.add_argument("--list", action="store_true", help="only list the pending receipts")
+    ap.add_argument("--recent", action="store_true", help="with --email: list the receipts of the last 30 min in any state")
     ap.add_argument("--snap", type=int, default=0, metavar="N",
                     help="first snap N paper receipts with the app on the local Android device (default email: the "
                          "receipts upload account), then approve them")
@@ -312,6 +315,12 @@ def main():
         print("Receipt Id(s): " + ", ".join(r["id"] for r in rows))
     elif a.email:
         db = connect(env, RECEIPT_DB)
+        if a.recent:
+            # Every receipt of the last 30 min in any state (stage can approve or reject a new receipt at once).
+            rows = receipt_rows(db, "AppUserId = ? AND CreatedDateTime >= DATEADD(minute, -30, SYSUTCDATETIME())",
+                                app_user_id(env, a.email))
+            print(json.dumps(rows, indent=1))
+            return
         rows = pending(db, app_user_id(env, a.email), a.any_type)
         if a.list or not rows:
             print(json.dumps(rows, indent=1) if rows else f"No pending {'' if a.any_type else 'paper '}receipt for {a.email}.")

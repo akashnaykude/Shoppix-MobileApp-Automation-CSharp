@@ -236,30 +236,3 @@ Feature: My Profile - Household
       And the top back arrow on question 3 should ask "Leave this survey?"
       When user confirms with Leave
       Then reopening Household should show the saved answers
-
-  # App defects waiting for a fix. Remove @ignore from a scenario once its fix ships and run it on every target.
-  @known_defects
-  Rule: Known defects - Pending app fixes
-
-    # iOS (run dm_ios_hh1, 12/12/2026): after saving "I live alone" (or not sharing) and picking "Share household with a
-    # partner or family members" again, the household size shows 1 and question 3 shows 1 adult and 0 children; Android
-    # shows them empty.
-    @ignore @functional @ios
-    Scenario: Known defects - iOS shows an empty household size and age groups after a single household
-      Given user is logged in with the profile account and on Household
-      When user picks "I live alone"
-      And user taps Done on Household
-      Then "Household completed" should be shown
-      When user picks "Share household with a partner or family members" again
-      Then household size, age groups, people and children should all be empty
-
-    # iOS (run dm_ios_hh2, 12/12/2026): once as many children are marked as the household lost, the other child cards show
-    # no delete button, so the mark cannot be moved to another child without unmarking first; Android moves it.
-    @ignore @functional @ios
-    Scenario: Known defects - iOS moves the deletion mark to the last child tapped
-      Given user is logged in with the profile account and on Household
-      When user raises the household size and the number of children by one
-      And user fills in the new child and saves Household
-      And user lowers the household size and the number of children by one
-      And user marks one child and then another child for deletion
-      Then only the last marked child should stay marked

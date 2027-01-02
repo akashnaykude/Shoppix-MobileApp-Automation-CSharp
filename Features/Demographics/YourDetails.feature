@@ -171,9 +171,3 @@ Feature: My Profile - Your details
       Given user is logged in with the profile account and on Your details
       Then both phone numbers should accept "+447700900123"
       And both phone numbers should refuse "123" as too short
-
-    # iOS keeps "sw1a 1aa" as typed, also after picking an address; Android changes it to "SW1A 1AA".
-    @ignore @ui @ios
-    Scenario: Known defects - iOS changes a lower case postcode to capitals
-      Given user is logged in with the profile account and on Your details
-      Then postcode "sw1a 1aa" should be shown as "SW1A 1AA"

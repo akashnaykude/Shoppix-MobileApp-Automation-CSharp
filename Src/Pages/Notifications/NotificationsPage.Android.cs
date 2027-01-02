@@ -118,7 +118,22 @@ public sealed class NotificationsPageAndroid : NotificationsPage
 
     public override void BackFromList() => SafeBack();
 
-    public override void BackFromScreen(string? source = null) => SafeBack();
+    public override void BackFromScreen(string? source = null)
+    {
+        // A first-visit tutorial (e.g. tutorial_surveys_button_back) ignores the system Back (run fx7_L_notifications): its
+        // own Back button leaves it.
+        if (source is not null && Regex.IsMatch(source, "content-desc=\"tutorial\\w*_button_back\""))
+        {
+            var back = Driver.FindElements(AppiumBy.AndroidUIAutomator("new UiSelector().descriptionMatches(\"tutorial\\\\w*_button_back\")")).FirstOrDefault();
+            if (back is not null)
+            {
+                back.Click();
+                return;
+            }
+        }
+
+        SafeBack();
+    }
 
     protected override (int Top, int Bottom) ListArea()
     {

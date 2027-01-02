@@ -293,7 +293,16 @@ public sealed class RegistrationSteps
     {
         var page = EnsureRegistrationScreen();
         page.ResetForm();
+        _emailLocked = page.IsEmailLocked();
+        if (_emailLocked)
+        {
+            Console.WriteLine($"Registration came from the waiting list with the referral code: email '{page.GetEmailValue()}' " +
+                              $"and code '{page.GetReferralValue()}' are filled in and locked; the email cases are not testable here");
+        }
     }
+
+    // Registration reached from the waiting list form (the only way while it is ON): email and code filled in and locked.
+    private bool _emailLocked;
 
     // ---------- Content, fields, links and navigation ----------
 
@@ -312,13 +321,29 @@ public sealed class RegistrationSteps
         _checks.Check(page.IsSubtitleVisible(), "Subtitle not visible on registration screen");
         _checks.Check(page.IsBackButtonVisible(), "Back button not visible on registration screen");
         _checks.Check(page.IsEmailLabelVisible(), "Email field label not visible");
-        _checks.Check(page.IsEmailPlaceholderVisible(), "Email placeholder not visible");
+        if (_emailLocked)
+        {
+            _checks.Check(page.GetEmailValue().Contains('@'), () => $"The locked email field shows '{page.GetEmailValue()}' instead of the waiting list email");
+        }
+        else
+        {
+            _checks.Check(page.IsEmailPlaceholderVisible(), "Email placeholder not visible");
+        }
+
         _checks.Check(page.IsCreatePasswordLabelVisible(), "Create password label not visible");
         _checks.Check(page.IsCreatePasswordPlaceholderVisible(), "Create password placeholder not visible");
         _checks.Check(page.IsConfirmPasswordLabelVisible(), "Confirm password label not visible");
         _checks.Check(page.IsConfirmPasswordPlaceholderVisible(), "Confirm password placeholder not visible");
         _checks.Check(page.IsReferralLabelVisible(), "Referral code label not visible");
-        _checks.Check(page.IsReferralPlaceholderVisible(), "Referral code placeholder not visible");
+        if (_emailLocked)
+        {
+            _checks.Check(string.Equals(page.GetReferralValue(), TestHost.ReferralCode, StringComparison.OrdinalIgnoreCase),
+                () => $"The locked referral code field shows '{page.GetReferralValue()}' instead of '{TestHost.ReferralCode}'");
+        }
+        else
+        {
+            _checks.Check(page.IsReferralPlaceholderVisible(), "Referral code placeholder not visible");
+        }
         _checks.Check(page.IsAgeCheckboxVisible(), "Age confirmation checkbox not visible");
         _checks.Check(page.IsTermsAndConditionsTextVisible(), "Terms and Conditions text not visible");
         _checks.Check(page.IsPrivacyPolicyTextVisible(), "Privacy Policy text not visible");
@@ -332,6 +357,27 @@ public sealed class RegistrationSteps
     public void ThenFieldsKeepValues()
     {
         var page = Registration;
+        if (_emailLocked)
+        {
+            // Typing into the locked fields must change nothing (the waiting list values stay).
+            var lockedEmail = page.GetEmailValue();
+            var lockedCode = page.GetReferralValue();
+            try
+            {
+                page.EnterEmail(UniqueEmail());
+                page.EnterReferralCode("ABC123");
+            }
+            catch (OpenQA.Selenium.InvalidElementStateException)
+            {
+                // Android refuses to type into a disabled field.
+            }
+
+            _checks.Check(page.GetEmailValue() == lockedEmail && page.GetReferralValue() == lockedCode, () =>
+                $"The locked fields changed: email '{page.GetEmailValue()}' (was '{lockedEmail}'), code '{page.GetReferralValue()}' (was '{lockedCode}')");
+            page.RestoreRegistrationTop(4);
+            return;
+        }
+
         var email = UniqueEmail();
         page.EnterEmail(email);
         var shownEmail = page.GetEmailValue();
@@ -466,7 +512,8 @@ public sealed class RegistrationSteps
         CheckRegistrationContent("back in portrait");
     }
 
-    /// <summary>Back returns to the screen registration was opened from: welcome (email icon) or login (sign up link).</summary>
+    /// <summary>Back returns to the screen registration was opened from: welcome (email icon), login (sign up link) or the
+    /// waiting list form (referral code path).</summary>
     [Then("back button and Android back should leave registration")]
     public void ThenBackLeavesRegistration()
     {
@@ -487,9 +534,11 @@ public sealed class RegistrationSteps
                 Registration.TapBack();
             }
 
-            var left = PageFactory.Welcome().IsWelcomeVisible(6) || PageFactory.Login().IsLoginScreenShown(2);
-            _checks.Check(left, () => $"{(useSystemBack ? "Android back" : "Back button")} from registration did not return to welcome or " +
-                                      $"login (evidence {Registration.SaveEvidence("registration_back")})");
+            // Registration reached through the waiting list form (SHOPTEST path while the waiting list is ON) goes back to it.
+            var left = PageFactory.Welcome().IsWelcomeVisible(6) || PageFactory.Login().IsLoginScreenShown(2) ||
+                       PageFactory.WaitingList().IsWaitingListVisible(2);
+            _checks.Check(left, () => $"{(useSystemBack ? "Android back" : "Back button")} from registration did not return to welcome, " +
+                                      $"login or the waiting list form (evidence {Registration.SaveEvidence("registration_back")})");
         }
 
         _checks.AssertAll();
@@ -503,7 +552,13 @@ public sealed class RegistrationSteps
         var page = Registration;
         foreach (var row in table.Rows)
         {
-            var email = row["email"].Replace("{unique_email}", UniqueEmail());
+            if (_emailLocked && row["email"] != "{unique_email}")
+            {
+                Console.WriteLine($"Form [{row["case"]}] -> not testable: the email is filled in from the waiting list and locked");
+                continue;
+            }
+
+            var email = _emailLocked ? null : row["email"].Replace("{unique_email}", UniqueEmail());
             var shown = page.SubmitWithoutAgeAndReadMessages(email, row["create password"], row["confirm password"]);
             var expected = row["expected messages"].Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToHashSet();
             // iOS by design also shows "Passwords do not match" when both password fields are empty (tester-confirmed);
@@ -551,9 +606,10 @@ public sealed class RegistrationSteps
     public void WhenCheckEachCreatePassword(DataTable table)
     {
         var page = EnsureRegistrationScreen();
-        var email = UniqueEmail();
+        var locked = _emailLocked || page.IsEmailLocked();
+        var email = locked ? page.GetEmailValue() : UniqueEmail();
         var localPart = email[..email.IndexOf('@')];
-        var first = true;
+        var first = !locked;
         foreach (var row in table.Rows)
         {
             var password = row["password"]
@@ -600,6 +656,15 @@ public sealed class RegistrationSteps
         Assert.That(string.IsNullOrEmpty(TestHost.Email), Is.False, "Missing SHOPPIX_LOGIN_EMAIL in .env for the already registered check");
         var page = Registration;
         page.RestoreRegistrationTop(4);
+        if (_emailLocked)
+        {
+            // The registered email cannot be typed here; the waiting list form answers a registered email itself
+            // (WaitingList feature). Reported as not testable on this path.
+            Console.WriteLine("Already registered email: not testable on registration (the email is locked from the waiting list)");
+            _checks.AssertAll();
+            return;
+        }
+
         page.EnterEmail(TestHost.Email);
         page.EnterCreatePassword("Valid*Pass1");
         page.EnterConfirmPassword("Valid*Pass1");

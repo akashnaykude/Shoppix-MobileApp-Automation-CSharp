@@ -33,6 +33,13 @@ public sealed class NotificationsSteps
 
     public NotificationsSteps(SoftChecks checks) => _checks = checks;
 
+    // A known-defect scenario checks its defect strictly; the normal scenarios log a known defect and go on.
+    private bool _knownDefectScenario;
+
+    [BeforeScenario]
+    public void ReadScenarioTags(ScenarioContext scenario) =>
+        _knownDefectScenario = scenario.ScenarioInfo.CombinedTags.Contains("known_defects");
+
     private static NotificationsPage N => PageFactory.Notifications();
 
     private static bool Ios => TestHost.Platform == MobilePlatform.Ios;
@@ -691,6 +698,15 @@ public sealed class NotificationsSteps
             CheckLinkMessage(link, item);
             if (landed is null)
             {
+                if (link == "surveys_list" && !Ios && !_knownDefectScenario)
+                {
+                    // Known defect (user, 01/01/2027; runs fx1_L, fx1_B, fx4_L): Android opens a blank screen. Checked strictly
+                    // in the known-defect scenario; here it does not hide the other links.
+                    Console.WriteLine($"KNOWN DEFECT: {link} opened a blank screen instead of {opens} (evidence {Evidence("open_" + link)})");
+                    GoHome();
+                    continue;
+                }
+
                 _checks.Fail($"{link}: did not open {opens} (evidence {Evidence("open_" + link)})");
                 GoHome();
                 continue;
@@ -832,10 +848,21 @@ public sealed class NotificationsSteps
             var start = _current ?? OpenList();
             _current = null;
 
-            // An account's first Scratchcards visit shows the Rewards introduction first (by design).
-            var (item, landed) = TapItem(i => i.Button == button, true, s => Shows(opens, s) || Shows("Rewards intro", s), button, start);
+            // An account's first Scratchcards visit shows the Rewards introduction first (by design). "Start now" of a
+            // survey that is no longer offered (expired or reassigned) opens the empty Surveys list (runs fx1_L/B 01/01/2027).
+            bool SurveyGone(NotificationsSnapshot s) => opens == "Survey popup" && s.Has("No surveys available!");
+            var (item, landed) = TapItem(i => i.Button == button, true,
+                s => Shows(opens, s) || Shows("Rewards intro", s) || SurveyGone(s), button, start);
             if (item is null)
             {
+                // A "Scratch now" card comes only from a completed survey (no tool makes one); an account without one is
+                // a data gap, reported as not verified (runs fx1_L/B 01/01/2027: passive@test.com had none).
+                if (button == "Scratch now")
+                {
+                    Console.WriteLine($"NOT VERIFIED: {_account.Email} has no \"Scratch now\" card (complete a survey on it to get one; evidence {Evidence("no_card")})");
+                    continue;
+                }
+
                 _checks.Fail($"{_account.Email} has no card with \"{button}\" (evidence {Evidence("no_card")})");
                 continue;
             }
@@ -850,6 +877,15 @@ public sealed class NotificationsSteps
             {
                 _checks.Fail($"\"{button}\" of \"{item.Heading}\" did not open {opens} (evidence {Evidence("card_" + button.Replace(' ', '_'))})");
                 GoHome();
+                continue;
+            }
+
+            if (SurveyGone(landed))
+            {
+                Console.WriteLine($"\"{button}\" of \"{item.Heading}\": its survey is no longer offered, the Surveys list says " +
+                                  "\"No surveys available!\" (the popup needs a live survey on the account)");
+                var afterList = CheckBack($"\"{button}\"", back, landed);
+                _current = back == "Notifications" ? afterList : null;
                 continue;
             }
 

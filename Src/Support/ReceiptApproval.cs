@@ -25,14 +25,24 @@ public static class ReceiptApproval
         while (DateTime.UtcNow < deadline)
         {
             // BrowserStack ends a session after ~90 s without a command: every script call keeps it alive.
-            var (code, output, error) = RunAlive($"\"{Script}\" --email {email} --any-type --list", 120);
+            var (code, output, error) = RunAlive($"\"{Script}\" --email {email} --recent", 120);
             if (code != 0)
             {
-                detail = $"approve_receipt.py --list failed: {error.Trim()} {output.Trim()}".Trim();
+                detail = $"approve_receipt.py --recent failed: {error.Trim()} {output.Trim()}".Trim();
                 return null;
             }
 
-            id = NewestSince(output, sinceUtc);
+            // Stage can approve a new receipt by itself at once (run fx9_L_home_wc: a gallery receipt of a new account was
+            // APPROVED with 25 + 5 within seconds): nothing to send then.
+            var approved = NewestSince(output, sinceUtc, "APPROVED");
+            if (approved is not null)
+            {
+                detail = $"receipt {approved} was approved by stage at once";
+                Console.WriteLine($"Receipt {approved}: approved by stage at once (no transcription sent)");
+                return approved;
+            }
+
+            id = NewestSince(output, sinceUtc, "PROCESSING");
             if (id is not null)
             {
                 break;
@@ -62,7 +72,7 @@ public static class ReceiptApproval
     private static (int Code, string Output, string Error) RunAlive(string arguments, int timeoutSeconds) =>
         RateLimit.KeepAliveWhile(Task.Run(() => ReceiptFiles.Run("python", arguments, timeoutSeconds)));
 
-    private static string? NewestSince(string listOutput, DateTime sinceUtc)
+    private static string? NewestSince(string listOutput, DateTime sinceUtc, string state)
     {
         var start = listOutput.IndexOf('[');
         if (start < 0)
@@ -74,7 +84,7 @@ public static class ReceiptApproval
         {
             var rows = JsonSerializer.Deserialize<List<Pending>>(listOutput[start..], new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
             return rows?
-                .Where(r => r.State == "PROCESSING" && DateTime.TryParse(r.Created, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var c) &&
+                .Where(r => r.State == state && DateTime.TryParse(r.Created, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var c) &&
                             c >= sinceUtc.AddSeconds(-30))
                 .OrderByDescending(r => r.Created, StringComparer.Ordinal).Select(r => r.Id).FirstOrDefault();
         }

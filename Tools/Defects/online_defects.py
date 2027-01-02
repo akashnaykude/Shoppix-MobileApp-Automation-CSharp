@@ -14,6 +14,10 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT_DIR = os.path.join(os.path.dirname(REPO), "Defects")
 DATE = "2026-12-21"
+# One folder per date, as the reports (e.g. Defects\02-Jan-2027\; user, 02/01/2027).
+DATE_FOLDER = __import__("datetime").datetime.strptime(DATE, "%Y-%m-%d").strftime("%d-%b-%Y")
+OUT_DIR = os.path.join(OUT_DIR, DATE_FOLDER)
+os.makedirs(OUT_DIR, exist_ok=True)
 EV_NAME = f"Online_evidence_{DATE}"
 EV_DIR = os.path.join(OUT_DIR, EV_NAME)
 

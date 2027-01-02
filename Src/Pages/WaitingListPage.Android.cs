@@ -12,7 +12,9 @@ public sealed class WaitingListPageAndroid : WaitingListPage
 
     protected override By BackButton => AppiumBy.XPath("//android.widget.ImageView[@content-desc='Back' or contains(@content-desc, '_button_back')]");
 
-    protected override By Logo => AppiumBy.XPath("//android.widget.ImageView[@content-desc='Kantar Logo']");
+    // 14.0.0 (1798614205) names the logo by test id (waitlist_image_logo); older builds "Kantar Logo".
+    protected override By Logo => AppiumBy.XPath(
+        "//android.widget.ImageView[@content-desc='Kantar Logo' or @content-desc='waitlist_image_logo' or @resource-id='waitlist_image_logo']");
 
     protected override By Heading => AppiumBy.XPath("//android.widget.TextView[@text='Thank you for your interest in Shoppix!']");
 

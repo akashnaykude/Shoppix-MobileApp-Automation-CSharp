@@ -135,12 +135,34 @@ public sealed partial class SettingsSteps
     {
         if (!Settings.IsFacebookFlowShown())
         {
-            Assert.Fail($"The Facebook login was not displayed (evidence {Settings.SaveEvidence("settings_facebook")})");
+            var evidence = Settings.SaveEvidence("settings_facebook");
+            UndoFacebookLink();
+            Assert.Fail($"The Facebook login was not displayed (evidence {evidence})");
         }
     }
 
     [When("user cancels Facebook login")]
-    public void WhenCancelFacebook() => Settings.CancelFacebook();
+    public void WhenCancelFacebook()
+    {
+        Settings.CancelFacebook();
+        UndoFacebookLink();
+    }
+
+    /// <summary>A Facebook app that logs in at once (no Cancel) links the login account: undo it at once (see FacebookAccount.UnlinkIfLinked).</summary>
+    private static void UndoFacebookLink()
+    {
+        try
+        {
+            if (FacebookAccount.UnlinkIfLinked(TestHost.Email))
+            {
+                Console.WriteLine("CHECK NOTE: the Facebook login completed without a Cancel option (the Facebook app is already authorised for Shoppix)");
+            }
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine($"WARNING: could not check the Facebook link of {TestHost.Email}: {e.Message}");
+        }
+    }
 
     [Then("settings screen should be displayed again")]
     public void ThenSettingsDisplayedAgain()

@@ -20,14 +20,15 @@ public sealed class WaitingListPageIos : WaitingListPage
     protected override By BackButton => AppiumBy.XPath(
         "//XCUIElementTypeButton[@name='Back' or @label='Back' or @name='chevron.left']");
 
-    protected override By Logo => AppiumBy.AccessibilityId("shoppix_logo_auth");
+    // 13.1.0 (261224124644) names the elements by test id (waitlist_image_logo ...); older builds by their old names.
+    protected override By Logo => AppiumBy.XPath("//XCUIElementTypeImage[@name='shoppix_logo_auth' or @label='shoppix_logo_auth' or @name='waitlist_image_logo']");
 
     protected override By Heading => AppiumBy.XPath(
         "//XCUIElementTypeStaticText[contains(@value,'Thank you for your interest') or contains(@label,'Thank you for your interest')]");
 
-    protected override By DescriptionText => AppiumBy.XPath("//XCUIElementTypeStaticText[@name='bodyTxt']");
+    protected override By DescriptionText => AppiumBy.XPath("//XCUIElementTypeStaticText[@name='bodyTxt' or @name='waitlist_text_description_one']");
 
-    protected override By ReferralInstruction => AppiumBy.XPath("//XCUIElementTypeStaticText[@name='bodyTextSub']");
+    protected override By ReferralInstruction => AppiumBy.XPath("//XCUIElementTypeStaticText[@name='bodyTextSub' or @name='waitlist_text_description_two']");
 
     protected override By EmailLabel => AppiumBy.XPath(
         "//XCUIElementTypeStaticText[@name='preReg_edit_email' and @label='Email']");
@@ -36,7 +37,7 @@ public sealed class WaitingListPageIos : WaitingListPage
         "//XCUIElementTypeStaticText[@name='preReg_edit_post_code' and @label='Postcode']");
 
     protected override By AgeLabel => AppiumBy.XPath(
-        "//XCUIElementTypeStaticText[@name='spinner_layout' and @label='Age range']");
+        "//XCUIElementTypeStaticText[(@name='spinner_layout' or @name='waitlist_text_age_range') and @label='Age range']");
 
     protected override By ReferralLabel => AppiumBy.XPath(
         "//XCUIElementTypeStaticText[@name='preReg_edit_refcode' and @label='Have a referral code?']");

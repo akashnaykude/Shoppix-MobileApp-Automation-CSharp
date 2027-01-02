@@ -97,6 +97,8 @@ finally {
     adb -s $Device shell settings put system accelerometer_rotation 0 2>$null | Out-Null
     adb -s $Device shell settings put system user_rotation 0 2>$null | Out-Null
     Write-Host 'Auto-rotate OFF'
+    # The Facebook cancel checks disable the Facebook app for their time (Src\Core\FacebookApp.cs): always enable it again.
+    adb -s $Device shell pm enable com.facebook.katana 2>$null | Out-Null
     # The run's Appium is gone: later commands in this window (disco.py, dotnet test) must not use its URL / port.
     Remove-Item env:APPIUM_SERVER, env:ANDROID_SYSTEM_PORT -ErrorAction SilentlyContinue
 }
@@ -111,3 +113,4 @@ if (-not $NoReport) {
 ===== REPORT ====="
     & .\Tools\Reports\publish_run.ps1 -Name $Name -Platform android -ResultsDir $results
 }
+& .\Tools\Cleanup\clean_artifacts.ps1 -SizeCheck

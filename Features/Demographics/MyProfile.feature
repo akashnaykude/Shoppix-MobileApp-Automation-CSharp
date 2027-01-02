@@ -79,12 +79,9 @@ Feature: My Profile
       When user answers Employment again
       Then Employment should be marked "Completed" again
 
-  # App defects waiting for a fix. Remove @ignore from a scenario once its fix ships and run it on every target.
-  @known_defects
-  Rule: Known defects - Pending app fixes
+  # Fixed app defect (My Profile showed "Back" at the top; passed on every target in the A-Z regression 01/01/2027).
+  Rule: Top bar
 
-    # My Profile shows "Back" at the top. The top bar should stay blank: no title and no "Back".
-    @ignore
-    Scenario: Known defects - My Profile shows nothing written at the top, not even "Back"
+    Scenario: My Profile shows nothing written at the top, not even "Back"
       Given user is logged in with the profile account and on My Profile
       Then the top bar of My Profile should have no text

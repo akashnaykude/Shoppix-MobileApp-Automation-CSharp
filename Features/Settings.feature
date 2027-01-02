@@ -410,7 +410,9 @@ Feature: Settings screen
       When user deletes the account from its email login
       Then the account should be deleted and Facebook freed for the next run
 
-  # Defect candidates seen in discovery (30/12/2026); the scenarios above log them as OBSERVED and do not fail on them.
+  # Defects confirmed by the user (31/12/2026). The scenarios above check them on every run and log them as OBSERVED
+  # (A-Z regression: rg_I_cwe iOS both, fx7_L_cwe Android row), so these stay @ignore: each would register one more
+  # Facebook-only account (extra Facebook logins). Remove @ignore when a fixed build comes.
   @continue_with_email @known_defects @ignore
   Rule: Continue with email known defects - waiting for the user's decision
 

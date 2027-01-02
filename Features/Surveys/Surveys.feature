@@ -13,7 +13,8 @@
 # The scenarios build on each other in their number order (one walk, many checks); each one first makes the data it needs
 # when it runs alone. Checks inside a scenario do not stop it: its last step reports every failed check.
 
-@surveys
+# iOS is on hold (no iOS build with the new Surveys yet, user 28/12/2026): the feature is tagged @android until it comes.
+@surveys @android
 Feature: Surveys
 
   @surveys_empty @surveys_tutorial

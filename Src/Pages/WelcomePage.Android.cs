@@ -25,16 +25,18 @@ public sealed class WelcomePageAndroid : WelcomePage
 
     // Android 14.0.0 (1798445344) names the icons welcome_button_facebook / welcome_button_email (probe pb p01).
     protected override By FacebookIcon => AppiumBy.XPath(
-        "//android.widget.ImageView[@content-desc='Register with Facebook' or @content-desc='welcome_button_facebook']");
+        "//android.widget.ImageView[@content-desc='Register with Facebook' or @content-desc='welcome_button_facebook' or @resource-id='welcome_button_facebook']");
 
     protected override By EmailIcon => AppiumBy.XPath(
-        "//android.widget.ImageView[@content-desc='Register with Email' or @content-desc='welcome_button_email']");
+        "//android.widget.ImageView[@content-desc='Register with Email' or @content-desc='welcome_button_email' or @resource-id='welcome_button_email']");
 
     protected override By FooterVersion => AppiumBy.XPath("//android.widget.TextView[contains(@text, 'Shoppix:')]");
 
     protected override By FooterStage => AppiumBy.XPath("//android.widget.TextView[contains(@text, 'Stage')]");
 
-    protected override By KantarLogo => AppiumBy.XPath("//android.widget.ImageView[@content-desc='Kantar Logo']");
+    // 14.0.0 (1798614205) names the logo by test id (welcome_image_logo); older builds "Kantar Logo".
+    protected override By KantarLogo => AppiumBy.XPath(
+        "//android.widget.ImageView[@content-desc='Kantar Logo' or @content-desc='welcome_image_logo' or @resource-id='welcome_image_logo']");
 
     protected override By OopsTitle => AppiumBy.XPath("//android.widget.TextView[@text='Oops']");
 

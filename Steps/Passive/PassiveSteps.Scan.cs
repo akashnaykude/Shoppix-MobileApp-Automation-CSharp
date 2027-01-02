@@ -237,9 +237,51 @@ public sealed partial class PassiveSteps
         p.TapText("Deselect all", s);
         s = p.WaitFor(x => x.Has("Select all"), 5) ?? p.Read();
         var m = Mail(s, subject);
+        // Older unsubmitted mails can push this run's mail out of view (run fx3_L_passive: 8 found, 5 on screen; fx7_I_passive:
+        // 12 found, the list scrolled with this run's newest mail above the top): look at the top first, then down the list.
+        for (var i = 0; m is null && i < 12; i++)
+        {
+            if (i < 4)
+            {
+                p.SwipeDown();
+            }
+            else
+            {
+                p.SwipeUp();
+            }
+
+            s = p.Read();
+            m = Mail(s, subject);
+        }
+
+        // A backlog of older mails (runs that failed before their own decline / submit) keeps this run's mails out of the
+        // iOS list (fx7/fx8_I_passive: 12-14 found, the newest not rendered): decline the older ones on screen, then look again.
+        for (var round = 0; m is null && round < 3; round++)
+        {
+            s = DeclineOlderOnScreen(p.Read());
+            m = Mail(s, subject);
+            for (var i = 0; m is null && i < 2; i++)
+            {
+                p.SwipeDown();
+                s = p.Read();
+                m = Mail(s, subject);
+            }
+        }
+
         Require(m is not null, () => $"'{subject}' is not listed (evidence {Evidence("not_listed")})");
-        p.Tap(m!.Node);
-        s = p.WaitFor(x => Mail(x, subject)?.Selected is null or true, 4) ?? p.Read();
+        // A tap right after the list changed (a decline of the backlog) can be lost (run fx8b_I_passive): tap again.
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            p.Tap(m!.Node);
+            s = p.WaitFor(x => Mail(x, subject)?.Selected is null or true, 4) ?? p.Read();
+            if (Mail(s, subject) is not { Selected: false } again)
+            {
+                break;
+            }
+
+            m = again;
+        }
+
         Check(Mail(s, subject)?.Selected is null or true, () => $"Tapping '{subject}' did not select it");
         return s;
     }
@@ -327,6 +369,37 @@ public sealed partial class PassiveSteps
     }
 
     /// <summary>Older mails not handled by an earlier (failed) run are declined, so the next run's list holds only its own.</summary>
+    private PvSnapshot DeclineOlderOnScreen(PvSnapshot s)
+    {
+        var p = P;
+        var mine = new[] { PassivePage.Norm(s_firstSubject!), PassivePage.Norm(s_secondSubject!) };
+        var h = StepHelpers.Driver.Manage().Window.Size.Height;
+        var older = p.Mails(s).Where(x => !mine.Contains(x.Subject) && x.Node.CenterY > h * 28 / 100 && x.Node.CenterY < h * 86 / 100).ToList();
+        if (older.Count == 0)
+        {
+            return s;
+        }
+
+        Console.WriteLine($"This run's mail is not in view: declining {older.Count} older mails of the backlog ({Join(older.Select(x => x.Subject))})");
+        if (s.Has("Deselect all"))
+        {
+            p.TapText("Deselect all", s);
+            p.WaitFor(x => x.Has("Select all"), 4);
+        }
+
+        foreach (var x in older)
+        {
+            p.Tap(x.Node);
+        }
+
+        Confirm("Decline");
+        var before = p.Mails(s).Count;
+        p.WaitFor(x => x.Screen is PvScreen.ScanResult or PvScreen.Account && p.Mails(x).Count < before && x.Has("Select all"), 10);
+        // The list redraws once more after the decline message (a tap at once was undone, run fx8b_I_passive).
+        Thread.Sleep(2000);
+        return p.Read();
+    }
+
     private void DeclineLeftovers(PvSnapshot s)
     {
         var p = P;
@@ -438,10 +511,16 @@ public sealed partial class PassiveSteps
         var switched = p.WaitFor(x => x.Has(selected) && x.Has(_data.Gmail.Email), 6);
         Check(switched is not null, () => $"After choosing {_data.Gmail.Email} the screen does not show \"{selected}\": {p.Read()} (evidence {Evidence("switch")})");
 
-        // Back to the test Yahoo for the disconnect.
-        var now = p.Read();
-        if (now.Node(_data.Gmail.Email) is { } chip2)
+        // Back to the test Yahoo for the disconnect. The first tap right after the switch can be lost while the screen
+        // reloads (run fx7_I_passive): open the list up to twice.
+        for (var attempt = 0; attempt < 2; attempt++)
         {
+            var now = p.Read();
+            if (now.Has("Yahoo account selected") || now.Node(_data.Gmail.Email) is not { } chip2)
+            {
+                break;
+            }
+
             if (Ios)
             {
                 p.R.ClickLabel(_data.Gmail.Email);
@@ -456,6 +535,10 @@ public sealed partial class PassiveSteps
             if (yahoo is not null)
             {
                 p.Tap(yahoo);
+                if (p.WaitFor(x => x.Has("Yahoo account selected"), 6) is not null)
+                {
+                    break;
+                }
             }
         }
 

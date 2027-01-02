@@ -67,6 +67,36 @@ public sealed class ReceiptsPageAndroid : ReceiptsPage
 
     private static string A(XElement e, string name) => e.Attribute(name)?.Value ?? "";
 
+    /// <summary>
+    /// Android 14.0.0 (1798614205) puts test ids in content-desc instead of the accessibility labels the pages match
+    /// (run rg_L_receipts, 31/12/2026: receipt_history_button_info instead of "Info"): the ids are read as those labels.
+    /// </summary>
+    private static string Label(string desc) => desc switch
+    {
+        "receipt_history_button_info" => "Info",
+        "receipt_history_button_clear_search" => "Clear search",
+        _ when desc.StartsWith("receipt_detail_image_", StringComparison.Ordinal) => "Receipt image",
+        _ when desc.EndsWith("_button_back", StringComparison.Ordinal) => "Back",
+        _ => desc,
+    };
+
+    /// <summary>14.0.0 (1798614205) names the image receipt_detail_image_* (no "Receipt image" accessibility id any more):
+    /// the parsed node is tapped (run fx1_L_receipts: ClickLabel timed out).</summary>
+    public override void TapReceiptImage(ReceiptsSnapshot s)
+    {
+        if (ReceiptImage(s) is { } image)
+        {
+            Tap(image);
+            return;
+        }
+
+        base.TapReceiptImage(s);
+    }
+
+    /// <summary>14.0.0 (1798614205): the full screen viewer is receipt_image_viewer_image_receipt (run fx3_L_receipts).</summary>
+    protected override bool IsImageFull(ReceiptsSnapshot s) =>
+        s.Nodes.Any(n => n.Desc == "receipt_image_viewer_image_receipt") || base.IsImageFull(s);
+
     protected override List<RcNode> ParseNodes(string source)
     {
         try
@@ -80,7 +110,7 @@ public sealed class ReceiptsPageAndroid : ReceiptsPage
                     continue;
                 }
 
-                list.Add(new RcNode(Html(A(e, "text")), Html(A(e, "content-desc")), A(e, "resource-id"), A(e, "class"),
+                list.Add(new RcNode(Html(A(e, "text")), Label(Html(A(e, "content-desc"))), A(e, "resource-id"), A(e, "class"),
                     b.Value.X1, b.Value.Y1, b.Value.X2, b.Value.Y2, A(e, "clickable") == "true", A(e, "enabled") != "false"));
             }
 

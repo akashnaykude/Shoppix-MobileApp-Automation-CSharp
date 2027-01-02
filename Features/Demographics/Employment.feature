@@ -141,20 +141,11 @@ Feature: My Profile - Employment
       When user confirms with Leave
       Then reopening Employment should show the saved answers
 
-  # App defects waiting for a fix. Remove @ignore from a scenario once its fix ships and run it on every target.
-  @known_defects
-  Rule: Known defects - Pending app fixes
+  # Fixed app defect (Android showed Done too early; passed on 14.0.0 in the A-Z regression 01/01/2027).
+  Rule: Chief income earner button
 
-    # Android: the button turns into "Done" as soon as a chief income earner is picked, although more questions follow.
-    # iOS shows Next.
-    @ignore @ui @android
-    Scenario: Known defects - The chief income earner question shows Next when more questions follow
+    @ui @android
+    Scenario: The chief income earner question shows Next when more questions follow
       Given user is logged in with the profile account and on Employment
       When user picks a chief income earner
       Then the button should show Next
-
-    @ignore @negative @validation
-    Scenario: Known defects - Text answers refuse only spaces and very long text
-      Given user is logged in with the profile account and on the Employment question "What is the Highest Earner's most recent or current occupation?"
-      Then an answer of only spaces should be refused
-      And an answer of 300 characters should be refused

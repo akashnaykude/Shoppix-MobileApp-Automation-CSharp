@@ -367,6 +367,14 @@ public sealed class FacebookAuthPage : BasePage
                 return null;
             }
 
+            // Meta's "Already logged in on another Meta app?" sheet (Continue / Cancel) covers the login form on the Galaxy
+            // S23 Chrome (run rg_B_cwe, 01/01/2027): Cancel keeps the normal email + password login.
+            if (lower.Contains("already logged in on another meta app") && TapWeb("Cancel"))
+            {
+                Thread.Sleep(1200);
+                return null;
+            }
+
             // The cookie consent sheet covers the login form and swallows the "Log in" tap (run cwe_abs6, 31/12/2026).
             if (lower.Contains("allow the use of cookies") && (TapWeb("Decline optional cookies") || TapWeb("Allow all cookies")))
             {

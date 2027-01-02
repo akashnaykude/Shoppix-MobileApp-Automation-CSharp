@@ -146,6 +146,28 @@ public static class ReceiptFiles
         }
     }
 
+    /// <summary>The camera permission carries USER_FIXED (an earlier "Deny &amp; don't ask again"): Android then never asks.</summary>
+    public static bool CameraPermissionFixed()
+    {
+        var udid = Hooks.LocalUdid;
+        if (string.IsNullOrEmpty(udid))
+        {
+            return false;
+        }
+
+        var (_, output, _) = Adb(udid, $"shell dumpsys package {TestHost.AppPackage}");
+        return output.Split('\n').Any(l => l.Contains("android.permission.CAMERA: granted=", StringComparison.Ordinal) &&
+                                           l.Contains("USER_FIXED", StringComparison.Ordinal));
+    }
+
+    /// <summary>Clears Shoppix's data on the local device (logs it out and resets its permissions and first-time tips).</summary>
+    public static void ClearAppData()
+    {
+        var udid = Hooks.LocalUdid;
+        Assert.That(udid, Is.Not.Null.And.Not.Empty, "The app data can only be cleared on a local Android device (adb)");
+        Adb(udid!, $"shell pm clear {TestHost.AppPackage}");
+    }
+
     /// <summary>Mails a receipt PDF from the test Gmail address (GMAIL_ADDRESS) to a forward address (Tools/Receipts/send_receipt_email.py).</summary>
     public static (int Code, string Output) MailReceipt(string path, string to)
     {

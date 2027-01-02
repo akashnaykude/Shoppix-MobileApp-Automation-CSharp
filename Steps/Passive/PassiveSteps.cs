@@ -217,11 +217,31 @@ public sealed partial class PassiveSteps
 
         if (home is null && !Ios)
         {
-            s_bannerNeededRelaunch = true;
-            // Android shows no banner after the first login on a new install (every BrowserStack session) until the
-            // app is opened again: the Statsig gate Inbox_Connection is read before the user id is known (known defect PV-02).
-            var evidence = Evidence("no_banner_first_login");
+            // User (02/01/2027): a missing banner after the first login is checked with a Home pull-to-refresh (1-2 times)
+            // and the account's Statsig gate before it counts as PV-02.
             ScenarioEvidence.AttachScreen("1. Before: Home without the passive banner after the first login");
+            var c = C;
+            for (var i = 1; i <= 2 && home is null; i++)
+            {
+                p.SwipeDown();
+                c.PullDown();
+                home = p.WaitFor(x => x.Screen == PvScreen.Home && p.Banner(x) is not null, 6);
+                Console.WriteLine($"Passive banner after Home pull-to-refresh {i}: {(home is null ? "missing" : "shown")}");
+            }
+
+            if (home is not null)
+            {
+                ScenarioEvidence.AttachScreen("2. After: the passive banner shows after a Home pull-to-refresh");
+            }
+        }
+
+        if (home is null && !Ios)
+        {
+            s_bannerNeededRelaunch = true;
+            Console.WriteLine($"Statsig for {_data.Account.Email}: {StatsigTool.Check(_data.Account.Email).Replace(Environment.NewLine, " ")}");
+            // Android shows no banner after the first login on a new install (every BrowserStack session) until the
+            // app is opened again, also after a pull-to-refresh (known defect PV-02 when the gate is TRUE).
+            var evidence = Evidence("no_banner_first_login");
             StepHelpers.SoftRelaunchApp();
             home = p.WaitFor(x => x.Screen == PvScreen.Home && p.Banner(x) is not null, 15);
             Console.WriteLine($"Passive banner missing after the first login ({evidence}); after an app relaunch: {(home is null ? "still missing" : "shown")}");
@@ -233,18 +253,50 @@ public sealed partial class PassiveSteps
 
         Require(home is not null, () =>
             $"Home shows no passive banner for {_data.Account.Email} (also not after an app relaunch; evidence {Evidence("no_banner")})");
-        p.Tap(p.Banner(home!)!);
+        // Home still moves for a moment after a relaunch: a tap at the first read's place opened Tokens history
+        // (run fx7_L_passive). Tap once the banner stays in place between two reads.
+        home = StableBanner(home!);
+        p.Tap(p.Banner(home)!);
         if (p.WaitForAny(6, PvScreen.Landing) is null)
         {
+            var now = p.Read();
+            if (now.Screen != PvScreen.Home)
+            {
+                Console.WriteLine($"The banner tap opened another screen ({now.Screen}): back to Home and again");
+                GoHome();
+            }
+
             // Home can still be reloading when the banner is tapped (run pv_ios5): tap it again.
             var again = p.WaitFor(x => x.Screen == PvScreen.Home && p.Banner(x) is not null, 6);
             if (again is not null)
             {
-                p.Tap(p.Banner(again)!);
+                p.Tap(p.Banner(StableBanner(again))!);
             }
         }
 
         return LandingLoaded();
+    }
+
+    private PvSnapshot StableBanner(PvSnapshot home)
+    {
+        var p = P;
+        for (var i = 0; i < 4; i++)
+        {
+            var next = p.Read();
+            if (next.Screen != PvScreen.Home || p.Banner(next) is not { } b)
+            {
+                return home;
+            }
+
+            var same = p.Banner(home) is { } a && a.CenterY == b.CenterY;
+            home = next;
+            if (same)
+            {
+                break;
+            }
+        }
+
+        return home;
     }
 
     /// <summary>The landing page once its list of inboxes has loaded (it shows a moment after the title).</summary>

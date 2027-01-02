@@ -16,6 +16,7 @@ public sealed partial class HomeChallengeSteps
     private string? _challengeAddress;
     private DateTime? _sentAt;
     private bool _cameraTipsSeen;
+
     private bool _scratched;
     private int? _won;
     private int? _balanceBeforeScratch;
@@ -518,8 +519,16 @@ public sealed partial class HomeChallengeSteps
             return;
         }
 
-        // The recipient chip shows a moment after the compose screen.
-        s = C.WaitFor(x => _challengeAddress is not null && x.Source.Contains(_challengeAddress, StringComparison.Ordinal), 6) ?? s;
+        // The recipient chip shows a moment after the compose screen. The Gmail app on the Android 10 Redmi first shows
+        // "Update your device to stay secure" (Gmail's own OS notice, run rg_L_home_wc 31/12/2026): dismiss it.
+        s = C.WaitFor(x => x.Source.Contains("app_update_dismiss_button", StringComparison.Ordinal)
+            || (_challengeAddress is not null && x.Source.Contains(_challengeAddress, StringComparison.Ordinal)), 6) ?? s;
+        if (s.Source.Contains("app_update_dismiss_button", StringComparison.Ordinal))
+        {
+            TestHost.Driver!.FindElement(OpenQA.Selenium.By.Id("com.google.android.gm:id/app_update_dismiss_button")).Click();
+            s = C.WaitFor(x => _challengeAddress is not null && x.Source.Contains(_challengeAddress, StringComparison.Ordinal), 6) ?? C.Read();
+        }
+
         Check(_challengeAddress is not null && s.Source.Contains(_challengeAddress, StringComparison.Ordinal),
             () => $"The new email is not to {_challengeAddress} (evidence {Evidence("mail_to")})");
     }
@@ -571,10 +580,42 @@ public sealed partial class HomeChallengeSteps
     public void WhenNewAccountOpensLockedChallenge()
     {
         Require(_newAccount is not null, () => "A disposable new account is required for the first-receipt check");
+        EnsureHomeChallengeCard();
         OpenChallenge();
         ReadChallenge();
         Require(Card("Paper", "Instant")?.State == CardState.Locked && Card("Paper", "Weekly")?.State == CardState.Locked,
             () => $"The new account's paper cards are not both locked (evidence {Evidence("new_paper_cards")})");
+    }
+
+    /// <summary>Home with the Weekly challenge card: a Home refresh first, then (still missing) the account gets the challenge in
+    /// Statsig and the app is opened again. A new account can lose the card after an app relaunch (runs kd_L1, kd_L2).</summary>
+    private void EnsureHomeChallengeCard()
+    {
+        var home = HomeTop();
+        if (ChallengePage.HomeChallengeCard(home) is null)
+        {
+            // Check the app first (user rule): refresh Home once; the tool runs only when the card is still missing.
+            C.PullDown();
+            home = C.WaitFor(x => x.Screen == HcScreen.Home && ChallengePage.HomeChallengeCard(x) is not null, 8) ?? C.Read();
+        }
+
+        _current = home;
+        if (ChallengePage.HomeChallengeCard(home) is null)
+        {
+            Console.WriteLine("No Weekly challenge card after a Home refresh: giving it in Statsig");
+            // New accounts get the challenge only through the Statsig experiment (runs rr2_L / rr2_I: no card): give it to
+            // this account and open the app again so it reads Statsig.
+            StatsigTool.Give(_account.Email, "weekly");
+            // Statsig can take a while to serve the new override (run fx9b_L_home_wc: no card 30 s after the relaunch,
+            // three earlier runs had it): relaunch up to three times.
+            for (var attempt = 0; attempt < 3 && ChallengePage.HomeChallengeCard(_current) is null; attempt++)
+            {
+                StepHelpers.SoftRelaunchApp();
+                _current = C.WaitFor(x => x.Screen == HcScreen.Home && ChallengePage.HomeChallengeCard(x) is not null, 25) ?? C.Read();
+            }
+
+            Console.WriteLine($"Weekly challenge card after the Statsig change: {(ChallengePage.HomeChallengeCard(_current) is null ? "still missing" : "shown")}");
+        }
     }
 
     [When("^user sends a paper receipt from \"Snap receipt\" unless this week's paper cards are unlocked$")]
@@ -638,6 +679,13 @@ public sealed partial class HomeChallengeSteps
             {
                 ReceiptFiles.PushToDevice(gallery!);
             }
+        }
+        else if (_newAccount is not null)
+        {
+            // The local camera photographs the desk: stage rejected that receipt at once, so there was nothing pending to
+            // approve (run fx8_L_home_wc, 01/01/2027). The first-receipt check sends a generated receipt from the gallery.
+            gallery = ReceiptFiles.NextUnused(".jpg");
+            ReceiptFiles.PushToDevice(gallery);
         }
 
         var shot = DateTime.MinValue;
@@ -751,6 +799,25 @@ public sealed partial class HomeChallengeSteps
                     r.TapControl(ScanControl.ThanksDone, raw);
                     r.WaitFor(x => x.Screen != ReceiptScreen.Thanks, 10);
                     _current = c.WaitFor(x => x.Screen == HcScreen.Challenge, 10) ?? c.Read();
+                    if (_current.Screen != HcScreen.Challenge)
+                    {
+                        // Android can open the camera tips again after Done when they were shown in this flow (probe tp,
+                        // 02/01/2027: tips -> scanner -> Home under them). Not a defect (user, 02/01/2027: not reproduced by
+                        // hand), so it is only logged and the scenario goes on from the challenge.
+                        var after = r.Read();
+                        if (after.Screen == ReceiptScreen.CameraTips || after.Text("Start snapping") is not null)
+                        {
+                            Console.WriteLine($"Done opened the camera tips again (not a defect, user 02/01/2027; evidence {Evidence("receipt_done_tips")}): back to the challenge");
+                            // Only the camera is under the tips (system Back leaves the app, run fx9c): open the app again.
+                            // A new account can lose its Home challenge card at the relaunch (runs kd_L1, kd_L2): refresh
+                            // Home and, if still missing, give it in Statsig.
+                            StepHelpers.SoftRelaunchApp();
+                            AccountFlows.ReturnToHomeAfterRelaunch();
+                            EnsureHomeChallengeCard();
+                            _current = OpenChallenge();
+                        }
+                    }
+
                     Console.WriteLine($"Receipt sent from the challenge ({sw.Elapsed.TotalSeconds:0.0} s: {string.Join(" > ", trace)}); after Done: {_current.Screen}");
                     Check(_current.Screen == HcScreen.Challenge,
                         () => $"Done after the challenge receipt opened {_current.Screen}, expected the challenge (evidence {Evidence("receipt_done")})");
@@ -783,8 +850,21 @@ public sealed partial class HomeChallengeSteps
 
         // BrowserStack uploads can reach the Receipt DB only after a minute or more (run hc_abs4).
         var id = ReceiptApproval.ApproveNew(_account.Email, _sentAt.Value, TimeSpan.FromSeconds(ReceiptFiles.IsCloud ? 180 : 90), out var detail);
+        if (id is null && !AtsOpen(out var now))
+        {
+            // The approval is processed by the receipt system, which runs Monday-Friday 9:00-21:00 IST (run kd_L3, Saturday).
+            Assert.Ignore($"Not verifiable now: the receipt was sent but not approved outside the ATS hours ({now} IST; {detail})");
+        }
+
         Require(id is not null, () => $"The receipt was not approved: {detail}");
         Console.WriteLine($"Receipt {id} approved: {detail}");
+    }
+
+    private static bool AtsOpen(out string now)
+    {
+        var india = TimeZoneInfo.ConvertTime(DateTime.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("India Standard Time"));
+        now = india.ToString("ddd HH:mm");
+        return india.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday) && india.Hour is >= 9 and < 21;
     }
 
     [When("^user opens the challenge again$")]
@@ -964,10 +1044,9 @@ public sealed partial class HomeChallengeSteps
     [Given("^the receipt system \\(ATS\\) is running$")]
     public void GivenAtsRunning()
     {
-        var india = TimeZoneInfo.ConvertTime(DateTime.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("India Standard Time"));
-        if (india.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday || india.Hour < 9 || india.Hour >= 21)
+        if (!AtsOpen(out var now))
         {
-            Assert.Ignore($"Not verifiable now: ATS runs Monday-Friday 9:00-21:00 IST (now {india:ddd HH:mm} IST)");
+            Assert.Ignore($"Not verifiable now: ATS runs Monday-Friday 9:00-21:00 IST (now {now} IST)");
         }
     }
 
@@ -1029,10 +1108,11 @@ public sealed partial class HomeChallengeSteps
     public void ThenDaysLeftStrict()
     {
         var (_, _, left) = ChallengePage.WeekHeader(Current);
-        var today = Todays().First();
-        var days = 7 - (((int)today.DayOfWeek + 6) % 7);
-        var expected = days == 1 ? "1 Day left" : $"{days} Days left";
-        Check(left == expected, () => $"The week header says \"{left}\", expected \"{expected}\" (evidence {Evidence("days_left")})");
+        // The app may count on the UK / UTC date (run rr_B_home_wc at 01:57 IST showed "4 Days left" on Thursday UK).
+        var expectations = Todays().Select(today => 7 - (((int)today.DayOfWeek + 6) % 7))
+            .Select(days => days == 1 ? "1 Day left" : $"{days} Days left").Distinct().ToList();
+        var expected = string.Join("\" or \"", expectations);
+        Check(expectations.Contains(left ?? ""), () => $"The week header says \"{left}\", expected \"{expected}\" (evidence {Evidence("days_left")})");
     }
 
     [Then("^the card labels should say Email reward and Paper reward$")]

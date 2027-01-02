@@ -13,10 +13,17 @@ Commands (one JSON document on stdout):
   scanlog     --email <shoppix email> [--subject <text>]       scan log rows (subject, sender, SubmissionStatus)
   inbox       --inbox <email> --subject <text> [--wait 60]     waits until a mail with that subject is in the inbox (IMAP)
   transactions --receipt-id <id>                               token transactions of a receipt (stage-shoppix-i-db)
-Never touches another user's rows: every write is limited to the AppUserId of --email.
+  reset-inboxes [--email <our test account> | --appid <id>] [--apply]
+              frees our test inboxes for a new connection (user's cleanup, 01/01/2027). Without --email/--appid: deletes
+              the rows of the known test inboxes (TEST_INBOXES) whatever account they are connected to; with --email /
+              --appid: every inbox row of that test account (a new connection then pays the tokens again). Dry run by
+              default (lists the rows); --apply deletes. The assistant may run --apply itself when a test needs it.
+Other writes are limited to the AppUserId of --email.
 """
 import argparse
 import datetime as dt
+import email
+import email.utils
 import glob
 import imaplib
 import json
@@ -123,6 +130,45 @@ def cmd_remove(env, a):
          "deleted": deleted})
 
 
+# The test inboxes of the passive tests (user's list, 01/01/2027): connected to any account they block a new connection
+# ("This email is already connected to another account").
+TEST_INBOXES = [
+    "theabnstuff@gmail.com", "akashnaykude143@gmail.com", "akashnaykude207@gmail.com", "akashshoppix@gmail.com",
+    "rajiniragupathy@outlook.com", "sazia7866quadri@outlook.com",
+    "mayank19goyal37@yahoo.com", "shoppix.testuser5@yahoo.com",
+]
+
+
+def cmd_reset_inboxes(env, a):
+    if a.appid:
+        row = ar.connect(env, "stage-shoppix-p-db", aad=False).cursor().execute(
+            "SELECT Email FROM dbo.AppUser WHERE Id=?", a.appid).fetchone()
+        ar.check_test_account(row[0] if row else None)
+        uid = a.appid
+    elif a.email:
+        uid = app_user_id(env, a.email)
+    else:
+        uid = None
+    c = ar.connect(env, "stage-shoppix-rl-db")
+    cur = c.cursor()
+    if uid:
+        where, params = "AppUserId=?", [uid]
+        statement = f"DELETE FROM AppUserEmailAccount WHERE AppUserId='{uid}'"
+    else:
+        where = f"EmailAddress IN ({','.join('?' for _ in TEST_INBOXES)})"
+        params = TEST_INBOXES
+        statement = "DELETE FROM AppUserEmailAccount WHERE EmailAddress IN (" + ", ".join(f"'{x}'" for x in TEST_INBOXES) + ")"
+    rows = cur.execute("SELECT EmailAddress, CAST(AppUserId AS varchar(40)), EmailProvider, IsDeleted FROM AppUserEmailAccount "
+                       f"WHERE {where} ORDER BY EmailAddress", *params).fetchall()
+    found = [{"inbox": r[0], "appUserId": r[1], "provider": r[2], "deleted": bool(r[3])} for r in rows]
+    deleted = 0
+    if a.apply and rows:
+        cur.execute(f"DELETE FROM AppUserEmailAccount WHERE {where}", *params)
+        deleted = cur.rowcount
+        c.commit()
+    out({"statement": statement, "applied": bool(a.apply), "rows": found, "deleted": deleted})
+
+
 def cmd_submissions(env, a):
     uid = app_user_id(env, a.email)
     since = a.since or "2000-01-01T00:00:00"
@@ -187,19 +233,57 @@ def cmd_transactions(env, a):
     out([{"code": r[0], "reason": r[1], "description": r[2], "value": r[3], "date": r[4]} for r in rows])
 
 
+def cmd_clean_mails(env, a):
+    """Moves this project's old "Passive Testing" mails (from akash.naykude@wp.numerator.com) of a test scan inbox to
+    Trash: a backlog (e.g. after reset-inboxes) makes every scan list old mails first and this run's mails come too late
+    (run fx4_L_passive 01/01/2027: 24 + 59 old mails). Gmail keeps Trash 30 days. Dry run without --apply."""
+    host = IMAP_HOSTS.get(a.inbox.split("@", 1)[1].lower())
+    if not host:
+        raise SystemExit(f"No IMAP host for {a.inbox}")
+    cut = dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=a.older_than)
+    m = imaplib.IMAP4_SSL(host)
+    m.login(a.inbox, app_password(a.inbox))
+    m.select("INBOX")
+    typ, data = m.search(None, "SUBJECT", '"Passive Testing"')
+    old = []
+    for i in (data[0].split() if data and data[0] else []):
+        typ, h = m.fetch(i, "(BODY.PEEK[HEADER.FIELDS (DATE SUBJECT FROM)])")
+        msg = email.message_from_bytes(h[0][1])
+        if not (msg["Subject"] or "").startswith("Passive Testing") or "akash.naykude@wp.numerator.com" not in (msg["From"] or ""):
+            continue
+        if email.utils.parsedate_to_datetime(msg["Date"]) < cut:
+            old.append(i)
+    if a.apply:
+        for i in old:
+            if host == "imap.gmail.com":
+                # Gmail: the Trash label moves the mail out of the inbox (copy + \Deleted left most of them there, 01/01/2027).
+                m.store(i, "+X-GM-LABELS", "\\Trash")
+            else:
+                m.copy(i, "Trash")
+                m.store(i, "+FLAGS", "\\Deleted")
+        m.expunge()
+    m.logout()
+    out({"inbox": a.inbox, "olderThanMinutes": a.older_than, "oldMails": len(old), "movedToTrash": a.apply})
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("command", choices=["accounts", "remove", "submissions", "scanlog", "inbox", "transactions"])
+    p.add_argument("command", choices=["accounts", "remove", "submissions", "scanlog", "inbox", "transactions", "reset-inboxes",
+                                       "clean-mails"])
     p.add_argument("--email", default="")
     p.add_argument("--inbox", default="")
     p.add_argument("--since", default="")
     p.add_argument("--subject", default="")
     p.add_argument("--receipt-id", default="")
     p.add_argument("--wait", type=float, default=60)
+    p.add_argument("--appid", default="")
+    p.add_argument("--apply", action="store_true")
+    p.add_argument("--older-than", type=int, default=60, help="clean-mails: minutes")
     a = p.parse_args()
     env = ar.read_env()
     {"accounts": cmd_accounts, "remove": cmd_remove, "submissions": cmd_submissions, "scanlog": cmd_scanlog,
-     "inbox": cmd_inbox, "transactions": cmd_transactions}[a.command](env, a)
+     "inbox": cmd_inbox, "transactions": cmd_transactions,
+     "reset-inboxes": cmd_reset_inboxes, "clean-mails": cmd_clean_mails}[a.command](env, a)
 
 
 if __name__ == "__main__":

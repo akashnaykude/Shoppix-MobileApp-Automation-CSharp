@@ -111,7 +111,9 @@ public abstract class HomePage : BasePage
             return;
         }
 
-        FindClickable(AppiumBy.XPath("//android.widget.ImageView[@content-desc='Back']"), 8).Click();
+        // 14.0.0 (1798614205) names back buttons by test id (e.g. menu_button_back); older builds "Back".
+        FindClickable(AppiumBy.XPath(
+            "(//*[@content-desc='Back' or contains(@content-desc,'_button_back') or contains(@resource-id,'_button_back')])[1]"), 8).Click();
     }
 
     public bool IsTutorialVisible(double timeout = 2) => Present(TutorialSkip) || Present(TutorialTitle);

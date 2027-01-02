@@ -166,6 +166,17 @@ Feature: Passive
       When user closes the Microsoft sign-in
       Then the Outlook screen should be shown again and no Outlook inbox should be connected
 
+  # Was known defect PV-02 (Android banner only after an app relaunch). User (02/01/2027): a Home pull-to-refresh (1-2 times)
+  # is allowed; passed that way in run kd_L1 (02/01/2027). A banner that needs a relaunch still fails; the test then logs the
+  # account's Statsig gate.
+  @passive_banner @android
+  Rule: Passive banner - The banner shows on Home after the login (a pull-to-refresh at most)
+
+    Scenario: Passive 8 banner - Android: the passive banner shows after the login without an app relaunch
+      Given user is logged in with the passive account and on Home
+      When user taps the passive banner
+      Then the passive banner should have shown without an app relaunch
+
   @passive_known_defects
   Rule: Passive known defects - Confirmed by the user (20/12/2026)
 
@@ -185,11 +196,3 @@ Feature: Passive
       And user taps "Yahoo" on the passive landing
       And user taps "I have my app password!"
       Then the Yahoo form should refuse a Gmail address (known defect)
-
-    @ignore @known_defect @android
-    Scenario: Passive 9 known defect - Android: the passive banner shows only after the app is opened again after the first login
-      # Every Android BrowserStack session (new install) 20/12/2026, runs pv_abs1-9: Home has no passive banner after
-      # the login; after the app is closed and opened again it shows. The Statsig gate Inbox_Connection is TRUE.
-      Given user is logged in with the passive account and on Home
-      When user taps the passive banner
-      Then the passive banner should have shown without an app relaunch

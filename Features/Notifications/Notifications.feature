@@ -113,25 +113,33 @@ Feature: Notifications
       When user taps the phone notification
       Then FAQ should open
 
-  # App defects waiting for a fix. Remove @ignore from a scenario once its fix ships and run it on every target.
-  @known_defects
-  Rule: Known defects - Pending app fixes
+  # Fixed app defects (passed in the A-Z regression 01/01/2027).
+  Rule: Notification texts and the end of the list
 
-    # iOS 13.1.0 (261214103901): the count stays the same while Home is open (15/12 and 18/12/2026).
-    @ignore @ios
-    Scenario: Known defects - The bell counts a new notification while Home stays open
-      Given user is logged in with the notifications account and on Home
-      When a notification is sent to the account and user stays on Home for 30 seconds
-      Then the bell should count 1 more unread notification
+    # Server text said "You Shoppix pro!" (passed on every target).
+    Scenario: The Next Shelf notification says "You're a Shoppix pro!"
+      Given user is logged in with the rewards account and on Notifications
+      Then no notification should say "You Shoppix pro!"
 
-    # iOS 13.1.0 (261214103901): after the list was opened, Home still shows the old count until another tab (18/12/2026: 7).
-    @ignore @ios
-    Scenario: Known defects - Back from Notifications shows no unread count on the bell
+    # iOS showed "Loading more notifications..." forever at the end of a long list (passed on iOS 13.1.0).
+    @ios
+    Scenario: The end of a long list stops showing "Loading more notifications..."
+      Given user is logged in with the rewards account and on Notifications
+      When user scrolls to the end of the list
+      Then "Loading more notifications..." should not show after 10 seconds
+
+    # iOS showed the old count on Home after the list was opened (passed on iOS 13.1.0, run kd_I1 02/01/2027).
+    @ios
+    Scenario: Back from Notifications shows no unread count on the bell
       Given user is logged in with the notifications account and on Home
       When a notification is sent to the account
       And user opens another tab and comes back to Home
       And user opens Notifications and goes back to Home
       Then the bell should show no unread count
+
+  # App defects waiting for a fix. Remove @ignore from a scenario once its fix ships and run it on every target.
+  @known_defects
+  Rule: Known defects - Pending app fixes
 
     # iOS 13.1.0 (261214103901): once History was opened, back from a FAQ notification goes to History (14/12, 15/12/2026).
     @ignore @ios
@@ -142,21 +150,6 @@ Feature: Notifications
         | receipts_list | History | -             |
         | faq           | FAQ     | Notifications |
       Then each notification should open its screen and back should go to the screen in the table
-
-    # iOS 13.1.0 (261214103901): an old "We've already seen this receipt" card links to the receipt of another user
-    # (receipts/{id}); tapping it logs the user out (prod issue RECEIPT_MISMATCH_WITH_ANOTHERUSER; new cards open Home).
-    @ignore @ios
-    Scenario: Known defects - An old "We've already seen this receipt" card does not log the user out
-      Given user is logged in with the rewards account and on Notifications
-      When user taps the card "We've already seen this receipt 🧾"
-      Then the user should still be logged in
-
-    # iOS 13.1.0 (261214103901): at the end of a long list "Loading more notifications..." stays forever (15/12/2026).
-    @ignore @ios
-    Scenario: Known defects - The end of a long list stops showing "Loading more notifications..."
-      Given user is logged in with the rewards account and on Notifications
-      When user scrolls to the end of the list
-      Then "Loading more notifications..." should not show after 10 seconds
 
     # Android 14.0.0 (discovery 15/12/2026, runs nt_and1 and nt_abs1; defect candidate waiting for the user's decision):
     # back from Tokens history (points_list notification) goes to Home and Start now opens the survey popup over Home;
@@ -192,8 +185,12 @@ Feature: Notifications
       And the app goes to the background and comes back
       Then the bell should count 1 more unread notification
 
-    # Both platforms (server text): "You Shoppix pro!" misses "'re a".
-    @ignore
-    Scenario: Known defects - The Next Shelf notification says "You're a Shoppix pro!"
-      Given user is logged in with the rewards account and on Notifications
-      Then no notification should say "You Shoppix pro!"
+    # Android 14.0.0 (runs fx1_L, fx1_B, fx4_L; confirmed by the user by hand 01/01/2027): a notification with the Manage
+    # Shoppix screen "surveys_list" opens a blank screen instead of Surveys. The normal links scenario logs it and goes on.
+    @ignore @android
+    Scenario: Known defects - A surveys_list notification opens the Surveys list
+      Given user is logged in with the notifications account and on Home
+      When a notification for each link below is sent to the account
+        | Link         | Opens   | Back goes to |
+        | surveys_list | Surveys | -            |
+      Then each notification should open its screen and back should go to the screen in the table

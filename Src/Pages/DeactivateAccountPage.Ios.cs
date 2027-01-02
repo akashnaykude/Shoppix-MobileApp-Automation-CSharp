@@ -40,9 +40,12 @@ public sealed class DeactivateAccountPageIos : DeactivateAccountPage
 
     protected override By AlertOk => Button("OK");
 
-    protected override By TermsCheckbox => Button("reactivation_terms_checkbox");
+    // iOS 13.1.0 (261224124644) renamed them (run rr4_I_sanity S12: reactivation_checkbox_terms, reactivation_button_reactivate).
+    protected override By TermsCheckbox => MobileBy.IosNSPredicate(
+        "type == 'XCUIElementTypeButton' AND name IN {'reactivation_terms_checkbox', 'reactivation_checkbox_terms'}");
 
-    protected override By ReactivateButton => Button("reactivation_button_done");
+    protected override By ReactivateButton => MobileBy.IosNSPredicate(
+        "type == 'XCUIElementTypeButton' AND name IN {'reactivation_button_done', 'reactivation_button_reactivate'}");
 
     public override bool IsPasswordMasked()
     {

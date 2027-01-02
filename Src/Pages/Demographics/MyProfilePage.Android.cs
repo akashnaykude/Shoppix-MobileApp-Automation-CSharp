@@ -24,8 +24,20 @@ public sealed class MyProfilePageAndroid : MyProfilePage
 
     protected override void TapCard(string section)
     {
-        var title = Find(ByText(section), 8);
-        TapXy(title.Location.X + title.Size.Width / 2, title.Location.Y + title.Size.Height / 2);
+        // The list can re-render between the find and the rect read (run fx1_B_pets: stale element): find once more.
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                var rect = Find(ByText(section), 8).Rect;
+                TapXy(rect.X + rect.Width / 2, rect.Y + rect.Height / 2);
+                return;
+            }
+            catch (OpenQA.Selenium.StaleElementReferenceException) when (attempt < 2)
+            {
+                Thread.Sleep(400);
+            }
+        }
     }
 
     public override void TapBack()

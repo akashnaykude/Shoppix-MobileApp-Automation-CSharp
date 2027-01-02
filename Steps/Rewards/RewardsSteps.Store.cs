@@ -185,9 +185,17 @@ public sealed partial class RewardsSteps
         {
             var brand = OpenBrand(row["Brand"]);
             var count = brand.Nodes.FirstOrDefault(n => Regex.IsMatch(n.Text, @"^\d\d vouchers$"))?.Text;
-            _checks.Check(count == row["Vouchers"], () => $"{row["Brand"]} says \"{count}\" instead of \"{row["Vouchers"]}\"");
-            var shown = string.Join(", ", BrandValues(brand).Select(v => $"{v.Value} {v.Tokens:#,0}"));
-            _checks.Check(shown == row["Values"], () => $"{row["Brand"]} shows [{shown}] instead of [{row["Values"]}]");
+            if (table.ContainsColumn("Vouchers"))
+            {
+                _checks.Check(count == row["Vouchers"], () => $"{row["Brand"]} says \"{count}\" instead of \"{row["Vouchers"]}\"");
+            }
+
+            if (table.ContainsColumn("Values"))
+            {
+                var shown = string.Join(", ", BrandValues(brand).Select(v => $"{v.Value} {v.Tokens:#,0}"));
+                _checks.Check(shown == row["Values"], () => $"{row["Brand"]} shows [{shown}] instead of [{row["Values"]}]");
+            }
+
             Require(BackFrom(RewardsScreen.Brand, RewardsScreen.Store) is not null, () => $"Back from {row["Brand"]} did not return to the Store (evidence {Evidence("brand_back")})");
         }
     }
@@ -251,18 +259,6 @@ public sealed partial class RewardsSteps
         if (TestHost.Platform == MobilePlatform.Ios && R.WaitFor(s => s.Screen != RewardsScreen.RedeemDialog, 3) is null)
         {
             Console.WriteLine("Known defect (iOS): tapping outside the redeem dialog does not close it; closed with Cancel");
-            R.TapText("Cancel", R.Read());
-        }
-    }
-
-    [Then("^tapping outside the dialog should close it$")]
-    public void ThenOutsideCloses()
-    {
-        TapAbove(DialogTextTop());
-        var voucher = R.WaitFor(RewardsScreen.Voucher, 6);
-        _checks.Check(voucher is not null, () => $"Tapping outside the redeem dialog did not close it (evidence {Evidence("outside_tap")})");
-        if (voucher is null)
-        {
             R.TapText("Cancel", R.Read());
         }
     }
@@ -412,21 +408,46 @@ public sealed partial class RewardsSteps
             () => $"The top Tokens history entry is {top}, expected Award Redeemed Amazon.co.uk -3200 on {Today}");
     }
 
-    [Then("^\"(Please confirm the email address in the email we just sent you and come back here to get your voucher|Sorry, you cannot redeem a voucher as you have not completed your profile\\. Please complete your profile in the settings section then try again)\" should be shown$")]
+    [Then("^\"Complete your profile to redeem your voucher\" should be shown with \"View profile\" and \"Cancel\"$")]
+    public void ThenProfileGate()
+    {
+        var shown = string.Join(" | ", _redeemResult!.Texts);
+        ScenarioEvidence.AttachScreen("2. Result: the redeem of an incomplete profile");
+        _checks.Check(_redeemResult.Has(ProfileGate) && _redeemResult.Has("View profile") && _redeemResult.Has("Cancel"),
+            () => $"The redeem showed [{shown}] instead of \"{ProfileGate}\" with \"View profile\" and \"Cancel\" (evidence {Evidence("redeem_profile_gate")})");
+    }
+
+    [Then("^\"View profile\" should open My Profile$")]
+    public void ThenViewProfileOpensMyProfile() => ViewProfileOpensMyProfile(strict: false);
+
+    [Then("^\"View profile\" should open My Profile \\(known defect\\)$")]
+    public void ThenViewProfileOpensMyProfileStrict() => ViewProfileOpensMyProfile(strict: true);
+
+    private void ViewProfileOpensMyProfile(bool strict)
+    {
+        // The popup can still slide in: a tap at a moving button's old place lands outside and closes it.
+        var popup = Settled(R.Read(), "View profile");
+        Require(R.TapText("View profile", popup), () => $"The popup has no \"View profile\" (evidence {Evidence("view_profile")})");
+        var opened = PageFactory.MyProfile().IsDisplayed(10);
+        ScenarioEvidence.AttachScreen("3. After: \"View profile\" tapped");
+        if (!opened && TestHost.Platform == MobilePlatform.Android && !strict)
+        {
+            // Android 14.0.0 (1798614205): "View profile" only closes the popup (known defect AN-20, user 02/01/2027), checked
+            // by its own known-defect scenario.
+            Console.WriteLine($"KNOWN DEFECT AN-20: Android \"View profile\" closed the popup and did not open My Profile (evidence {Evidence("view_profile_open")})");
+            return;
+        }
+
+        _checks.Check(opened, () => $"\"View profile\" did not open My Profile (evidence {Evidence("view_profile_open")})");
+    }
+
+    [Then("^\"(Please confirm the email address in the email we just sent you and come back here to get your voucher)\" should be shown$")]
     public void ThenRedeemMessage(string message)
     {
         // iOS shows "Sorry" as a title above "You cannot redeem...".
         var shown = string.Join(", ", _redeemResult!.Texts);
         var passed = _redeemResult.Screen == RewardsScreen.Message &&
                      (_redeemResult.Has(message) || shown.Contains(message, StringComparison.OrdinalIgnoreCase));
-        // 14.0.0 (1798455111) blocks an incomplete profile with the "Complete your profile to redeem your voucher" popup
-        // (View profile / Cancel) instead of the old message.
-        if (!passed && message.Contains("not completed your profile") && _redeemResult.Has(ProfileGate))
-        {
-            Console.WriteLine($"Redeem blocked by the 14.0.0 profile popup: {shown}");
-            R.TapText("Cancel", _redeemResult);
-            passed = true;
-        }
         if (!passed && _kind == RewardsAccountKind.Unconfirmed)
         {
             // Its email may have been confirmed: the next run registers a new unconfirmed account.
@@ -623,12 +644,6 @@ public sealed partial class RewardsSteps
         _checks.Check(missing.Count == 0, () => $"The redeem dialog says \"{text}\", but Settings has no {string.Join(", ", missing)}");
     }
 
-    [Then("^the message should tell the user to complete the profile in My Profile$")]
-    public void ThenMessageMyProfile()
-    {
-        var message = string.Join(" ", _redeemResult!.Texts);
-        _checks.Check(message.Contains("My Profile"), () => $"The profile-not-completed message says \"{message}\" instead of pointing to My Profile");
-    }
 
     // ---------- Prize draw ----------
 

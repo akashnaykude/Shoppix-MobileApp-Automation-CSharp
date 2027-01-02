@@ -5,10 +5,8 @@ Feature: Registration screen
 
   # One real registration (stage limits are waited out); the account is deleted after the scenario. It runs first
   # (scenarios run alphabetically), before the already registered check also arms the stage registration limit.
-  # Known defect (15/12/2026, user-confirmed; runs and_auth5, and_reg_wl1, ios_auth5c): stage refuses this password
-  # (passed 05-07/12). Android 14.0.0: "Oops | Invalid registration"; iOS 13.1.0: "Sorry | Something went wrong, please try
-  # again later". No on-form validation message. Remove @ignore once fixed and run it on every target.
-  @ignore @critical @functional
+  # Was a known defect (15/12/2026: stage refused this password); passed on every target in the A-Z regression 01/01/2027.
+  @critical @functional
   Scenario: Account registered with a special character and spaces password can log in again
     When user registers a new account with password "{space}Reg Pass1*~{space}"
     Then the new account should reach the home screen

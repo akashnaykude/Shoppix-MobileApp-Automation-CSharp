@@ -199,22 +199,11 @@ public sealed class SanitySteps
     /// </summary>
     private static void StartSurveyAndNotifications(string email)
     {
-        if (_notificationSend is null)
+        // iOS shows a foreground push as a banner over the top-left Back button: a later step's Back tap opened it and the
+        // list marked both notifications read (run fx7_J_sanity 01/01/2027). iOS sends them in S08 instead.
+        if (!Ios)
         {
-            _notificationRun = DateTime.Now.ToString("ddHHmmss");
-            var (heading, message) = NotificationsSteps.LinkTemplates(_notificationRun);
-            _notificationSend = Task.Run(async () =>
-            {
-                try
-                {
-                    var results = await BulkLoadApi.SendNotificationsAsync(new[] { email }, heading, message, NotificationLinks.Select(l => l.Link));
-                    return results.All(r => r.SuccessfulUserCount == 1) ? "sent" : $"failed ({results.Count(r => r.SuccessfulUserCount != 1)} not sent)";
-                }
-                catch (Exception ex)
-                {
-                    return $"failed: {ex.Message.Split('\n')[0]}";
-                }
-            });
+            StartNotifications(email);
         }
 
         if (!Ios && _surveyAssign is null)
@@ -432,18 +421,23 @@ public sealed class SanitySteps
         if (Welcome.IsWelcomeVisible(2))
         {
             Welcome.TapEmailRegistrationIcon();
-            return;
         }
-
-        // Signed out onto login: its Sign up link opens the same waiting list.
-        if (PageFactory.Login().IsLoginScreenVisible(2))
+        else if (PageFactory.Login().IsLoginScreenVisible(2))
         {
+            // Signed out onto login: its Sign up link opens the waiting list (Android) or welcome (iOS 13.1.0, rr4/fx1_I_sanity).
             PageFactory.Login().TapSignUp();
-            return;
+        }
+        else
+        {
+            AccountFlows.EnsureWelcomeScreen();
+            Welcome.TapEmailRegistrationIcon();
         }
 
-        AccountFlows.EnsureWelcomeScreen();
-        Welcome.TapEmailRegistrationIcon();
+        // Still (or now) on welcome: its email icon leads to the waiting list (one more try for a lost tap).
+        for (var i = 0; i < 2 && !WaitingList.IsWaitingListVisible(4) && Welcome.IsWelcomeVisible(1); i++)
+        {
+            Welcome.TapEmailRegistrationIcon();
+        }
     }
 
     [Then("waiting list registration screen should be displayed")]
@@ -947,15 +941,50 @@ public sealed class SanitySteps
     [Then("^Home should show (\\d+) more tokens and (\\d+) more scratchcards?$")]
     public void ThenSurveyHome(int tokens, int cards) => _surveys.CheckHomeCounts(tokens, cards);
 
+    private static void StartNotifications(string email)
+    {
+        if (_notificationSend is not null)
+        {
+            return;
+        }
+
+        _notificationRun = DateTime.Now.ToString("ddHHmmss");
+        var (heading, message) = NotificationsSteps.LinkTemplates(_notificationRun);
+        _notificationSend = Task.Run(async () =>
+        {
+            try
+            {
+                var results = await BulkLoadApi.SendNotificationsAsync(new[] { email }, heading, message, NotificationLinks.Select(l => l.Link));
+                return results.All(r => r.SuccessfulUserCount == 1) ? "sent" : $"failed ({results.Count(r => r.SuccessfulUserCount != 1)} not sent)";
+            }
+            catch (Exception ex)
+            {
+                return $"failed: {ex.Message.Split('\n')[0]}";
+            }
+        });
+    }
+
     // ---------- S08 Notifications (NotificationsSteps) ----------
 
     [Given("^the sanity account is on Home with its notifications sent$")]
     public void GivenNotificationsSent()
     {
         var account = AccountOnHome();
+        var sentHere = Ios && _notificationSend is null;
+        if (sentHere)
+        {
+            StartNotifications(account.Email);
+        }
+
         var sent = _notificationSend is null ? "not started (S05 did not run)" : RateLimit.KeepAliveWhile(_notificationSend);
         Console.WriteLine($"Sanity notifications: {sent}");
         Require(sent == "sent", () => $"The sanity notifications were not sent: {sent}");
+        if (sentHere)
+        {
+            // No tap while the push banners show at the top (they cover the Back button and a tap opens them).
+            Thread.Sleep(8000);
+        }
+
         StartFastReads();
         _notifications.UseSent(account.Email, account.Password, _notificationRun, NotificationLinks);
     }
@@ -963,7 +992,20 @@ public sealed class SanitySteps
     [When("^user opens another tab and comes back to Home$")]
     // Online, not Surveys: when S07 did not run to the end, the Surveys tab still shows its first-visit tutorial and the
     // bell was read on it (run sanity_v14_1230). S04 already opened Online, so it shows no intro.
-    public void WhenTabAndBack() => _bellBefore = _notifications.BellAfterTabSwitch("Online");
+    public void WhenTabAndBack()
+    {
+        _bellBefore = _notifications.BellAfterTabSwitch("Online");
+        // The badge follows the server with a delay (user, 01/01/2027: refresh Home, open another page and come back;
+        // iOS runs rr4 / fx1 / fx3: 0 right after the tab switch). Up to two more tries.
+        for (var i = 0; i < 2 && (_bellBefore ?? 0) < SanityNotificationCount; i++)
+        {
+            PageFactory.Challenge().PullDown();
+            _bellBefore = _notifications.BellAfterTabSwitch("Online");
+        }
+    }
+
+    // The sanity sends two notifications in S05 (my_vouchers, see_vouchers).
+    private const int SanityNotificationCount = 2;
 
     [Then("^the bell should count at least the (\\d+) new notifications$")]
     public void ThenBellAtLeast(int count) =>
@@ -1493,7 +1535,7 @@ public sealed class SanitySteps
         RequestBudget.Waitlist.WaitForRoom("the sanity waiting list form");
         var page = WaitingList;
         page.FillValidForm($"autowl_sanity_{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}@test.com", WaitlistPostcode);
-        page.TapContinue();
+        AccountFlows.SubmitOutlastingWaitlistLimit(t => page.IsSuccessAlertVisible(t), page.TapContinue);
         RequestBudget.Waitlist.Note();
     }
 

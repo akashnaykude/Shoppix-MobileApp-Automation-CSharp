@@ -21,8 +21,13 @@ public sealed class TutorialsPageAndroid : TutorialsPage
     protected override By BackButton => AppiumBy.AndroidUIAutomator(
         "new UiSelector().className(\"android.widget.ImageView\").descriptionMatches(\"Back|.*_button_back\")");
 
+    // The receipt scanner also counts: on 14.0.0 (1798614205) its preview view is not always in the source yet (run
+    // rg_L_menu, walkthrough_snapping_221000.xml: Standard / Long / A4 and Toggle Flash only).
     protected override bool IsCameraFlow(string source, List<string> texts) =>
-        (source.Contains("permissioncontroller") && texts.Any(t => t.Contains("take pictures"))) || CameraPreview.IsMatch(source);
+        (source.Contains("permissioncontroller") && texts.Any(t => t.Contains("take pictures"))) || CameraPreview.IsMatch(source) ||
+        (texts.Contains("Standard") && texts.Contains("A4") && source.Contains("Toggle Flash")) ||
+        // 14.0.0 (1798614205): the first camera use after a login shows the camera tips first (run fx1_L_menu).
+        source.Contains("tutorial_camera_text_heading") || texts.Contains("Get the perfect shot");
 
     protected override By CameraPermissionCancel => AppiumBy.AndroidUIAutomator(
         "new UiSelector().packageNameMatches(\".*permissioncontroller\")");

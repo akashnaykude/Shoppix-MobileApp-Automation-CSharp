@@ -70,15 +70,61 @@ public sealed partial class PassiveSteps
 
         Require(_submission!.ReceiptState == "APPROVED", () =>
             $"Passive submission {_submission.Id} was not approved within 6 min (status {_submission.Status}, receipt {_submission.ReceiptId} {_submission.ReceiptState}; shop {_submission.Shop})");
+
+        // The token transaction is written a moment after APPROVED (run rr_ats_I 01/01/2027: History read at the second of
+        // the approval showed +0 tokens); wait for it so the app checks see the final state.
+        var pointsDeadline = DateTime.UtcNow.AddMinutes(2);
+        while (_submission.Points is null && DateTime.UtcNow < pointsDeadline)
+        {
+            RateLimit.KeepAliveSleep(TimeSpan.FromSeconds(10));
+            _submission = PassiveTool.Submissions(_data.Account.Email, _submission.Created.AddSeconds(-1)).FirstOrDefault(s => s.Id == _submission.Id) ?? _submission;
+        }
+
+        _quotaReached = false;
+        if (_submission.Points is null)
+        {
+            // Stage pays one receipt per store per day (user, 01/01/2027; DB: the first Amazon receipt of an India day got 30,
+            // the next ones of that day 0 - passive@test.com 31/12, akashtesting@test.com 01/01 x2): a later one is a quota case.
+            var day = IndiaDay(_submission.Created);
+            _quotaReached = PassiveTool.Submissions(_data.Account.Email, _submission.Created.AddDays(-1))
+                .Any(x => x.Id != _submission.Id && x.Shop == _submission.Shop && x.Points > 0 && IndiaDay(x.Created) == day && x.Created < _submission.Created);
+            Console.WriteLine(_quotaReached
+                ? $"NOT VERIFIABLE: receipt {_submission.ReceiptId} is approved with 0 tokens because {_submission.Shop} was already paid today for this account (one receipt per store per day); the +30 is checked on the first {_submission.Shop} receipt of a day"
+                : $"NOTE: receipt {_submission.ReceiptId} is APPROVED but has no points 2 min later and no earlier paid {_submission.Shop} receipt today");
+        }
+
         Console.WriteLine($"Approved: {_submission.Shop}, receipt {_submission.ReceiptId}, {_submission.Points} points, bonus {_submission.Bonus}");
     }
+
+    private bool _quotaReached;
+
+    private static DateTime IndiaDay(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc),
+        TimeZoneInfo.FindSystemTimeZoneById("India Standard Time")).Date;
 
     [Then("^History should show it on top as approved \"([^\"]*)\" with \"([^\"]*)\" and the passive icon$")]
     public void ThenHistory(string shop, string tokens)
     {
+        if (_quotaReached)
+        {
+            // Today's paid receipt of this store was another one: this one is approved with +0 tokens (by design).
+            tokens = "+0 tokens";
+        }
+
         var r = PageFactory.Receipts();
         r.TapTab("History");
-        var s = r.WaitFor(x => x.Screen == ReceiptScreen.History && x.Rows.Count > 0, 15) ?? r.Read();
+        // The first History visit after a login opens "Sending receipts" (sometimes a moment after History): close it.
+        var s = r.WaitFor(x => x.Screen == ReceiptScreen.SendingReceipts || (x.Screen == ReceiptScreen.History && x.Rows.Count > 0), 15) ?? r.Read();
+        if (s.Screen == ReceiptScreen.History)
+        {
+            s = r.WaitFor(ReceiptScreen.SendingReceipts, 3) ?? s;
+        }
+
+        if (s.Screen == ReceiptScreen.SendingReceipts)
+        {
+            r.Back(s);
+            s = r.WaitFor(x => x.Screen == ReceiptScreen.History && x.Rows.Count > 0, 15) ?? r.Read();
+        }
+
         if (s.Screen == ReceiptScreen.History && !s.Rows.Any(x => x.Title.Contains(shop, StringComparison.Ordinal) && x.Tokens == tokens))
         {
             s = r.PullToRefresh(s);
@@ -100,9 +146,11 @@ public sealed partial class PassiveSteps
     [Then("^Home should show 30 tokens more than before the approval$")]
     public void ThenHomeBalance()
     {
-        if (_approvedBefore || _balanceBefore is null)
+        if (_approvedBefore || _balanceBefore is null || _quotaReached)
         {
-            Console.WriteLine("The submission was approved before this run read the balance: the +30 is checked in Tokens history and the DB only");
+            Console.WriteLine(_quotaReached
+                ? "Store quota of today reached: no +30 to check on Home"
+                : "The submission was approved before this run read the balance: the +30 is checked in Tokens history and the DB only");
             return;
         }
 
@@ -122,6 +170,13 @@ public sealed partial class PassiveSteps
     public void ThenTokensHistory(string reason, string shop, int amount)
     {
         var transactions = PassiveTool.Transactions(_submission!.ReceiptId!);
+        if (_quotaReached)
+        {
+            Check(transactions.Count == 0, () => $"Stage DB: a receipt over today's store quota has token transactions {Join(transactions.Select(t => $"{t.Reason}/{t.Description} {t.Value}"))}");
+            Console.WriteLine($"NOT VERIFIABLE today: the +{amount} Tokens history entry (store quota of today reached; approval and +0 checked)");
+            return;
+        }
+
         Check(transactions.Count == 1 && transactions[0].Reason == reason && transactions[0].Description == shop && transactions[0].Value == amount,
             () => $"Stage DB: the receipt's token transactions are {Join(transactions.Select(t => $"{t.Reason}/{t.Description} {t.Value}"))} instead of one {reason}/{shop} {amount}");
 
@@ -133,6 +188,8 @@ public sealed partial class PassiveSteps
         var rewards = PageFactory.Rewards();
         var th = rewards.WaitFor(RewardsScreen.TokensHistory, 15);
         Require(th is not null, () => $"The token card did not open Tokens history (evidence {Evidence("no_tokens_history")})");
+        // The entries load a moment after the screen (run fx4_I_passive: read with no entries, the evidence showed them).
+        th = rewards.WaitFor(x => x.Screen == RewardsScreen.TokensHistory && RewardsPage.HistoryEntries(x).Count > 0, 10) ?? th;
         var today = IndiaNow.Date;
         var entries = RewardsPage.HistoryEntries(th!);
         var entry = entries.FirstOrDefault(e => e.Amount == amount && (e.Title.Contains(shop, StringComparison.Ordinal) || e.Subtitle.Contains(shop, StringComparison.Ordinal)) &&

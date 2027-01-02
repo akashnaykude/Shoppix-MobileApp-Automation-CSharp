@@ -125,6 +125,6 @@ public sealed class ContinueWithEmailPageAndroid : ContinueWithEmailPage
     public override void TapBack()
     {
         DismissKeyboardIfNeeded();
-        Find(AppiumBy.XPath("//android.widget.ImageView[@content-desc='Back']"), 6).Click();
+        Find(AppiumBy.XPath("(//*[@content-desc='Back' or contains(@content-desc,'_button_back')])[1]"), 6).Click();
     }
 }
